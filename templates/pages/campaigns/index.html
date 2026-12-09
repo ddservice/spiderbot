@@ -84,55 +84,177 @@
     </div>
   </div>
 
+  <!-- Bulk Send Modal -->
+  <div id="bulkModal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-lg p-6 w-full max-w-lg max-h-screen overflow-y-auto">
+      <h3 class="text-lg font-semibold text-gray-800 mb-1">📦 Bulk Send</h3>
+      <p class="text-sm text-gray-500 mb-4">สร้างหลายแคมเปญพร้อมกันจาก target + template เดียวกัน</p>
+      <form onsubmit="return createBulk(event)">
+        <div class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Target *</label>
+            <select id="bulkTarget" required class="w-full px-4 py-2 border rounded-lg"><option value="">-- เลือก Target --</option></select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Template *</label>
+            <select id="bulkTemplate" required class="w-full px-4 py-2 border rounded-lg"><option value="">-- เลือก Template --</option></select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">ชื่อแคมเปญ (บรรทัดละ 1 ชื่อ)</label>
+            <textarea id="bulkNames" rows="6" required placeholder="ลูกค้า A&#10;ลูกค้า B&#10;ลูกค้า C" class="w-full px-4 py-2 border rounded-lg font-mono text-sm"></textarea>
+            <p class="text-xs text-gray-500 mt-1">ระบบจะสร้าง 1 แคมเปญต่อ 1 บรรทัด</p>
+          </div>
+        </div>
+        <p id="bulkError" class="hidden mt-3 text-sm text-red-600"></p>
+        <div class="flex gap-3 mt-6">
+          <button type="button" onclick="closeModal('bulkModal')" class="px-4 py-2 bg-gray-200 text-gray-800 rounded-lg">ยกเลิก</button>
+          <button type="submit" class="px-4 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700">สร้างทั้งหมด</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script>
-let token = document.cookie.match(/jwt_token=([^;]+)/);
-token = token ? token[1] : '';
-const headers = token ? { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+// JWT is an HttpOnly cookie, so same-origin fetch sends it automatically.
+const api = async (path, options = {}) => {
+  const res = await fetch(path, {
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+    ...options,
+  });
+  let body = {};
+  try { body = await res.json(); } catch (_) {}
+  return { status: res.status, body };
+};
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+let TARGETS = [];
+let TEMPLATES = [];
+let CAMPAIGNS = [];
+
+async function loadSelects() {
+  const [t, tpl] = await Promise.all([api('/api/phishing/targets'), api('/api/phishing/templates')]);
+  TARGETS = (t.body.data || []);
+  TEMPLATES = (tpl.body.data || []);
+
+  const fill = (selectId, items, label) => {
+    const sel = document.getElementById(selectId);
+    const head = sel.querySelector('option');
+    sel.innerHTML = '';
+    sel.appendChild(head);
+    items.forEach(item => {
+      const opt = document.createElement('option');
+      opt.value = item.id;
+      opt.textContent = label(item);
+      sel.appendChild(opt);
+    });
+  };
+  fill('campTarget', TARGETS, t => t.name);
+  fill('bulkTarget', TARGETS, t => t.name);
+  fill('campTemplate', TEMPLATES, x => `${x.name} (${x.category})`);
+  fill('bulkTemplate', TEMPLATES, x => `${x.name} (${x.category})`);
+}
 
 async function loadCampaigns() {
-  try {
-    const res = await fetch('/api/phishing/campaigns', { headers });
-    const data = await res.json();
-    if (!data.success) return;
-    const tbody = document.getElementById('campaignsTable');
-    if (data.data.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-8 text-center text-gray-500">No campaigns yet. Create your first campaign!</td></tr>';
-      return;
-    }
-    tbody.innerHTML = data.data.map(c => `
-      <tr class="hover:bg-gray-50">
-        <td class="px-6 py-4"><div class="font-medium">${c.name}</div></td>
-        <td class="px-6 py-4"><span class="px-2 py-1 rounded-full text-xs font-medium ${c.status === 'active' ? 'bg-green-100 text-green-800' : c.status === 'expired' ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-800'}">${c.status}</span></td>
-        <td class="px-6 py-4">${c.click_count || 0}</td>
-        <td class="px-6 py-4">${c.created_at ? new Date(c.created_at).toLocaleDateString('th-TH') : '-'}</td>
-        <td class="px-6 py-4"><button onclick="deleteCampaign('${c.id}')" class="text-red-600 hover:underline">Delete</button></td>
-      </tr>
-    `).join('');
-  } catch (e) { console.error(e); }
+  const tbody = document.getElementById('campaignsTable');
+  const { status, body } = await api('/api/phishing/campaigns');
+  if (status !== 200 || !body.success) {
+    tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-8 text-center text-red-600">โหลดไม่สำเร็จ (HTTP ${status})</td></tr>`;
+    return;
+  }
+  CAMPAIGNS = body.data || [];
+  if (CAMPAIGNS.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-8 text-center text-gray-500">ยังไม่มีแคมเปญ</td></tr>';
+    return;
+  }
+  tbody.innerHTML = CAMPAIGNS.map(c => `
+    <tr class="hover:bg-gray-50">
+      <td class="px-6 py-4">
+        <div class="font-medium">${esc(c.name)}</div>
+        <div class="text-xs text-gray-400 font-mono">${esc(c.short_link || '')}</div>
+      </td>
+      <td class="px-6 py-4"><span class="px-2 py-1 rounded-full text-xs font-medium ${c.status === 'active' ? 'bg-green-100 text-green-800' : c.status === 'expired' ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-800'}">${esc(c.status)}</span></td>
+      <td class="px-6 py-4">${c.click_count || 0}</td>
+      <td class="px-6 py-4">${c.created_at ? new Date(c.created_at).toLocaleDateString('th-TH') : '-'}</td>
+      <td class="px-6 py-4 flex gap-3">
+        <button onclick="copyLink('${esc(c.short_link || '')}')" class="text-blue-600 hover:underline">คัดลอกลิงก์</button>
+        <button onclick="deleteCampaign('${esc(c.id)}')" class="text-red-600 hover:underline">ลบ</button>
+      </td>
+    </tr>
+  `).join('');
 }
 
 async function createCampaign(e) {
   e.preventDefault();
-  const body = { name: document.getElementById('campName').value, target_id: document.getElementById('campTarget').value, template_id: document.getElementById('campTemplate').value };
-  try {
-    const res = await fetch('/api/phishing/campaigns', { method: 'POST', headers, body: JSON.stringify(body) });
-    const data = await res.json();
-    if (data.success) { alert('Campaign created'); closeModal('newCampaignModal'); loadCampaigns(); }
-  } catch (e) { alert('Failed: ' + e.message); }
+  const payload = {
+    name: document.getElementById('campName').value.trim(),
+    target_id: document.getElementById('campTarget').value,
+    template_id: document.getElementById('campTemplate').value,
+  };
+  const { status, body } = await api('/api/phishing/campaigns', { method: 'POST', body: JSON.stringify(payload) });
+  if (status === 200 && body.success) {
+    closeModal('newCampaignModal');
+    document.getElementById('campName').value = '';
+    loadCampaigns();
+  } else {
+    alert(body.error || ('สร้างไม่สำเร็จ (HTTP ' + status + ')'));
+  }
+  return false;
+}
+
+async function createBulk(e) {
+  e.preventDefault();
+  const err = document.getElementById('bulkError');
+  err.classList.add('hidden');
+
+  const names = document.getElementById('bulkNames').value
+    .split('\n').map(s => s.trim()).filter(Boolean);
+
+  if (names.length === 0) {
+    err.textContent = 'ต้องมีอย่างน้อย 1 ชื่อ';
+    err.classList.remove('hidden');
+    return false;
+  }
+
+  const payload = {
+    target_id: document.getElementById('bulkTarget').value,
+    template_id: document.getElementById('bulkTemplate').value,
+    names,
+  };
+  const { status, body } = await api('/api/phishing/campaigns/bulk', { method: 'POST', body: JSON.stringify(payload) });
+  if (status === 200 && body.success) {
+    closeModal('bulkModal');
+    document.getElementById('bulkNames').value = '';
+    alert('สร้างแล้ว ' + (body.data ? body.data.count : names.length) + ' แคมเปญ');
+    loadCampaigns();
+  } else {
+    err.textContent = body.error || ('สร้างไม่สำเร็จ (HTTP ' + status + ')');
+    err.classList.remove('hidden');
+  }
   return false;
 }
 
 async function deleteCampaign(id) {
-  if (!confirm('Delete this campaign?')) return;
-  try { await fetch('/api/phishing/campaigns/' + id, { method: 'DELETE', headers }); loadCampaigns(); } catch (e) { alert('Failed: ' + e.message); }
+  if (!confirm('ลบแคมเปญนี้?')) return;
+  const { status, body } = await api('/api/phishing/campaigns/' + id, { method: 'DELETE' });
+  if (status !== 200 || !body.success) alert(body.error || 'ลบไม่สำเร็จ');
+  loadCampaigns();
+}
+
+function copyLink(shortLink) {
+  if (!shortLink) return alert('แคมเปญนี้ยังไม่มีลิงก์');
+  const url = location.origin + shortLink;
+  navigator.clipboard.writeText(url).then(() => alert('คัดลอกแล้ว: ' + url));
 }
 
 function openNewCampaignModal() { document.getElementById('newCampaignModal').classList.remove('hidden'); }
 function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
-function openBulkSendModal() { alert('Bulk Send: Use API POST /api/phishing/campaigns/bulk'); }
+function openBulkSendModal() { document.getElementById('bulkModal').classList.remove('hidden'); }
 function openAutoReplyModal() { document.location.href = '/admin/campaigns?tab=auto-reply'; }
 function openABTestModal() { document.location.href = '/admin/ab-test'; }
 
+loadSelects();
 loadCampaigns();
 </script>
 </body>

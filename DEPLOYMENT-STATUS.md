@@ -441,3 +441,36 @@ $ go run ./cmd/richmenu -dry-run
 menu OK: SPIDER_BOT_MAIN (2500x1686, 6 areas)
 would create -> upload deploy/richmenu.jpg -> set as default
 ```
+---
+
+## 15. Web UI: Users + Bulk Send (2026-12-09)
+
+### หน้า Users — ใช้งานได้จริงแล้ว
+
+- ฟอร์มสร้างผู้ใช้: ชื่อ / username / password / email / phone / role / status
+- ฟอร์มแก้ไข: เปลี่ยนชื่อ, role, status, ตั้งรหัสใหม่ (เว้นว่าง = ไม่เปลี่ยน), username ล็อกไว้
+- ลบผู้ใช้พร้อมยืนยัน
+- backend `POST /api/admin/users` รับ email/phone/role/status จริง (เดิมใช้ `Register()`
+  ที่บังคับ role=operator, status=pending และทิ้งช่องที่เหลือ)
+- ตอบ 409 เมื่อ username/email/phone ซ้ำ, 400 เมื่อรหัสสั้นกว่า 6 ตัวหรือ role/status ไม่ถูกต้อง
+- `ListUsers` อ่าน `updated_at` จริง (เดิมคืน `0001-01-01`)
+
+### หน้า Campaigns — Bulk Send ใช้งานได้
+
+- dropdown Target/Template โหลดจาก API จริง (เดิมว่างเปล่า → สร้างแคมเปญจาก UI ไม่ได้เลย)
+- ฟอร์ม Bulk Send: เลือก target + template + พิมพ์ชื่อบรรทัดละ 1 ชื่อ → สร้างทีละแคมเปญ
+- ตารางแสดง short link + ปุ่มคัดลอกลิงก์
+- modal ของ Bulk Send มีอยู่จริง (เดิมปุ่มเรียก `alert()`)
+
+### หลักฐาน
+
+```
+node --check  : 33 inline scripts, 0 failed
+go test       : ok cmd/richmenu / database / handlers / middleware / utils
+TestAdminUserCRUD      : create -> duplicate 409 -> short pw 400 -> bad role 400 -> edit -> delete
+TestBulkCampaignCreate : 3 ชื่อ -> count=3 -> ปรากฏในรายการครบ
+
+live: /admin/users 200, /admin/campaigns 200
+      create user (role=manager,status=active) -> ล็อกอินได้ -> edit -> delete  ✅
+      bulk 3 names -> {"count":3}  ✅
+```

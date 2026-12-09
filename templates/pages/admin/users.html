@@ -1,11 +1,10 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="th">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#3B82F6">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="SPIDER-BOT">
   <link rel="manifest" href="/manifest.json">
   <link rel="apple-touch-icon" href="/static/img/icon-192.png">
@@ -33,74 +32,238 @@
       <a href="/admin/webhooks" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🔗</span> Webhooks</a>
     </nav>
   </aside>
+
     <main class="ml-64 flex-1 p-8">
       <div class="mb-8 flex justify-between items-center">
         <div>
           <h2 class="text-3xl font-bold text-gray-800">Users</h2>
-          <p class="text-gray-600 mt-1">จัดการผู้ใช้งานระบบ</p>
+          <p class="text-gray-600 mt-1">จัดการผู้ใช้งานระบบ — <span id="userCount">0</span> คน</p>
         </div>
-        <button onclick="openCreateUserModal()" class="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium">+ New User</button>
+        <button onclick="openCreate()" class="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium">+ New User</button>
       </div>
+
+      <div id="banner" class="hidden mb-4 px-4 py-3 rounded-lg text-sm"></div>
+
       <div class="bg-white rounded-lg shadow overflow-hidden">
         <table class="min-w-full">
           <thead class="bg-gray-50">
             <tr>
               <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Name</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Email</th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Contact</th>
               <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Role</th>
               <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
               <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
             </tr>
           </thead>
           <tbody id="usersTable" class="divide-y divide-gray-200">
-            <tr><td colspan="5" class="px-6 py-8 text-center text-gray-500">Loading users...</td></tr>
+            <tr><td colspan="5" class="px-6 py-8 text-center text-gray-500">Loading users…</td></tr>
           </tbody>
         </table>
       </div>
     </main>
   </div>
+
+  <!-- Create / Edit modal -->
+  <div id="userModal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-lg p-6 w-full max-w-lg max-h-screen overflow-y-auto">
+      <h3 id="modalTitle" class="text-lg font-semibold text-gray-800 mb-4">New User</h3>
+      <form onsubmit="return submitUser(event)">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="md:col-span-2">
+            <label class="block text-sm font-medium text-gray-700 mb-1">ชื่อ-สกุล *</label>
+            <input id="uName" required class="w-full px-4 py-2 border rounded-lg">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Username *</label>
+            <input id="uUsername" required class="w-full px-4 py-2 border rounded-lg">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Password <span id="pwHint" class="text-gray-400">*</span></label>
+            <input id="uPassword" type="password" class="w-full px-4 py-2 border rounded-lg" autocomplete="new-password">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
+            <input id="uEmail" type="email" class="w-full px-4 py-2 border rounded-lg">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Phone</label>
+            <input id="uPhone" type="tel" class="w-full px-4 py-2 border rounded-lg">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Role</label>
+            <select id="uRole" class="w-full px-4 py-2 border rounded-lg">
+              <option value="operator">operator</option>
+              <option value="viewer">viewer</option>
+              <option value="manager">manager</option>
+              <option value="admin">admin</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Status</label>
+            <select id="uStatus" class="w-full px-4 py-2 border rounded-lg">
+              <option value="active">active</option>
+              <option value="pending">pending</option>
+              <option value="suspended">suspended</option>
+              <option value="inactive">inactive</option>
+              <option value="expired">expired</option>
+            </select>
+          </div>
+        </div>
+        <p id="modalError" class="hidden mt-4 text-sm text-red-600"></p>
+        <div class="flex gap-3 mt-6">
+          <button type="button" onclick="closeModal()" class="px-4 py-2 bg-gray-200 text-gray-800 rounded-lg hover:bg-gray-300">ยกเลิก</button>
+          <button type="submit" id="submitBtn" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">บันทึก</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
 <script>
-let token = document.cookie.match(/jwt_token=([^;]+)/);
-token = token ? token[1] : '';
-const headers = token ? { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+// The JWT lives in an HttpOnly cookie, so the browser sends it automatically
+// for same-origin requests. We never read it from JavaScript.
+const api = async (path, options = {}) => {
+  const res = await fetch(path, {
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+    ...options,
+  });
+  let body = {};
+  try { body = await res.json(); } catch (_) {}
+  return { status: res.status, body };
+};
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+let editingId = null;
+let USERS = [];
+
+function banner(message, kind = 'ok') {
+  const el = document.getElementById('banner');
+  el.textContent = message;
+  el.className = 'mb-4 px-4 py-3 rounded-lg text-sm ' +
+    (kind === 'ok' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800');
+  el.classList.remove('hidden');
+  setTimeout(() => el.classList.add('hidden'), 4000);
+}
 
 async function loadUsers() {
-  try {
-    const res = await fetch('/api/admin/users', { headers });
-    const data = await res.json();
-    if (!data.success) return;
-    const tbody = document.getElementById('usersTable');
-    if (data.data.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-8 text-center text-gray-500">No users yet.</td></tr>';
-      return;
-    }
-    tbody.innerHTML = data.data.map(u => 
-      `<tr class="hover:bg-gray-50">
-        <td class="px-6 py-4 font-medium">${u.name_th || u.username || 'Unknown'}</td>
-        <td class="px-6 py-4 text-sm text-gray-500">${u.email || u.phone || '—'}</td>
-        <td class="px-6 py-4"><span class="px-2 py-1 bg-purple-100 text-purple-800 rounded text-xs">${u.role}</span></td>
-        <td class="px-6 py-4"><span class="px-2 py-1 rounded-full text-xs ${u.status === 'active' ? 'bg-green-100 text-green-800' : u.status === 'pending' ? 'bg-yellow-100 text-yellow-800' : 'bg-red-100 text-red-800'}">${u.status}</span></td>
-        <td class="px-6 py-4 flex gap-2">
-          <button onclick="editUser('${u.id}')" class="px-3 py-1 bg-blue-600 text-white rounded text-sm">Edit</button>
-          <button onclick="deleteUser('${u.id}')" class="px-3 py-1 bg-red-600 text-white rounded text-sm">Delete</button>
-        </td>
-      </tr>`
-    ).join('');
-  } catch (e) { console.error(e); }
+  const tbody = document.getElementById('usersTable');
+  const { status, body } = await api('/api/admin/users');
+  if (status !== 200 || !body.success) {
+    tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-8 text-center text-red-600">โหลดไม่สำเร็จ (HTTP ${status})</td></tr>`;
+    return;
+  }
+  USERS = body.data || [];
+  document.getElementById('userCount').textContent = USERS.length;
+  if (USERS.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-8 text-center text-gray-500">ยังไม่มีผู้ใช้</td></tr>';
+    return;
+  }
+  tbody.innerHTML = USERS.map(u => {
+    const statusClass = u.status === 'active' ? 'bg-green-100 text-green-800'
+      : u.status === 'pending' ? 'bg-yellow-100 text-yellow-800'
+      : 'bg-red-100 text-red-800';
+    return `<tr class="hover:bg-gray-50">
+      <td class="px-6 py-4">
+        <div class="font-medium">${esc(u.name || u.username)}</div>
+        <div class="text-xs text-gray-400">@${esc(u.username)}</div>
+      </td>
+      <td class="px-6 py-4 text-sm text-gray-500">${esc(u.email || '—')}<br><span class="text-xs">${esc(u.phone || '')}</span></td>
+      <td class="px-6 py-4"><span class="px-2 py-1 bg-purple-100 text-purple-800 rounded text-xs">${esc(u.role)}</span></td>
+      <td class="px-6 py-4"><span class="px-2 py-1 rounded-full text-xs ${statusClass}">${esc(u.status)}</span></td>
+      <td class="px-6 py-4 flex gap-2">
+        <button onclick="openEdit('${esc(u.id)}')" class="px-3 py-1 bg-blue-600 text-white rounded text-sm">แก้ไข</button>
+        <button onclick="deleteUser('${esc(u.id)}','${esc(u.username)}')" class="px-3 py-1 bg-red-600 text-white rounded text-sm">ลบ</button>
+      </td>
+    </tr>`;
+  }).join('');
 }
 
-function openCreateUserModal() { alert('Create: POST /api/admin/users with name_th, email, phone, username, password, role'); }
-async function editUser(id) { alert('Edit user: ' + id); }
-async function deleteUser(id) {
-  if (!confirm('Delete this user?')) return;
-  try { await fetch('/api/admin/users/' + id, { method: 'DELETE', headers }); loadUsers(); } catch (e) { alert('Failed: ' + e.message); }
+function openCreate() {
+  editingId = null;
+  document.getElementById('modalTitle').textContent = 'New User';
+  document.getElementById('pwHint').textContent = '*';
+  ['uName','uUsername','uPassword','uEmail','uPhone'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('uRole').value = 'operator';
+  document.getElementById('uStatus').value = 'active';
+  document.getElementById('uUsername').disabled = false;
+  document.getElementById('modalError').classList.add('hidden');
+  document.getElementById('userModal').classList.remove('hidden');
 }
+
+function openEdit(id) {
+  const u = USERS.find(x => x.id === id);
+  if (!u) return;
+  editingId = id;
+  document.getElementById('modalTitle').textContent = 'Edit User — @' + u.username;
+  document.getElementById('pwHint').textContent = '(เว้นว่าง = ไม่เปลี่ยน)';
+  document.getElementById('uName').value = u.name || '';
+  document.getElementById('uUsername').value = u.username || '';
+  document.getElementById('uUsername').disabled = true;
+  document.getElementById('uPassword').value = '';
+  document.getElementById('uEmail').value = u.email || '';
+  document.getElementById('uPhone').value = u.phone || '';
+  document.getElementById('uRole').value = u.role || 'operator';
+  document.getElementById('uStatus').value = u.status || 'active';
+  document.getElementById('modalError').classList.add('hidden');
+  document.getElementById('userModal').classList.remove('hidden');
+}
+
+function closeModal() {
+  document.getElementById('userModal').classList.add('hidden');
+}
+
+async function submitUser(e) {
+  e.preventDefault();
+  const err = document.getElementById('modalError');
+  err.classList.add('hidden');
+
+  const payload = {
+    name: document.getElementById('uName').value.trim(),
+    email: document.getElementById('uEmail').value.trim(),
+    phone: document.getElementById('uPhone').value.trim(),
+    role: document.getElementById('uRole').value,
+    status: document.getElementById('uStatus').value,
+  };
+  const password = document.getElementById('uPassword').value;
+
+  let result;
+  if (editingId) {
+    if (password) payload.password = password;
+    result = await api('/api/admin/users/' + editingId, { method: 'PUT', body: JSON.stringify(payload) });
+  } else {
+    payload.username = document.getElementById('uUsername').value.trim();
+    payload.password = password;
+    result = await api('/api/admin/users', { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  if (result.status === 200 && result.body.success) {
+    closeModal();
+    banner(editingId ? 'แก้ไขผู้ใช้แล้ว' : 'สร้างผู้ใช้แล้ว');
+    loadUsers();
+  } else {
+    err.textContent = result.body.error || ('บันทึกไม่สำเร็จ (HTTP ' + result.status + ')');
+    err.classList.remove('hidden');
+  }
+  return false;
+}
+
+async function deleteUser(id, username) {
+  if (!confirm('ลบผู้ใช้ @' + username + ' ?')) return;
+  const { status, body } = await api('/api/admin/users/' + id, { method: 'DELETE' });
+  if (status === 200 && body.success) {
+    banner('ลบผู้ใช้แล้ว');
+    loadUsers();
+  } else {
+    banner(body.error || 'ลบไม่สำเร็จ', 'err');
+  }
+}
+
 loadUsers();
 </script>
 
 <script>
 if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/static/js/service-worker.js').then(() => console.log('SW registered')).catch(err => console.log('SW failed:', err)); }
-if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
 </script>
 </body>
 </html>

@@ -638,7 +638,8 @@ func (h *AdminAPIHandler) GetDashboard(c fiber.Ctx) error {
 
 func (h *AdminAPIHandler) ListUsers(c fiber.Ctx) error {
 	db := database.DB.DB
-	rows, err := db.Query(`SELECT id, name, phone, email, username, role, status, created_at FROM users ORDER BY created_at DESC`)
+	rows, err := db.Query(`SELECT id, name, phone, email, username, role, status,
+		COALESCE(created_at, ''), COALESCE(updated_at, '') FROM users ORDER BY created_at DESC`)
 	if err != nil {
 		return c.JSON(fiber.Map{"success": false, "error": "Database error: " + err.Error()})
 	}
@@ -646,9 +647,10 @@ func (h *AdminAPIHandler) ListUsers(c fiber.Ctx) error {
 
 	users := make([]database.User, 0)
 	for rows.Next() {
-		var idStr, uName, username, role, status, createdAtStr string
+		var idStr, uName, username, role, status, createdAtStr, updatedAtStr string
 		var phone, email *string
-		if err := rows.Scan(&idStr, &uName, &phone, &email, &username, &role, &status, &createdAtStr); err != nil {
+		if err := rows.Scan(&idStr, &uName, &phone, &email, &username, &role, &status,
+			&createdAtStr, &updatedAtStr); err != nil {
 			continue
 		}
 		var u database.User
@@ -665,10 +667,11 @@ func (h *AdminAPIHandler) ListUsers(c fiber.Ctx) error {
 		u.Username = username
 		u.Role = role
 		u.Status = status
-		if t, e := time.Parse(time.RFC3339, createdAtStr); e == nil {
+		if t, e := parseFlexibleTime(createdAtStr); e == nil {
 			u.CreatedAt = t
-		} else if t2, e2 := time.Parse("2006-01-02 15:04:05", createdAtStr); e2 == nil {
-			u.CreatedAt = t2
+		}
+		if t, e := parseFlexibleTime(updatedAtStr); e == nil {
+			u.UpdatedAt = t
 		}
 		users = append(users, u)
 	}
@@ -680,19 +683,73 @@ func (h *AdminAPIHandler) CreateUser(c fiber.Ctx) error {
 		Username string `json:"username"`
 		Password string `json:"password"`
 		Name     string `json:"name"`
+		Email    string `json:"email"`
+		Phone    string `json:"phone"`
 		Role     string `json:"role"`
+		Status   string `json:"status"`
 	}
 	if err := json.Unmarshal(c.Request().Body(), &req); err != nil {
 		return c.JSON(fiber.Map{"success": false, "error": "Invalid request"})
 	}
-
-	authService := services.NewAuthService(nil)
-	user, err := authService.Register(req.Username, req.Password, req.Name, "", "")
-	if err != nil {
-		return c.JSON(fiber.Map{"success": false, "error": err.Error()})
+	if req.Username == "" || req.Password == "" || req.Name == "" {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"success": false, "error": "username, password and name are required",
+		})
+	}
+	if len(req.Password) < 6 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"success": false, "error": "password must be at least 6 characters",
+		})
 	}
 
-	return c.JSON(fiber.Map{"success": true, "data": user})
+	role := req.Role
+	if role == "" {
+		role = "operator"
+	}
+	validRoles := map[string]bool{"admin": true, "manager": true, "operator": true, "viewer": true}
+	if !validRoles[role] {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"success": false, "error": "Invalid role. Use: admin, manager, operator, viewer",
+		})
+	}
+
+	status := req.Status
+	if status == "" {
+		status = "active"
+	}
+	validStatuses := map[string]bool{"active": true, "pending": true, "suspended": true, "inactive": true, "expired": true}
+	if !validStatuses[status] {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"success": false, "error": "Invalid status. Use: active, pending, suspended, inactive, expired",
+		})
+	}
+
+	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"success": false, "error": "Failed to hash password"})
+	}
+
+	userID := uuid.New().String()
+	_, err = database.DB.Exec(
+		`INSERT INTO users (id, name, username, password_hash, email, phone, role, status, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+		userID, req.Name, req.Username, string(hash),
+		utils.NullIfEmpty(req.Email), utils.NullIfEmpty(req.Phone), role, status)
+	if err != nil {
+		if strings.Contains(strings.ToLower(err.Error()), "unique") {
+			return c.Status(fiber.StatusConflict).JSON(fiber.Map{
+				"success": false, "error": "username, email or phone already exists",
+			})
+		}
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"success": false, "error": err.Error()})
+	}
+
+	log.Printf("[admin] user %s created (role=%s status=%s) by %s", req.Username, role, status, middleware.GetUserID(c))
+
+	return c.JSON(fiber.Map{"success": true, "data": fiber.Map{
+		"id": userID, "username": req.Username, "name": req.Name,
+		"email": req.Email, "phone": req.Phone, "role": role, "status": status,
+	}})
 }
 
 // UpdateUser handles PUT /admin/users/:id
