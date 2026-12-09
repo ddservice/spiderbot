@@ -545,27 +545,34 @@ func AutoMigrate() {
 
 	// Older deployments created photos.emotion_tags / target_groups as text[]
 	// while this codebase stores JSON text. Convert them once so seeding and
-	// reads work on PostgreSQL. The default must be dropped first: PostgreSQL
-	// refuses to cast a column default implicitly.
+	// reads work on PostgreSQL. The default must be dropped first because
+	// PostgreSQL refuses to cast a column default implicitly.
 	if !isSQLite {
 		for _, column := range []string{"emotion_tags", "target_groups"} {
-			stmt := `DO $$
-			BEGIN
-				IF EXISTS (
-					SELECT 1 FROM information_schema.columns
-					WHERE table_schema = current_schema()
-					  AND table_name = 'photos'
-					  AND column_name = '` + column + `'
-					  AND data_type = 'ARRAY'
-				) THEN
-					EXECUTE 'ALTER TABLE photos ALTER COLUMN ` + column + ` DROP DEFAULT';
-					EXECUTE 'ALTER TABLE photos ALTER COLUMN ` + column + ` TYPE JSONB USING to_jsonb(` + column + `)';
-					EXECUTE 'ALTER TABLE photos ALTER COLUMN ` + column + ` SET DEFAULT ''[]''::jsonb';
-				END IF;
-			END $$;`
-			if _, err := DB.Exec(stmt); err != nil {
-				log.Printf("[database] photos.%s conversion error: %v", column, err)
+			var dataType string
+			if err := DB.QueryRow(
+				`SELECT data_type FROM information_schema.columns
+				 WHERE table_schema = current_schema() AND table_name = 'photos' AND column_name = ?`,
+				column).Scan(&dataType); err != nil {
+				log.Printf("[database] photos.%s type lookup error: %v", column, err)
+				continue
 			}
+			if dataType != "ARRAY" {
+				continue
+			}
+
+			stmts := []string{
+				"ALTER TABLE photos ALTER COLUMN " + column + " DROP DEFAULT",
+				"ALTER TABLE photos ALTER COLUMN " + column + " TYPE JSONB USING to_jsonb(" + column + ")",
+				"ALTER TABLE photos ALTER COLUMN " + column + " SET DEFAULT '[]'::jsonb",
+			}
+			for _, stmt := range stmts {
+				if _, err := DB.Exec(stmt); err != nil {
+					log.Printf("[database] photos.%s conversion error: %v", column, err)
+					break
+				}
+			}
+			log.Printf("[database] photos.%s converted from text[] to jsonb", column)
 		}
 	}
 
