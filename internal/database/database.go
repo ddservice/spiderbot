@@ -545,7 +545,8 @@ func AutoMigrate() {
 
 	// Older deployments created photos.emotion_tags / target_groups as text[]
 	// while this codebase stores JSON text. Convert them once so seeding and
-	// reads work on PostgreSQL.
+	// reads work on PostgreSQL. The default must be dropped first: PostgreSQL
+	// refuses to cast a column default implicitly.
 	if !isSQLite {
 		for _, column := range []string{"emotion_tags", "target_groups"} {
 			stmt := `DO $$
@@ -557,7 +558,9 @@ func AutoMigrate() {
 					  AND column_name = '` + column + `'
 					  AND data_type = 'ARRAY'
 				) THEN
+					EXECUTE 'ALTER TABLE photos ALTER COLUMN ` + column + ` DROP DEFAULT';
 					EXECUTE 'ALTER TABLE photos ALTER COLUMN ` + column + ` TYPE JSONB USING to_jsonb(` + column + `)';
+					EXECUTE 'ALTER TABLE photos ALTER COLUMN ` + column + ` SET DEFAULT ''[]''::jsonb';
 				END IF;
 			END $$;`
 			if _, err := DB.Exec(stmt); err != nil {
