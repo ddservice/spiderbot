@@ -639,7 +639,7 @@ func (h *AdminAPIHandler) GetDashboard(c fiber.Ctx) error {
 func (h *AdminAPIHandler) ListUsers(c fiber.Ctx) error {
 	db := database.DB.DB
 	rows, err := db.Query(`SELECT id, name, phone, email, username, role, status,
-		COALESCE(created_at, ''), COALESCE(updated_at, '') FROM users ORDER BY created_at DESC`)
+		COALESCE(CAST(created_at AS TEXT), ''), COALESCE(CAST(updated_at AS TEXT), '') FROM users ORDER BY created_at DESC`)
 	if err != nil {
 		return c.JSON(fiber.Map{"success": false, "error": "Database error: " + err.Error()})
 	}

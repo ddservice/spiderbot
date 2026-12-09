@@ -81,3 +81,45 @@ func itoa(n int) string {
 	}
 	return string(digits)
 }
+
+// TestNoBareTimestampCoalesce guards a PostgreSQL-only failure: COALESCE on a
+// timestamptz column with a text fallback raises
+// "COALESCE types timestamp with time zone and text cannot be matched".
+// Timestamps must be CAST(... AS TEXT) first, which also works on SQLite.
+func TestNoBareTimestampCoalesce(t *testing.T) {
+	root := filepath.Join("..", "..", "internal")
+	columns := []string{
+		"scheduled_at", "expires_at", "created_at", "updated_at",
+		"session_started", "session_ended", "last_triggered",
+		"last_health_check", "last_interaction", "last_active_at",
+		"registered_at", "timestamp",
+	}
+	re := regexp.MustCompile(`COALESCE\(\s*(` + strings.Join(columns, "|") + `)\s*,\s*''\s*\)`)
+
+	var offenders []string
+	err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+		if err != nil || info.IsDir() {
+			return nil
+		}
+		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		src, rerr := os.ReadFile(path)
+		if rerr != nil {
+			return nil
+		}
+		for i, line := range strings.Split(string(src), "\n") {
+			if re.MatchString(line) {
+				rel, _ := filepath.Rel(root, path)
+				offenders = append(offenders, rel+":"+itoa(i+1)+"  "+strings.TrimSpace(line))
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walk: %v", err)
+	}
+	for _, o := range offenders {
+		t.Errorf("timestamp COALESCE without CAST(... AS TEXT): %s", o)
+	}
+}

@@ -193,8 +193,8 @@ func (h *MobiLocateHandler) ListSessions(c fiber.Ctx) error {
 	sessions := make([]database.MobiLocateSession, 0)
 	rows, err := database.DB.Query(
 		"SELECT id, COALESCE(target_id, ''), COALESCE(device_id, ''), COALESCE(device_name, ''), COALESCE(device_model, ''), " +
-			"COALESCE(os_version, ''), status, COALESCE(battery_level, 0), COALESCE(session_started, ''), " +
-			"COALESCE(user_id, ''), COALESCE(updated_at, '') " +
+			"COALESCE(os_version, ''), status, COALESCE(battery_level, 0), COALESCE(CAST(session_started AS TEXT), ''), " +
+			"COALESCE(user_id, ''), COALESCE(CAST(updated_at AS TEXT), '') " +
 			"FROM mobilocate_sessions ORDER BY session_started DESC")
 	if err != nil {
 		return c.JSON(fiber.Map{"success": false, "error": "Database error"})
@@ -271,8 +271,8 @@ func (h *MobiLocateHandler) GetSession(c fiber.Ctx) error {
 			"COALESCE(os_version, ''), status, COALESCE(last_position, ''), COALESCE(current_position, ''), "+
 			"COALESCE(connection_info, ''), COALESCE(battery_level, 0), COALESCE(wifi_networks, ''), "+
 			"COALESCE(apps_installed, ''), COALESCE(contacts_count, 0), COALESCE(sms_count, 0), "+
-			"COALESCE(photos_count, 0), COALESCE(session_started, ''), COALESCE(session_ended, ''), "+
-			"COALESCE(user_id, ''), COALESCE(updated_at, '') "+
+			"COALESCE(photos_count, 0), COALESCE(CAST(session_started AS TEXT), ''), COALESCE(CAST(session_ended AS TEXT), ''), "+
+			"COALESCE(user_id, ''), COALESCE(CAST(updated_at AS TEXT), '') "+
 			"FROM mobilocate_sessions WHERE id = ?", id).Scan(
 		&idStr, &targetIDStr, &deviceID, &deviceName, &deviceModel,
 		&osVersion, &status,
@@ -649,10 +649,10 @@ func (h *MobiLocateHandler) ListGeofences(c fiber.Ctx) error {
 	var err error
 	var query string
 	if sessionID != "" {
-		query = "SELECT id, session_id, name, latitude, longitude, radius, COALESCE(enabled, 1), created_at, COALESCE(updated_at, '') FROM geofences WHERE session_id = ?"
+		query = "SELECT id, session_id, name, latitude, longitude, radius, COALESCE(enabled, 1), created_at, COALESCE(CAST(updated_at AS TEXT), '') FROM geofences WHERE session_id = ?"
 		rows, err = database.DB.Query(query, sessionID)
 	} else {
-		query = "SELECT id, session_id, name, latitude, longitude, radius, COALESCE(enabled, 1), created_at, COALESCE(updated_at, '') FROM geofences"
+		query = "SELECT id, session_id, name, latitude, longitude, radius, COALESCE(enabled, 1), created_at, COALESCE(CAST(updated_at AS TEXT), '') FROM geofences"
 		rows, err = database.DB.Query(query)
 	}
 	if err != nil {

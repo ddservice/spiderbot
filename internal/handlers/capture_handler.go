@@ -108,10 +108,10 @@ func (h *CaptureHandler) findCampaignByShortCode(shortCode string) *database.Cam
 
 	err := database.DB.QueryRow(`
 		SELECT id, target_id, template_id, name, COALESCE(message, ''), link, short_link, status,
-		       COALESCE(scheduled_at, ''), COALESCE(expires_at, ''),
+		       COALESCE(CAST(scheduled_at AS TEXT), ''), COALESCE(CAST(expires_at AS TEXT), ''),
 		       COALESCE(CAST(max_clicks AS INTEGER), 0), COALESCE(CAST(click_count AS INTEGER), 0),
 		       COALESCE(permissions, ''), COALESCE(a_b_test_group, ''),
-		       COALESCE(created_at, ''), COALESCE(updated_at, '')
+		       COALESCE(CAST(created_at AS TEXT), ''), COALESCE(CAST(updated_at AS TEXT), '')
 		FROM campaigns WHERE short_link = '/s/' || ? OR short_link = ?`,
 		shortCode, "/s/"+shortCode).Scan(
 		&idStr, &targetIDStr, &templateIDStr, &name, &msgStr, &link, &shortLink,
@@ -169,7 +169,7 @@ func (h *CaptureHandler) findTemplateByID(templateID uuid.UUID) *database.Templa
 		       COALESCE(head_tags, ''), COALESCE(og_title, ''), COALESCE(og_description, ''),
 		       COALESCE(og_image_url, ''), COALESCE(redirect_url, ''), COALESCE(preview_url, ''),
 		       COALESCE(CAST(version AS INTEGER), 1),
-		       COALESCE(user_id, ''), COALESCE(created_at, ''), COALESCE(updated_at, '')
+		       COALESCE(user_id, ''), COALESCE(CAST(created_at AS TEXT), ''), COALESCE(CAST(updated_at AS TEXT), '')
 		FROM templates WHERE id = ? AND status = 'active'`,
 		templateID.String()).Scan(
 		&idStr, &name, &slug, &category, &status, &permissions, &templateType, &htmlBody,

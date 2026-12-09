@@ -83,7 +83,7 @@ func (s *ZeroClickService) ListZeroClickCampaigns(userID string, page, perPage i
 	campaigns := make([]database.ZeroClickCampaign, 0)
 	rows, err := database.DB.Query(
 		"SELECT CAST(id AS TEXT), name, CAST(target_id AS TEXT), channel, COALESCE(message, ''), COALESCE(card_message, ''), COALESCE(CAST(photo_id AS TEXT), ''), status, "+
-			"COALESCE(scheduled_at, ''), COALESCE(expires_at, ''), click_count, share_count, pixel_count, "+
+			"COALESCE(CAST(scheduled_at AS TEXT), ''), COALESCE(CAST(expires_at AS TEXT), ''), click_count, share_count, pixel_count, "+
 			"CAST(user_id AS TEXT), created_at, updated_at "+
 			"FROM zero_click_campaigns WHERE user_id = ? AND status <> 'deleted' "+
 			"ORDER BY created_at DESC LIMIT ? OFFSET ?",

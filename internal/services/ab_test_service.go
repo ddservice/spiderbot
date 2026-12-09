@@ -260,7 +260,7 @@ func (s *ABTestService) CompareABResults(abTestID string) (*ABTestResult, error)
 func (s *ABTestService) GetABTestCampaigns(userID string) ([]database.Campaign, error) {
 	rows, err := database.DB.Query(
 		"SELECT id, target_id, template_id, name, COALESCE(message,'') || '', link, short_link, "+
-			"status, COALESCE(scheduled_at,'') || '', COALESCE(expires_at,'') || '', "+
+			"status, COALESCE(CAST(scheduled_at AS TEXT), '') || '', COALESCE(CAST(expires_at AS TEXT), '') || '', "+
 			"COALESCE(max_clicks,0) || '', COALESCE(click_count,0) || '', permissions, "+
 			"user_id, COALESCE(a_b_test_group,'') || '', created_at, updated_at "+
 			"FROM campaigns WHERE user_id = ? AND a_b_test_group IS NOT NULL AND a_b_test_group != '' "+
