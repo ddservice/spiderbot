@@ -138,3 +138,38 @@ func TestUserScopedRecordsSurviveReseed(t *testing.T) {
 		t.Fatalf("campaign disappeared after restart: visible=%d", visible)
 	}
 }
+
+// TestAdaptSchemaPostgresTypes proves the DDL our code emits is valid on
+// PostgreSQL and matches the deployed UUID schema.
+func TestAdaptSchemaPostgresTypes(t *testing.T) {
+	isSQLite = false
+	defer func() { isSQLite = true }()
+
+	got := adaptSchema(`CREATE TABLE IF NOT EXISTS demo (
+		id TEXT PRIMARY KEY,
+		campaign_id TEXT REFERENCES campaigns(id),
+		user_id TEXT REFERENCES users(id),
+		description TEXT,
+		message TEXT,
+		ip_address TEXT NOT NULL,
+		latitude DOUBLE NOT NULL
+	)`)
+
+	checks := map[string]bool{
+		"id UUID PRIMARY KEY":         true,
+		"campaign_id UUID REFERENCES": true,
+		"user_id UUID REFERENCES":     true,
+		"description TEXT":            true,
+		"message TEXT":                true,
+		"ip_address TEXT":             true,
+		"latitude DOUBLE PRECISION":   true,
+	}
+	for want := range checks {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "DOUBLE NOT NULL") {
+		t.Errorf("DOUBLE not converted:\n%s", got)
+	}
+}

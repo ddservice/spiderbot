@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -46,7 +47,14 @@ func adaptSchema(stmt string) string {
 	if isSQLite {
 		return stmt
 	}
-	return strings.ReplaceAll(stmt, "INTEGER PRIMARY KEY AUTOINCREMENT", "BIGSERIAL PRIMARY KEY")
+	stmt = strings.ReplaceAll(stmt, "INTEGER PRIMARY KEY AUTOINCREMENT", "BIGSERIAL PRIMARY KEY")
+	// PostgreSQL has no DOUBLE type.
+	stmt = strings.ReplaceAll(stmt, " DOUBLE", " DOUBLE PRECISION")
+
+	// The deployed production schema stores IDs as UUID, so new tables must use
+	// the same type or their foreign keys fail with SQLSTATE 42804.
+	stmt = regexp.MustCompile(`(^|[\s,(])([a-z_]*_id|id)( TEXT)`).ReplaceAllString(stmt, "${1}${2} UUID")
+	return stmt
 }
 
 // ConnectPostgres establishes PostgreSQL connection (or SQLite for local dev)
@@ -612,10 +620,9 @@ func SeedInitialData() {
 			"SELECT COUNT(*) FROM template_categories WHERE slug = '" + cat.Slug + "'").Scan(&count)
 		if err != nil || count == 0 {
 			if _, err := DB.Exec(
-				"INSERT INTO template_categories (name_th, name_en, slug, sort_order) VALUES ('" +
-					cat.NameTh + "', '" +
-					cat.NameEn + "', '" +
-					cat.Slug + "', " + fmt.Sprint(len(categories)) + ")"); err != nil {
+				`INSERT INTO template_categories (id, name_th, name_en, slug, sort_order)
+				 VALUES (?, ?, ?, ?, ?)`,
+				uuid.New().String(), cat.NameTh, cat.NameEn, cat.Slug, len(categories)); err != nil {
 				log.Printf("[database] Seed category %q error: %v", cat.Slug, err)
 			}
 		}
