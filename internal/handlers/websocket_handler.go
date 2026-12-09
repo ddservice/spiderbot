@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"spider-bot/internal/middleware"
 	"spider-bot/internal/services"
 	"spider-bot/internal/ws"
 
@@ -19,11 +20,8 @@ func NewWebSocketHandler(hub *ws.Hub, notificationService *services.Notification
 }
 
 func (h *WebSocketHandler) HandleWebSocket(c fiber.Ctx) error {
-	clientID := c.Locals("user_id")
-	var id string
-	if clientID != nil {
-		id = clientID.(string)
-	}
+	// middleware.Auth stores the identity in the request context, not in Locals.
+	id := middleware.GetUserID(c)
 	if id == "" {
 		c.Status(401).SendString("Unauthorized")
 		return nil

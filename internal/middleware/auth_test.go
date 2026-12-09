@@ -110,3 +110,22 @@ func TestAuthAcceptsValidToken(t *testing.T) {
 		t.Fatal("authenticated request did not reach the handler")
 	}
 }
+
+// TestAuthTreatsWebSocketAsAPI proves the WS endpoint answers 401 instead of a
+// login redirect; a redirect is meaningless for an upgrade request.
+func TestAuthTreatsWebSocketAsAPI(t *testing.T) {
+	SetGlobalConfig(&config.Config{JWTSecret: "test-secret", JWTExpiry: time.Hour})
+
+	app := fiber.New()
+	app.Get("/ws/realtime", Auth(), func(c fiber.Ctx) error { return c.SendString("upgraded") })
+
+	resp, err := app.Test(httptest.NewRequest("GET", "/ws/realtime", nil))
+	if err != nil {
+		t.Fatalf("request failed: %v", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != fiber.StatusUnauthorized {
+		t.Fatalf("status = %d, want 401 (no redirect for websockets)", resp.StatusCode)
+	}
+}

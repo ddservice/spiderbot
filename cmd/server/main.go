@@ -369,7 +369,7 @@ func main() {
 	analytics.Get("/export", analyticsHandler.ExportData)
 
 	// WebSocket
-	app.Get("/ws/realtime", wsHandler.HandleWebSocket)
+	app.Get("/ws/realtime", middleware.Auth(), wsHandler.HandleWebSocket)
 
 	// ========== Admin Dashboard Routes (HTMX) ==========
 

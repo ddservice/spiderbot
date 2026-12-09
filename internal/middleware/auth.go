@@ -37,6 +37,12 @@ func SetGlobalConfig(cfg *config.Config) {
 	})
 }
 
+// isAPIPath reports paths that must answer with a status code instead of a
+// login redirect: the JSON API and the WebSocket endpoint.
+func isAPIPath(path string) bool {
+	return strings.HasPrefix(path, "/api/") || strings.HasPrefix(path, "/ws/")
+}
+
 // Auth extracts JWT token from Authorization header or cookie
 func Auth() fiber.Handler {
 	return func(c fiber.Ctx) error {
@@ -49,8 +55,9 @@ func Auth() fiber.Handler {
 
 		tokenStr := ""
 
-		// For API routes (/api/*), try Authorization header first
-		if strings.HasPrefix(path, "/api/") {
+		// For API/WebSocket routes try the Authorization header first; neither
+		// can follow a login redirect.
+		if isAPIPath(path) {
 			authHeader := c.Get("Authorization")
 			if authHeader != "" {
 				tokenStr = strings.TrimPrefix(authHeader, "Bearer ")
@@ -66,8 +73,8 @@ func Auth() fiber.Handler {
 		}
 
 		if tokenStr == "" {
-			// Page routes bounce to the login form, API routes get JSON 401.
-			if !strings.HasPrefix(path, "/api/") {
+			// Page routes bounce to the login form, API/WS routes get JSON 401.
+			if !isAPIPath(path) {
 				return redirectToLogin(c, path)
 			}
 			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
@@ -90,7 +97,7 @@ func Auth() fiber.Handler {
 		})
 
 		if err != nil || !token.Valid {
-			if !strings.HasPrefix(path, "/api/") {
+			if !isAPIPath(path) {
 				c.ClearCookie("jwt_token")
 				return redirectToLogin(c, path)
 			}
