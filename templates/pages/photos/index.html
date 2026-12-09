@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#3B82F6">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="SPIDER-BOT">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" href="/static/img/icon-192.png">
+  <title>Photos - SPIDER-BOT v5</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 text-gray-900">
+  <div class="flex min-h-screen">
+  <aside class="w-64 bg-gray-900 text-white fixed h-full overflow-y-auto">
+    <div class="p-6">
+      <h1 class="text-2xl font-bold text-blue-400">SPIDER-BOT</h1>
+      <p class="text-xs text-gray-400 mt-1">v5.0 Admin Panel</p>
+    </div>
+    <nav class="mt-4">
+      <a href="/admin/dashboard" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📊</span> Dashboard</a>
+      <a href="/admin/campaigns" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🎣</span> Campaigns</a>
+      <a href="/admin/ab-test" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🔬</span> A/B Testing</a>
+      <a href="/admin/zero-click" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">👆</span> Zero Click</a>
+      <a href="/admin/templates" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📄</span> Templates</a>
+      <a href="/admin/photos" class="flex items-center px-6 py-3 bg-blue-600 text-white"><span class="mr-3">🖼️</span> Photos</a>
+      <a href="/admin/mobilocate" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📍</span> MobiLocate</a>
+      <a href="/admin/analytics" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📈</span> Analytics</a>
+      <a href="/admin/settings" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">⚙️</span> Settings</a>
+      <a href="/admin/users" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">👥</span> Users</a>
+      <a href="/admin/webhooks" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🔗</span> Webhooks</a>
+    </nav>
+  </aside>
+    <main class="ml-64 flex-1 p-8">
+      <div class="mb-6 flex flex-wrap justify-between items-center gap-4">
+        <div>
+          <h2 class="text-3xl font-bold text-gray-800">Photos</h2>
+          <p class="text-gray-600 mt-1">คลังภาพ Zero Click — <span id="photoCount">0</span> รูป</p>
+        </div>
+        <form action="/admin/photos/upload" method="POST" enctype="multipart/form-data" class="flex items-center gap-2">
+          <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required
+                 class="text-sm text-gray-700 file:mr-3 file:px-4 file:py-2 file:rounded-lg file:border-0 file:bg-gray-200 file:text-gray-800">
+          <input type="text" name="name_th" placeholder="ชื่อภาพ" required
+                 class="px-3 py-2 border border-gray-300 rounded-lg text-sm w-40">
+          <button type="submit" class="px-5 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium">+ Upload</button>
+        </form>
+      </div>
+
+      <div id="filters" class="mb-6 flex flex-wrap gap-2"></div>
+
+      <div id="photosGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+        <div class="col-span-full text-center py-8 text-gray-500">Loading photos…</div>
+      </div>
+    </main>
+  </div>
+
+<script>
+const CATEGORY_META = {
+  character: { label: 'ตัวละคร', emoji: '🤖', color: 'bg-blue-500' },
+  person:    { label: 'บุคคล',   emoji: '👤', color: 'bg-pink-500' },
+  animal:    { label: 'สัตว์',    emoji: '🐾', color: 'bg-green-500' },
+  meme:      { label: 'มีม',      emoji: '😂', color: 'bg-yellow-500' },
+  news:      { label: 'ข่าว',     emoji: '📰', color: 'bg-red-500' },
+  nature:    { label: 'ธรรมชาติ', emoji: '🌿', color: 'bg-emerald-500' },
+  info:      { label: 'ข้อมูล',   emoji: 'ℹ️', color: 'bg-cyan-500' },
+  illusion:  { label: 'ภาพลวง',   emoji: '🎭', color: 'bg-purple-500' },
+  game:      { label: 'เกม',      emoji: '🎮', color: 'bg-indigo-500' },
+  celebrity: { label: 'ดารา',     emoji: '⭐', color: 'bg-pink-400' },
+  scenery:   { label: 'ทิวทัศน์', emoji: '🏞️', color: 'bg-teal-500' },
+  food:      { label: 'อาหาร',    emoji: '🍔', color: 'bg-orange-500' },
+  baby:      { label: 'เด็ก',     emoji: '👶', color: 'bg-rose-400' },
+  couple:    { label: 'คู่รัก',   emoji: '💑', color: 'bg-red-400' },
+  abstract:  { label: 'นามธรรม',  emoji: '🎨', color: 'bg-gray-500' }
+};
+
+let ALL_PHOTOS = [];
+let activeFilter = '';
+
+function card(p) {
+  const meta = CATEGORY_META[p.primary_category] || { label: p.primary_category || 'ทั่วไป', emoji: '🖼️', color: 'bg-gray-400' };
+  const name = p.name_th || p.name_en || 'ไม่มีชื่อ';
+  const tags = (p.emotion_tags || []).map(t => `<span class="px-2 py-0.5 bg-gray-100 text-gray-600 rounded text-xs">${t}</span>`).join(' ');
+  const thumb = p.thumb ? `
+      <img src="${p.thumb}" alt="${name}" loading="lazy"
+           class="w-full h-48 object-cover rounded-t-lg bg-gray-200"
+           onerror="this.replaceWith(makeFallback('${meta.color}','${meta.emoji}'))">`
+    : makeFallbackHTML(meta.color, meta.emoji);
+
+  return `<div class="bg-white rounded-lg shadow hover:shadow-lg transition-shadow overflow-hidden">
+    ${thumb}
+    <div class="p-4">
+      <div class="flex items-start justify-between gap-2">
+        <h3 class="font-semibold text-gray-800 truncate">${name}</h3>
+        <span class="shrink-0 px-2 py-0.5 bg-blue-50 text-blue-700 rounded text-xs font-medium">${p.viral_score || 0}</span>
+      </div>
+      <p class="text-sm text-gray-500 mt-1">${meta.emoji} ${meta.label}${p.sub_type ? ' · ' + p.sub_type : ''}</p>
+      <div class="mt-2 flex flex-wrap gap-1">${tags}</div>
+      <div class="mt-3 flex gap-2">
+        <button onclick="copyUrl('${p.thumb || ''}')" class="flex-1 px-3 py-2 bg-gray-100 text-gray-700 rounded hover:bg-gray-200 text-sm">คัดลอก URL</button>
+        <button onclick="removePhoto('${p.id}')" class="px-3 py-2 bg-red-600 text-white rounded hover:bg-red-700 text-sm">ลบ</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function makeFallbackHTML(color, emoji) {
+  return `<div class="w-full h-48 ${color} flex items-center justify-center"><span class="text-6xl">${emoji}</span></div>`;
+}
+
+function makeFallback(color, emoji) {
+  const div = document.createElement('div');
+  div.className = 'w-full h-48 ' + color + ' flex items-center justify-center';
+  div.innerHTML = `<span class="text-6xl">${emoji}</span>`;
+  return div;
+}
+
+function renderFilters() {
+  const cats = [...new Set(ALL_PHOTOS.map(p => p.primary_category).filter(Boolean))];
+  const box = document.getElementById('filters');
+  const chip = (key, label, active) => `
+    <button onclick="setFilter('${key}')"
+      class="px-4 py-2 rounded-full text-sm font-medium ${active ? 'bg-blue-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-200'}">
+      ${label}
+    </button>`;
+  box.innerHTML = chip('', 'ทั้งหมด', activeFilter === '') +
+    cats.map(c => chip(c, (CATEGORY_META[c]?.emoji || '') + ' ' + (CATEGORY_META[c]?.label || c), activeFilter === c)).join('');
+}
+
+function setFilter(cat) {
+  activeFilter = cat;
+  render();
+}
+
+function render() {
+  const grid = document.getElementById('photosGrid');
+  const list = activeFilter ? ALL_PHOTOS.filter(p => p.primary_category === activeFilter) : ALL_PHOTOS;
+  document.getElementById('photoCount').textContent = list.length;
+  if (list.length === 0) {
+    grid.innerHTML = '<div class="col-span-full text-center py-8 text-gray-500">ยังไม่มีภาพ — อัปโหลดภาพแรกได้เลย</div>';
+    return;
+  }
+  grid.innerHTML = list.map(card).join('');
+}
+
+async function loadPhotos() {
+  const grid = document.getElementById('photosGrid');
+  try {
+    const res = await fetch('/api/zero-click/photos', { credentials: 'same-origin' });
+    const data = await res.json();
+    if (!data.success) {
+      grid.innerHTML = '<div class="col-span-full text-center py-8 text-red-600">โหลดไม่สำเร็จ: ' + (data.error || res.status) + '</div>';
+      return;
+    }
+    ALL_PHOTOS = data.data || [];
+    renderFilters();
+    render();
+  } catch (e) {
+    grid.innerHTML = '<div class="col-span-full text-center py-8 text-red-600">โหลดไม่สำเร็จ: ' + e.message + '</div>';
+  }
+}
+
+async function removePhoto(id) {
+  if (!confirm('ลบภาพนี้?')) return;
+  await fetch('/api/zero-click/photos/' + id, { method: 'DELETE', credentials: 'same-origin' });
+  loadPhotos();
+}
+
+function copyUrl(url) {
+  if (!url) return alert('ภาพนี้ยังไม่มีไฟล์');
+  navigator.clipboard.writeText(location.origin + url).then(() => alert('คัดลอกแล้ว: ' + url));
+}
+
+loadPhotos();
+</script>
+
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/static/js/service-worker.js').then(() => console.log('SW registered')).catch(err => console.log('SW failed:', err));
+}
+</script>
+</body>
+</html>

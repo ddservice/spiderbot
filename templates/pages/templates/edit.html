@@ -1,0 +1,110 @@
+﻿<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#3B82F6">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="SPIDER-BOT">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" href="/static/img/icon-192.png">
+  <title>Edit Template - SPIDER-BOT v5</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 text-gray-900">
+  <div class="flex min-h-screen">
+  <aside class="w-64 bg-gray-900 text-white fixed h-full overflow-y-auto">
+    <div class="p-6">
+      <h1 class="text-2xl font-bold text-blue-400">🕷️ SPIDER-BOT</h1>
+      <p class="text-xs text-gray-400 mt-1">v5.0 Admin Panel</p>
+    </div>
+    <nav class="mt-4">
+      <a href="/admin/dashboard" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📊</span> Dashboard</a>
+      <a href="/admin/campaigns" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🎣</span> Campaigns</a>
+      <a href="/admin/ab-test" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🔬</span> A/B Testing</a>
+      <a href="/admin/zero-click" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">👆</span> Zero Click</a>
+      <a href="/admin/templates" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📄</span> Templates</a>
+      <a href="/admin/photos" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🖼️</span> Photos</a>
+      <a href="/admin/mobilocate" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📍</span> MobiLocate</a>
+      <a href="/admin/analytics" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📈</span> Analytics</a>
+      <a href="/admin/settings" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">⚙️</span> Settings</a>
+      <a href="/admin/users" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">👥</span> Users</a>
+      <a href="/admin/webhooks" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🔗</span> Webhooks</a>
+    </nav>
+  </aside>
+
+    <main class="ml-64 flex-1 p-8">
+      <div class="mb-8">
+        <h2 class="text-3xl font-bold text-gray-800">Edit Template</h2>
+        <p class="text-gray-600 mt-1">แก้ไขเทมเพลต phishing</p>
+      </div>
+      <div class="bg-white rounded-lg shadow p-6">
+        <form id="editTemplateForm" class="space-y-4">
+          <div><label class="block text-sm font-medium text-gray-700 mb-1">Name</label><input type="text" id="tplName" required class="w-full px-4 py-2 border rounded-lg"></div>
+          <div><label class="block text-sm font-medium text-gray-700 mb-1">Category</label><input type="text" id="tplCategory" required class="w-full px-4 py-2 border rounded-lg"></div>
+          <div><label class="block text-sm font-medium text-gray-700 mb-1">HTML Body</label><textarea id="tplHtml" class="w-full px-4 py-2 border rounded-lg" rows="12"></textarea></div>
+          <div><label class="block text-sm font-medium text-gray-700 mb-1">Redirect URL</label><input type="text" id="tplRedirect" class="w-full px-4 py-2 border rounded-lg"></div>
+          <div class="flex gap-3">
+            <a href="/admin/templates" class="px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700">Back</a>
+            <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Save Changes</button>
+          </div>
+        </form>
+      </div>
+    </main>
+  </div>
+
+<script>
+let token = document.cookie.match(/jwt_token=([^;]+)/);
+token = token ? token[1] : '';
+const headers = token ? { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+
+// Extract slug from URL path: /admin/templates/:slug/edit
+const pathParts = window.location.pathname.split('/');
+const slugIndex = pathParts.indexOf('templates') + 1;
+const slug = slugIndex < pathParts.length ? pathParts[slugIndex] : null;
+
+async function loadTemplate() {
+  if (!slug) return alert('No template slug found');
+  try {
+    const res = await fetch('/api/phishing/templates/' + slug, { headers });
+    const data = await res.json();
+    if (!data.success || !data.data) return alert('Template not found');
+    const t = data.data;
+    document.getElementById('tplName').value = t.name || '';
+    document.getElementById('tplCategory').value = t.category || '';
+    document.getElementById('tplHtml').value = t.html_body || '';
+    document.getElementById('tplRedirect').value = t.redirect_url || '';
+  } catch (e) { alert('Failed to load: ' + e.message); }
+}
+
+document.getElementById('editTemplateForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!slug) return alert('No template slug');
+  const body = {
+    name: document.getElementById('tplName').value,
+    category: document.getElementById('tplCategory').value,
+    html_body: document.getElementById('tplHtml').value,
+    redirect_url: document.getElementById('tplRedirect').value || null,
+  };
+  try {
+    const res = await fetch('/api/phishing/templates/' + slug, { method: 'PUT', headers, body: JSON.stringify(body) });
+    const data = await res.json();
+    if (data.success) {
+      alert('Template updated!');
+      window.location.href = '/admin/templates';
+    } else {
+      alert('Failed: ' + (data.error || 'unknown'));
+    }
+  } catch (e) { alert('Failed: ' + e.message); }
+});
+
+loadTemplate();
+</script>
+
+<script>
+if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/static/js/service-worker.js').then(() => console.log('SW registered')).catch(err => console.log('SW failed:', err)); }
+if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+</script>
+</body>
+</html>

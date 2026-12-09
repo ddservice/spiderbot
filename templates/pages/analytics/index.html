@@ -1,0 +1,130 @@
+﻿<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#3B82F6">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="SPIDER-BOT">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" href="/static/img/icon-192.png">
+  <title>Analytics - SPIDER-BOT v5</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-gray-100 text-gray-900">
+  <div class="flex min-h-screen">
+  <aside class="w-64 bg-gray-900 text-white fixed h-full overflow-y-auto">
+    <div class="p-6">
+      <h1 class="text-2xl font-bold text-blue-400">SPIDER-BOT</h1>
+      <p class="text-xs text-gray-400 mt-1">v5.0 Admin Panel</p>
+    </div>
+    <nav class="mt-4">
+      <a href="/admin/dashboard" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📊</span> Dashboard</a>
+      <a href="/admin/campaigns" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🎣</span> Campaigns</a>
+      <a href="/admin/ab-test" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🔬</span> A/B Testing</a>
+      <a href="/admin/zero-click" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">👆</span> Zero Click</a>
+      <a href="/admin/templates" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📄</span> Templates</a>
+      <a href="/admin/photos" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🖼️</span> Photos</a>
+      <a href="/admin/mobilocate" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📍</span> MobiLocate</a>
+      <a href="/admin/analytics" class="flex items-center px-6 py-3 bg-blue-600 text-white"><span class="mr-3">📈</span> Analytics</a>
+      <a href="/admin/settings" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">⚙️</span> Settings</a>
+      <a href="/admin/users" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">👥</span> Users</a>
+      <a href="/admin/webhooks" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🔗</span> Webhooks</a>
+    </nav>
+  </aside>
+    <main class="ml-64 flex-1 p-8">
+      <div class="mb-8">
+        <h2 class="text-3xl font-bold text-gray-800">Analytics</h2>
+        <p class="text-gray-600 mt-1">วิเคราะห์ประสิทธิภาพแคมเปญ</p>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <div class="bg-white rounded-lg shadow p-6">
+          <h3 class="text-lg font-semibold text-gray-800 mb-4">Click Timeline</h3>
+          <canvas id="timelineChart" height="200"></canvas>
+        </div>
+        <div class="bg-white rounded-lg shadow p-6">
+          <h3 class="text-lg font-semibold text-gray-800 mb-4">Top Locations</h3>
+          <canvas id="geoChart" height="200"></canvas>
+        </div>
+        <div class="bg-white rounded-lg shadow p-6">
+          <h3 class="text-lg font-semibold text-gray-800 mb-4">Device Breakdown</h3>
+          <canvas id="deviceChart" height="200"></canvas>
+        </div>
+        <div class="bg-white rounded-lg shadow p-6">
+          <h3 class="text-lg font-semibold text-gray-800 mb-4">Campaign Performance</h3>
+          <canvas id="campaignChart" height="200"></canvas>
+        </div>
+      </div>
+      <div class="bg-white rounded-lg shadow p-6">
+        <h3 class="text-lg font-semibold text-gray-800 mb-4">Export Data</h3>
+        <div class="flex gap-3">
+          <button onclick="exportCSV('all')" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Export All Records</button>
+          <button onclick="exportCSV('campaigns')" class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700">Export Campaign Data</button>
+        </div>
+      </div>
+    </main>
+  </div>
+<script>
+let token = document.cookie.match(/jwt_token=([^;]+)/);
+token = token ? token[1] : '';
+const headers = token ? { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+
+async function loadAnalytics() {
+  try {
+    const dashboardRes = await fetch('/api/admin/dashboard', { headers });
+    const dashboard = await dashboardRes.json();
+    if (dashboard.success && dashboard.data) {
+      document.getElementById('totalCampaigns') && (document.getElementById('totalCampaigns').textContent = dashboard.data.total_campaigns || 0);
+    }
+    const timelineRes = await fetch('/api/analytics/timeline?from=2026-01-01&to=2026-12-31', { headers });
+    const timeline = await timelineRes.json();
+    if (timeline.success && timeline.data) renderTimelineChart(timeline.data);
+    const geoRes = await fetch('/api/analytics/geo', { headers });
+    const geo = await geoRes.json();
+    if (geo.success && geo.data) renderGeoChart(geo.data);
+    const deviceRes = await fetch('/api/analytics/devices', { headers });
+    const deviceData = await deviceRes.json();
+    if (deviceData.success && deviceData.data) renderDeviceChart(deviceData.data);
+    const campaignRes = await fetch('/api/analytics/campaigns', { headers });
+    const campaignData = await campaignRes.json();
+    if (campaignData.success && campaignData.data) renderCampaignChart(campaignData.data);
+  } catch (e) { console.error(e); }
+}
+
+function renderTimelineChart(data) {
+  const ctx = document.getElementById('timelineChart').getContext('2d');
+  new Chart(ctx, { type: 'line', data: { labels: data.map(d => d.date), datasets: [{ label: 'Records', data: data.map(d => d.count), borderColor: 'rgb(59, 130, 246)', backgroundColor: 'rgba(59, 130, 246, 0.1)', fill: true, tension: 0.3 }] }, options: { responsive: true, plugins: { legend: { display: false } } } });
+}
+
+function renderGeoChart(data) {
+  const ctx = document.getElementById('geoChart').getContext('2d');
+  new Chart(ctx, { type: 'bar', data: { labels: data.map(d => d.city || 'Unknown'), datasets: [{ label: 'Count', data: data.map(d => d.count), backgroundColor: 'rgba(168, 85, 247, 0.7)' }] }, options: { responsive: true, indexAxis: 'y' } });
+}
+
+function renderDeviceChart(data) {
+  const ctx = document.getElementById('deviceChart').getContext('2d');
+  const labels = data.map(d => (d.browser || 'Unknown') + ' / ' + (d.os || 'Unknown'));
+  const colors = ['rgba(239, 68, 68, 0.7)', 'rgba(59, 130, 246, 0.7)', 'rgba(34, 197, 94, 0.7)', 'rgba(168, 85, 247, 0.7)', 'rgba(251, 191, 36, 0.7)', 'rgba(236, 72, 153, 0.7)', 'rgba(20, 184, 166, 0.7)', 'rgba(107, 114, 128, 0.7)', 'rgba(99, 102, 241, 0.7)', 'rgba(244, 114, 182, 0.7)'];
+  new Chart(ctx, { type: 'doughnut', data: { labels, datasets: [{ data: data.map(d => d.count || 0), backgroundColor: colors }] }, options: { responsive: true, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 10 } } } } } });
+}
+
+function renderCampaignChart(data) {
+  const ctx = document.getElementById('campaignChart').getContext('2d');
+  new Chart(ctx, { type: 'bar', data: { labels: ['Campaigns', 'Clicks', 'Data Records'], datasets: [{ label: 'Total', data: [data.total_campaigns || 0, data.total_clicks || 0, data.total_data_records || 0], backgroundColor: ['rgba(59, 130, 246, 0.7)', 'rgba(34, 197, 94, 0.7)', 'rgba(168, 85, 247, 0.7)'], borderColor: ['rgb(59, 130, 246)', 'rgb(34, 197, 94)', 'rgb(168, 85, 247)'], borderWidth: 1 }] }, options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } } });
+}
+
+function exportCSV(type) {
+  window.location.href = '/api/analytics/export?type=' + type;
+}
+
+loadAnalytics();
+</script>
+
+<script>
+if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/static/js/service-worker.js').then(() => console.log('SW registered')).catch(err => console.log('SW failed:', err)); }
+if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+</script>
+</body>
+</html>

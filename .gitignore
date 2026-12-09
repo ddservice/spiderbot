@@ -1,0 +1,63 @@
+# Binaries / build output
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+bin/
+dist/
+build/
+spider-bot
+spider-bot-linux
+*.test
+coverage.out
+coverage.html
+
+# Local archive of keys, deploy helpers and throwaway scripts
+.local-archive/
+
+# Secrets — never commit
+.env
+.env.local
+*.pem
+*.pub
+authorized_keys
+token.txt
+spider_bot_deploy*
+deploy_key*
+config/config.yaml
+
+# Device / runtime data
+data/
+data/uploads/*
+!data/uploads/.gitkeep
+
+# Logs & temp
+*.log
+logs/
+tmp/
+temp/
+*.tmp
+
+# Vendor
+vendor/
+
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Android build output
+mobile/**/build/
+mobile/**/local.properties
+mobile/**/.gradle/
+
+# Migrations (generated)
+migrations/*.sql
+
+# Docker overrides
+docker-compose.override.yml

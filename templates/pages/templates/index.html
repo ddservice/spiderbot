@@ -1,0 +1,98 @@
+﻿<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#3B82F6">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="SPIDER-BOT">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" href="/static/img/icon-192.png">
+  <title>Templates - SPIDER-BOT v5</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 text-gray-900">
+  <div class="flex min-h-screen">
+    <aside class="w-64 bg-gray-900 text-white fixed h-full overflow-y-auto">
+      <div class="p-6">
+        <h1 class="text-2xl font-bold text-blue-400">🕷️ SPIDER-BOT</h1>
+        <p class="text-xs text-gray-400 mt-1">v5.0 Admin Panel</p>
+      </div>
+      <nav class="mt-4">
+        <a href="/admin/dashboard" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📊</span> Dashboard</a>
+        <a href="/admin/campaigns" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🎣</span> Campaigns</a>
+        <a href="/admin/ab-test" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🔬</span> A/B Testing</a>
+        <a href="/admin/zero-click" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">👆</span> Zero Click</a>
+        <a href="/admin/templates" class="flex items-center px-6 py-3 bg-blue-600 text-white"><span class="mr-3">📄</span> Templates</a>
+        <a href="/admin/photos" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🖼️</span> Photos</a>
+        <a href="/admin/mobilocate" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📍</span> MobiLocate</a>
+        <a href="/admin/analytics" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📈</span> Analytics</a>
+        <a href="/admin/settings" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">⚙️</span> Settings</a>
+        <a href="/admin/users" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">👥</span> Users</a>
+        <a href="/admin/webhooks" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🔗</span> Webhooks</a>
+      </nav>
+    </aside>
+
+    <main class="ml-64 flex-1 p-8">
+      <div class="mb-8 flex justify-between items-center">
+        <div>
+          <h2 class="text-3xl font-bold text-gray-800">Templates</h2>
+          <p class="text-gray-600 mt-1">จัดการเทมเพลต phishing</p>
+        </div>
+        <a href="/admin/templates/new" class="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium">+ New Template</a>
+      </div>
+
+      <div id="templatesList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div class="col-span-full text-center py-8 text-gray-500">Loading templates...</div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+let token = document.cookie.match(/jwt_token=([^;]+)/);
+token = token ? token[1] : '';
+const headers = token ? { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+
+async function loadTemplates() {
+  try {
+    const res = await fetch('/api/phishing/templates', { headers });
+    const data = await res.json();
+    if (!data.success || !data.data) return;
+    const list = document.getElementById('templatesList');
+    if (data.data.length === 0) {
+      list.innerHTML = '<div class="col-span-full text-center py-8 text-gray-500">No templates yet. Create your first template!</div>';
+      return;
+    }
+    list.innerHTML = data.data.map(t => `
+      <div class="bg-white rounded-lg shadow hover:shadow-lg transition-shadow">
+        <div class="p-6">
+          <h3 class="font-semibold text-gray-800 mb-2">${t.name}</h3>
+          <p class="text-sm text-gray-500">Category: ${t.category}</p>
+          <p class="text-xs text-gray-400 mt-1">Version: ${t.version || 1}</p>
+          <div class="mt-4 flex gap-2">
+            <a href="/admin/templates/${t.slug}/edit" class="flex-1 text-center px-3 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 text-sm">Edit</a>
+            <button onclick="deleteTemplate('${t.slug}')" class="px-3 py-2 bg-red-600 text-white rounded hover:bg-red-700 text-sm">Delete</button>
+          </div>
+        </div>
+      </div>
+    `).join('');
+  } catch (e) { console.error(e); }
+}
+
+async function deleteTemplate(slug) {
+  if (!confirm('Delete template "' + slug + '"?')) return;
+  try {
+    await fetch('/api/phishing/templates/' + slug, { method: 'DELETE', headers });
+    loadTemplates();
+  } catch (e) { alert('Failed: ' + e.message); }
+}
+
+loadTemplates();
+</script>
+</body>
+<script>
+if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/static/js/service-worker.js').then(() => console.log('SW registered')).catch(err => console.log('SW failed:', err)); }
+if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+</script>
+</html>

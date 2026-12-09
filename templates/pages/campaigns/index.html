@@ -1,0 +1,143 @@
+﻿<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#3B82F6">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="SPIDER-BOT">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" href="/static/img/icon-192.png">
+  <title>Campaigns - SPIDER-BOT v5</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 text-gray-900">
+  <div class="flex min-h-screen">
+    <aside class="w-64 bg-gray-900 text-white fixed h-full overflow-y-auto">
+      <div class="p-6">
+        <h1 class="text-2xl font-bold text-blue-400">🕷️ SPIDER-BOT</h1>
+        <p class="text-xs text-gray-400 mt-1">v5.0 Admin Panel</p>
+      </div>
+      <nav class="mt-4">
+        <a href="/admin/dashboard" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📊</span> Dashboard</a>
+        <a href="/admin/campaigns" class="flex items-center px-6 py-3 bg-blue-600 text-white"><span class="mr-3">🎣</span> Campaigns</a>
+        <a href="/admin/ab-test" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🔬</span> A/B Testing</a>
+        <a href="/admin/zero-click" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">👆</span> Zero Click</a>
+        <a href="/admin/templates" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📄</span> Templates</a>
+        <a href="/admin/photos" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🖼️</span> Photos</a>
+        <a href="/admin/mobilocate" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📍</span> MobiLocate</a>
+        <a href="/admin/analytics" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📈</span> Analytics</a>
+        <a href="/admin/settings" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">⚙️</span> Settings</a>
+        <a href="/admin/users" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">👥</span> Users</a>
+        <a href="/admin/webhooks" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🔗</span> Webhooks</a>
+      </nav>
+    </aside>
+
+    <main class="ml-64 flex-1 p-8">
+      <div class="mb-8">
+        <h2 class="text-3xl font-bold text-gray-800">Campaigns</h2>
+        <p class="text-gray-600 mt-1">จัดการแคมเปญ phishing ทั้งหมด</p>
+      </div>
+
+      <div class="flex gap-3 mb-6">
+        <button onclick="openNewCampaignModal()" class="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium">+ New Campaign</button>
+        <button onclick="openBulkSendModal()" class="px-6 py-3 bg-amber-600 text-white rounded-lg hover:bg-amber-700 font-medium">📦 Bulk Send</button>
+        <button onclick="openAutoReplyModal()" class="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 font-medium">🤖 Auto-Reply</button>
+        <button onclick="openABTestModal()" class="px-6 py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700 font-medium">🔬 A/B Test</button>
+      </div>
+
+      <div class="bg-white rounded-lg shadow overflow-hidden">
+        <table class="min-w-full">
+          <thead class="bg-gray-50">
+            <tr>
+              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Name</th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Clicks</th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Created</th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="campaignsTable" class="divide-y divide-gray-200">
+            <tr><td colspan="5" class="px-6 py-8 text-center text-gray-500">Loading campaigns...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <!-- New Campaign Modal -->
+  <div id="newCampaignModal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center">
+    <div class="bg-white rounded-lg p-6 w-full max-w-md">
+      <h3 class="text-lg font-semibold text-gray-800 mb-4">🎣 Create New Campaign</h3>
+      <form onsubmit="return createCampaign(event)">
+        <div class="space-y-4">
+          <div><label class="block text-sm font-medium text-gray-700 mb-1">Campaign Name *</label><input type="text" id="campName" required class="w-full px-4 py-2 border rounded-lg"></div>
+          <div><label class="block text-sm font-medium text-gray-700 mb-1">Target *</label><select id="campTarget" required class="w-full px-4 py-2 border rounded-lg"><option value="">-- Select Target --</option></select></div>
+          <div><label class="block text-sm font-medium text-gray-700 mb-1">Template *</label><select id="campTemplate" required class="w-full px-4 py-2 border rounded-lg"><option value="">-- Select Template --</option></select></div>
+        </div>
+        <div class="flex gap-3 mt-6">
+          <button type="button" onclick="closeModal('newCampaignModal')" class="px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700">Cancel</button>
+          <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Create</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+let token = document.cookie.match(/jwt_token=([^;]+)/);
+token = token ? token[1] : '';
+const headers = token ? { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+
+async function loadCampaigns() {
+  try {
+    const res = await fetch('/api/phishing/campaigns', { headers });
+    const data = await res.json();
+    if (!data.success) return;
+    const tbody = document.getElementById('campaignsTable');
+    if (data.data.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-8 text-center text-gray-500">No campaigns yet. Create your first campaign!</td></tr>';
+      return;
+    }
+    tbody.innerHTML = data.data.map(c => `
+      <tr class="hover:bg-gray-50">
+        <td class="px-6 py-4"><div class="font-medium">${c.name}</div></td>
+        <td class="px-6 py-4"><span class="px-2 py-1 rounded-full text-xs font-medium ${c.status === 'active' ? 'bg-green-100 text-green-800' : c.status === 'expired' ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-800'}">${c.status}</span></td>
+        <td class="px-6 py-4">${c.click_count || 0}</td>
+        <td class="px-6 py-4">${c.created_at ? new Date(c.created_at).toLocaleDateString('th-TH') : '-'}</td>
+        <td class="px-6 py-4"><button onclick="deleteCampaign('${c.id}')" class="text-red-600 hover:underline">Delete</button></td>
+      </tr>
+    `).join('');
+  } catch (e) { console.error(e); }
+}
+
+async function createCampaign(e) {
+  e.preventDefault();
+  const body = { name: document.getElementById('campName').value, target_id: document.getElementById('campTarget').value, template_id: document.getElementById('campTemplate').value };
+  try {
+    const res = await fetch('/api/phishing/campaigns', { method: 'POST', headers, body: JSON.stringify(body) });
+    const data = await res.json();
+    if (data.success) { alert('Campaign created'); closeModal('newCampaignModal'); loadCampaigns(); }
+  } catch (e) { alert('Failed: ' + e.message); }
+  return false;
+}
+
+async function deleteCampaign(id) {
+  if (!confirm('Delete this campaign?')) return;
+  try { await fetch('/api/phishing/campaigns/' + id, { method: 'DELETE', headers }); loadCampaigns(); } catch (e) { alert('Failed: ' + e.message); }
+}
+
+function openNewCampaignModal() { document.getElementById('newCampaignModal').classList.remove('hidden'); }
+function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+function openBulkSendModal() { alert('Bulk Send: Use API POST /api/phishing/campaigns/bulk'); }
+function openAutoReplyModal() { document.location.href = '/admin/campaigns?tab=auto-reply'; }
+function openABTestModal() { document.location.href = '/admin/ab-test'; }
+
+loadCampaigns();
+</script>
+</body>
+<script>
+if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/static/js/service-worker.js').then(() => console.log('SW registered')).catch(err => console.log('SW failed:', err)); }
+if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+</script>
+</html>

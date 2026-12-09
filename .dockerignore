@@ -1,0 +1,42 @@
+# Build context exclusions — keeps the image build small and fast.
+.git
+.github
+.local-archive
+
+# Node tooling used only by the local dev helpers
+node_modules
+package-lock.json
+package.json
+
+# Local runtime data / databases / uploads
+data
+assets/photos
+*.db
+*.db-journal
+
+# Compiled binaries
+*.exe
+*.exe~
+bin
+dist
+build
+spider-bot
+spider-bot-linux
+
+# Secrets
+.env
+.env.local
+*.pem
+*.pub
+authorized_keys
+spider_bot_deploy*
+
+# Android sources are built separately
+mobile
+
+# Tests, docs and one-off tooling
+internal/**/*_test.go
+docs
+tools
+*.md
+!README.md

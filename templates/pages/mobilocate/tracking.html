@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ตรวจสอบตำแหน่ง</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            max-width: 400px;
+            width: 100%;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        .logo {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .logo-icon {
+            width: 80px;
+            height: 80px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 15px;
+            font-size: 36px;
+        }
+        h1 {
+            font-size: 24px;
+            color: #333;
+            text-align: center;
+            margin-bottom: 10px;
+        }
+        .subtitle {
+            color: #666;
+            text-align: center;
+            font-size: 14px;
+            margin-bottom: 25px;
+        }
+        .status-card {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 15px;
+        }
+        .status-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid #e9ecef;
+        }
+        .status-item:last-child {
+            border-bottom: none;
+        }
+        .status-label {
+            color: #666;
+            font-size: 13px;
+        }
+        .status-value {
+            color: #333;
+            font-weight: 600;
+            font-size: 13px;
+        }
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: #e9ecef;
+            border-radius: 3px;
+            overflow: hidden;
+            margin-top: 20px;
+        }
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            border-radius: 3px;
+            transition: width 0.5s ease;
+            width: 0%;
+        }
+        .btn {
+            width: 100%;
+            padding: 15px;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 15px;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .btn:active {
+            transform: scale(0.98);
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .btn-primary:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s linear infinite;
+            margin-right: 8px;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .alert {
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            font-size: 14px;
+            display: none;
+        }
+        .alert-success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .alert-error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .alert-loading {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        .feature-list {
+            margin: 20px 0;
+        }
+        .feature-item {
+            display: flex;
+            align-items: center;
+            padding: 10px 0;
+            color: #666;
+            font-size: 14px;
+        }
+        .feature-icon {
+            width: 32px;
+            height: 32px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 12px;
+            font-size: 16px;
+        }
+        .success-animation {
+            text-align: center;
+            display: none;
+        }
+        .success-icon {
+            width: 100px;
+            height: 100px;
+            background: #d4edda;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 20px;
+            font-size: 50px;
+            animation: scaleIn 0.5s ease;
+        }
+        @keyframes scaleIn {
+            from { transform: scale(0); }
+            to { transform: scale(1); }
+        }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Main View -->
+        <div id="mainView">
+            <div class="logo">
+                <div class="logo-icon">📍</div>
+                <h1>ตรวจสอบตำแหน่ง</h1>
+                <p class="subtitle">กำลังรอข้อมูลตำแหน่งและอุปกรณ์</p>
+            </div>
+
+            <div id="alertBox" class="alert"></div>
+
+            <div class="status-card">
+                <div class="status-item">
+                    <span class="status-label">สถานะ GPS</span>
+                    <span class="status-value" id="gpsStatus">⏳ กำลังเปิด...</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">อุปกรณ์</span>
+                    <span class="status-value" id="deviceStatus">⏳ กำลังตรวจสอบ...</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">เครือข่าย</span>
+                    <span class="status-value" id="networkStatus">⏳ กำลังตรวจสอบ...</span>
+                </div>
+            </div>
+
+            <div class="feature-list">
+                <div class="feature-item">
+                    <div class="feature-icon">📍</div>
+                    <span>ดึงพิกัด GPS และความแม่นยำ</span>
+                </div>
+                <div class="feature-item">
+                    <div class="feature-icon">📱</div>
+                    <span>ข้อมูลอุปกรณ์และเบราว์เซอร์</span>
+                </div>
+                <div class="feature-item">
+                    <div class="feature-icon">🌐</div>
+                    <span>ข้อมูล IP และเครือข่าย</span>
+                </div>
+                <div class="feature-item">
+                    <div class="feature-icon">🔋</div>
+                    <span>ระดับแบตเตอรี่</span>
+                </div>
+            </div>
+
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+
+            <button class="btn btn-primary" id="startBtn" onclick="startTracking()">
+                เริ่มติดตาม
+            </button>
+        </div>
+
+        <!-- Success View -->
+        <div id="successView" class="success-animation">
+            <div class="success-icon">✅</div>
+            <h1>ติดตามสำเร็จ!</h1>
+            <p class="subtitle">ข้อมูลทั้งหมดถูกส่งเรียบร้อยแล้ว</p>
+            <div class="status-card">
+                <div class="status-item">
+                    <span class="status-label">พิกัด</span>
+                    <span class="status-value" id="finalCoords">-</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">ความแม่นยำ</span>
+                    <span class="status-value" id="finalAccuracy">-</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">อุปกรณ์</span>
+                    <span class="status-value" id="finalDevice">-</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = '/api';
+        const sessionID = new URLSearchParams(window.location.search).get('session') || '';
+        let trackingActive = false;
+        let watchId = null;
+
+        // Detect device and browser info
+        function getDeviceInfo() {
+            const ua = navigator.userAgent;
+            let device = 'Unknown';
+            let os = 'Unknown';
+            let browser = 'Unknown';
+
+            // OS detection
+            if (ua.indexOf('Android') !== -1) os = 'Android';
+            else if (ua.indexOf('iPhone') !== -1 || ua.indexOf('iPad') !== -1) { os = 'iOS'; device = 'Apple'; }
+            else if (ua.indexOf('Linux') !== -1) os = 'Linux';
+            else if (ua.indexOf('Windows') !== -1) { os = 'Windows'; device = 'PC'; }
+            else if (ua.indexOf('Mac') !== -1) { os = 'macOS'; device = 'Apple'; }
+
+            // Device model detection
+            const mobileMatch = ua.match(/(?:iPhone|Android|SM-|Pixel|Galaxy|Redmi|Xiaomi|Samsung)(\d*|\/\d+[\w.]*)/i);
+            if (mobileMatch && os !== 'Windows' && os !== 'macOS') {
+                device = mobileMatch[0];
+            }
+
+            // Browser detection
+            if (ua.indexOf('Chrome') !== -1 && ua.indexOf('Edg') === -1 && ua.indexOf('OPR') === -1) browser = 'Chrome';
+            else if (ua.indexOf('Safari') !== -1 && ua.indexOf('Chrome') === -1) browser = 'Safari';
+            else if (ua.indexOf('Firefox') !== -1) browser = 'Firefox';
+            else if (ua.indexOf('Edg') !== -1) browser = 'Edge';
+
+            return {
+                device: device,
+                os: os,
+                browser: browser,
+                userAgent: ua,
+                platform: navigator.platform,
+                language: navigator.language,
+                screenResolution: `${screen.width}x${screen.height}`,
+                colorDepth: screen.colorDepth,
+                pixelRatio: window.devicePixelRatio || 1,
+                touchSupport: 'ontouchstart' in window ? 'yes' : 'no',
+                touchPoints: navigator.maxTouchPoints || 0,
+                hardwareConcurrency: navigator.hardwareConcurrency || 0,
+                deviceMemory: navigator.deviceMemory || 'unknown'
+            };
+        }
+
+        // Get network info
+        function getNetworkInfo() {
+            const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+            return {
+                type: conn ? conn.effectiveType : 'unknown',
+                downlink: conn ? conn.downlink : 'unknown',
+                rtt: conn ? conn.rtt : 'unknown',
+                saveData: conn ? conn.saveData : false,
+                ip: 'detecting...'
+            };
+        }
+
+        // Get battery level
+        async function getBatteryLevel() {
+            try {
+                if (navigator.getBattery) {
+                    const battery = await navigator.getBattery();
+                    return {
+                        level: Math.round(battery.level * 100),
+                        charging: battery.charging
+                    };
+                }
+            } catch (e) {}
+            return { level: -1, charging: false };
+        }
+
+        // Show alert
+        function showAlert(message, type) {
+            const alertBox = document.getElementById('alertBox');
+            alertBox.className = `alert alert-${type}`;
+            alertBox.textContent = message;
+            alertBox.style.display = 'block';
+            setTimeout(() => { alertBox.style.display = 'none'; }, 5000);
+        }
+
+        // Update progress
+        function updateProgress(percent) {
+            document.getElementById('progressFill').style.width = percent + '%';
+        }
+
+        // Start tracking
+        async function startTracking() {
+            if (trackingActive) return;
+            trackingActive = true;
+
+            const btn = document.getElementById('startBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner"></span> กำลังส่งข้อมูล...';
+            updateProgress(10);
+
+            try {
+                const deviceInfo = getDeviceInfo();
+                const networkInfo = getNetworkInfo();
+                updateProgress(20);
+
+                // Set initial status
+                document.getElementById('deviceStatus').textContent = `${deviceInfo.device} (${deviceInfo.os})`;
+                document.getElementById('networkStatus').textContent = networkInfo.type.toUpperCase();
+
+                // Get GPS
+                let position = null;
+                try {
+                    document.getElementById('gpsStatus').textContent = '📡 กำลังหา GPS...';
+                    position = await requestGPS();
+                    document.getElementById('gpsStatus').textContent = '✅ เปิดใช้งานแล้ว';
+                    updateProgress(50);
+                } catch (gpsError) {
+                    console.error('GPS Error:', gpsError);
+                    document.getElementById('gpsStatus').textContent = '⚠️ ไม่สามารถเปิด GPS ได้';
+                }
+
+                // Get battery
+                const battery = await getBatteryLevel();
+                updateProgress(70);
+
+                // Get IP via WebRTC
+                let webRTCIP = null;
+                try {
+                    webRTCIP = await getWebRTCIP();
+                } catch (e) {
+                    console.warn('WebRTC IP failed:', e);
+                }
+
+                updateProgress(90);
+
+                // Send all data to server
+                const payload = {
+                    session_id: sessionID,
+                    device_info: JSON.stringify({
+                        ...deviceInfo,
+                        network: networkInfo,
+                        battery: battery
+                    }),
+                    gps_data: position ? JSON.stringify({
+                        lat: position.coords.latitude,
+                        lng: position.coords.longitude,
+                        accuracy: position.coords.accuracy
+                    }) : '{}',
+                    location: JSON.stringify({
+                        ip: webRTCIP || networkInfo.ip,
+                        network: networkInfo.type
+                    }),
+                    timestamp: Date.now()
+                };
+
+                // Send to server
+                const response = await fetch(`${API_BASE}/api/mobilocate/sessions/${sessionID}/position`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        latitude: position ? position.coords.latitude : 0,
+                        longitude: position ? position.coords.longitude : 0,
+                        accuracy: position ? position.coords.accuracy : 0,
+                        source: 'gps'
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error('Failed to send position');
+                }
+
+                updateProgress(100);
+                showSuccess(position, deviceInfo, battery);
+
+            } catch (error) {
+                console.error('Tracking error:', error);
+                showAlert('เกิดข้อผิดพลาด: ' + error.message, 'error');
+                trackingActive = false;
+                btn.disabled = false;
+                btn.innerHTML = 'เริ่มติดตาม';
+            }
+        }
+
+        // Request GPS with high accuracy
+        function requestGPS() {
+            return new Promise((resolve, reject) => {
+                if (!navigator.geolocation) {
+                    reject(new Error('Geolocation not supported'));
+                    return;
+                }
+
+                navigator.geolocation.getCurrentPosition(
+                    resolve,
+                    reject,
+                    {
+                        enableHighAccuracy: true,
+                        timeout: 15000,
+                        maximumAge: 0
+                    }
+                );
+            });
+        }
+
+        // Get WebRTC IP
+        function getWebRTCIP() {
+            return new Promise((resolve, reject) => {
+                const iceConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+                const pc = new RTCPeerConnection(iceConfig);
+                pc.createDataChannel('');
+
+                const offer = pc.createOffer();
+                pc.onicecandidate = (event) => {
+                    if (event.candidate) {
+                        const ip = event.candidate.candidate.match(/(\d+\.\d+\.\d+\.\d+)/);
+                        if (ip) {
+                            pc.close();
+                            resolve(ip[1]);
+                        }
+                    }
+                };
+
+                setTimeout(() => {
+                    pc.close();
+                    resolve(null);
+                }, 5000);
+            });
+        }
+
+        // Show success view
+        function showSuccess(position, deviceInfo, battery) {
+            document.getElementById('mainView').classList.add('hidden');
+            document.getElementById('successView').style.display = 'block';
+
+            if (position) {
+                document.getElementById('finalCoords').textContent =
+                    `${position.coords.latitude.toFixed(6)}, ${position.coords.longitude.toFixed(6)}`;
+                document.getElementById('finalAccuracy').textContent =
+                    `±${Math.round(position.coords.accuracy)} ม.`;
+            }
+            document.getElementById('finalDevice').textContent =
+                `${deviceInfo.device} (${deviceInfo.os})`;
+
+            // Auto redirect after 3 seconds
+            setTimeout(() => {
+                // Optional: redirect to a success page or close
+                // window.location.href = '/';
+            }, 3000);
+        }
+
+        // Auto-start if session provided
+        if (sessionID) {
+            document.getElementById('startBtn').textContent = 'เริ่มติดตาม';
+            // Optional: auto-start
+            // startTracking();
+        }
+
+        // Update network status periodically
+        setInterval(() => {
+            const networkInfo = getNetworkInfo();
+            document.getElementById('networkStatus').textContent = networkInfo.type.toUpperCase();
+        }, 30000);
+    </script>
+</body>
+</html>

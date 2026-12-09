@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#3B82F6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SPIDER-BOT">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/static/img/icon-192.png">
+  <title>🔬 A/B Test Results - SPIDER-BOT v5</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-gray-100 text-gray-900">
+  <div class="flex min-h-screen">
+    <aside class="w-64 bg-gray-900 text-white fixed h-full overflow-y-auto">
+      <div class="p-6">
+        <h1 class="text-2xl font-bold text-purple-400">🕷️ SPIDER-BOT</h1>
+        <p class="text-xs text-gray-400 mt-1">v5.0 Admin Panel</p>
+      </div>
+      <nav class="mt-4">
+        <a href="/admin/dashboard" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📊</span> Dashboard</a>
+        <a href="/admin/campaigns" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🎣</span> Campaigns</a>
+        <a href="/admin/ab-test" class="flex items-center px-6 py-3 bg-purple-600 text-white"><span class="mr-3">🔬</span> A/B Testing</a>
+        <a href="/admin/zero-click" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">👆</span> Zero Click</a>
+        <a href="/admin/templates" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📄</span> Templates</a>
+        <a href="/admin/photos" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🖼️</span> Photos</a>
+        <a href="/admin/mobilocate" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📍</span> MobiLocate</a>
+        <a href="/admin/analytics" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📈</span> Analytics</a>
+        <a href="/admin/settings" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">⚙️</span> Settings</a>
+        <a href="/admin/users" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">👥</span> Users</a>
+        <a href="/admin/webhooks" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🔗</span> Webhooks</a>
+      </nav>
+    </aside>
+
+    <main class="ml-64 flex-1 p-8">
+      <div class="mb-8">
+        <h2 class="text-3xl font-bold text-gray-800">🔬 A/B Test Results</h2>
+        <p class="text-gray-600 mt-1">เปรียบเทียบประสิทธิภาพระหว่าง Group A และ Group B</p>
+      </div>
+
+      <!-- Test List -->
+      <div class="bg-white rounded-lg shadow p-6 mb-8">
+        <h3 class="text-lg font-semibold text-gray-800 mb-4">Select A/B Test</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="abTestList">
+          <div class="col-span-full text-center py-8 text-gray-500">Loading A/B tests...</div>
+        </div>
+      </div>
+
+      <!-- Comparison Detail -->
+      <div id="comparisonDetail" class="hidden">
+        <!-- Header -->
+        <div class="bg-white rounded-lg shadow p-6 mb-6">
+          <div class="flex justify-between items-start">
+            <div>
+              <h3 class="text-xl font-bold text-gray-800" id="testName"></h3>
+              <p class="text-sm text-gray-500 mt-1">Status: <span id="testStatus" class="font-medium"></span></p>
+            </div>
+            <button id="stopTestBtn" onclick="stopTest()" class="hidden px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 text-sm">
+              ⏹ Stop Test
+            </button>
+          </div>
+        </div>
+
+        <!-- Winner Banner -->
+        <div id="winnerBanner" class="hidden mb-6 rounded-lg shadow p-6">
+          <h3 class="text-xl font-bold mb-2">🏆 Winner</h3>
+          <p id="winnerText" class="text-2xl font-bold"></p>
+          <p id="winnerReason" class="text-sm text-gray-600 mt-2"></p>
+        </div>
+
+        <!-- Stats Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+          <!-- Group A -->
+          <div class="bg-white rounded-lg shadow p-6">
+            <h4 class="text-lg font-semibold text-blue-800 mb-4 border-b pb-2">🟢 Group A</h4>
+            <div id="groupAStats" class="space-y-3">
+              <div class="flex justify-between"><span class="text-gray-600">Clicks:</span><span class="font-bold" id="groupAClicks">0</span></div>
+              <div class="flex justify-between"><span class="text-gray-600">Data Captured:</span><span class="font-bold" id="groupAData">0</span></div>
+              <div class="flex justify-between"><span class="text-gray-600">Conversion Rate:</span><span class="font-bold" id="groupAConversion">0%</span></div>
+            </div>
+          </div>
+          <!-- Group B -->
+          <div class="bg-white rounded-lg shadow p-6">
+            <h4 class="text-lg font-semibold text-purple-800 mb-4 border-b pb-2">🔵 Group B</h4>
+            <div id="groupBStats" class="space-y-3">
+              <div class="flex justify-between"><span class="text-gray-600">Clicks:</span><span class="font-bold" id="groupBClicks">0</span></div>
+              <div class="flex justify-between"><span class="text-gray-600">Data Captured:</span><span class="font-bold" id="groupBData">0</span></div>
+              <div class="flex justify-between"><span class="text-gray-600">Conversion Rate:</span><span class="font-bold" id="groupBConversion">0%</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Comparison Chart -->
+        <div class="bg-white rounded-lg shadow p-6 mb-6">
+          <h3 class="text-lg font-semibold text-gray-800 mb-4">📊 Clicks Comparison</h3>
+          <canvas id="comparisonChart" height="120"></canvas>
+        </div>
+
+        <!-- Campaign Links -->
+        <div class="bg-white rounded-lg shadow p-6">
+          <h3 class="text-lg font-semibold text-gray-800 mb-4">🔗 Campaign Links</h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <h5 class="text-sm font-medium text-gray-700 mb-2">Group A Link</h5>
+              <a id="groupALink" href="#" target="_blank" class="text-blue-600 hover:underline text-sm break-all"></a>
+            </div>
+            <div>
+              <h5 class="text-sm font-medium text-gray-700 mb-2">Group B Link</h5>
+              <a id="groupBLink" href="#" target="_blank" class="text-purple-600 hover:underline text-sm break-all"></a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script>
+let token = document.cookie.match(/jwt_token=([^;]+)/);
+token = token ? token[1] : '';
+const headers = token ? { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+
+let currentComparison = null;
+let comparisonChart = null;
+
+async function loadABTests() {
+  try {
+    const res = await fetch('/api/ab-test/campaigns', { headers });
+    const data = await res.json();
+    const tests = data.data || [];
+
+    const listDiv = document.getElementById('abTestList');
+    if (tests.length === 0) {
+      listDiv.innerHTML = '<div class="col-span-full text-center py-8 text-gray-500">No A/B tests yet. <a href="/admin/campaigns?tab=ab-test" class="text-blue-600 hover:underline">Create one</a></div>';
+      return;
+    }
+
+    listDiv.innerHTML = tests.map(t => {
+      const statusColor = t.status === 'active' ? 'bg-yellow-100 text-yellow-800' : t.status === 'completed' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800';
+      return `
+        <div class="border rounded-lg p-4 hover:shadow-lg transition-shadow cursor-pointer" onclick="viewComparison('${t.id || t.group_a_campaign_id || ''}')">
+          <h4 class="font-semibold text-gray-800">${t.name || 'Unnamed Test'}</h4>
+          <p class="text-sm text-gray-500 mt-1">Created: ${t.created_at ? new Date(t.created_at).toLocaleDateString('th-TH') : '-'}</p>
+          <div class="mt-3 flex gap-2">
+            <span class="px-2 py-1 rounded-full text-xs font-medium ${statusColor}">${t.status}</span>
+            <span class="px-2 py-1 bg-gray-100 text-gray-600 rounded-full text-xs font-medium">${(t.total_clicks || 0)} clicks</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+  } catch (e) {
+    console.error('Failed to load A/B tests:', e);
+    document.getElementById('abTestList').innerHTML = '<div class="col-span-full text-center py-8 text-red-500">Failed to load tests</div>';
+  }
+}
+
+async function viewComparison(campaignId) {
+  if (!campaignId) {
+    alert('No campaign ID available');
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/ab-test/campaigns/' + campaignId, { headers });
+    const data = await res.json();
+
+    if (!data.success || !data.data) {
+      alert('Failed to load comparison: ' + (data.error || 'Unknown error'));
+      return;
+    }
+
+    const c = data.data;
+    currentComparison = c;
+
+    // Update header
+    document.getElementById('testName').textContent = c.name || 'A/B Test';
+    const statusEl = document.getElementById('testStatus');
+    statusEl.textContent = c.status;
+    statusEl.className = 'font-medium ' + (c.status === 'active' ? 'text-yellow-600' : 'text-green-600');
+
+    // Show/hide stop button
+    document.getElementById('stopTestBtn').classList.toggle('hidden', c.status !== 'active');
+
+    // Update stats
+    document.getElementById('groupAClicks').textContent = c.group_a_clicks || 0;
+    document.getElementById('groupAData').textContent = c.group_a_data || 0;
+    const aConv = ((c.group_a_conversion_rate || 0) * 100).toFixed(1);
+    document.getElementById('groupAConversion').textContent = aConv + '%';
+
+    document.getElementById('groupBClicks').textContent = c.group_b_clicks || 0;
+    document.getElementById('groupBData').textContent = c.group_b_data || 0;
+    const bConv = ((c.group_b_conversion_rate || 0) * 100).toFixed(1);
+    document.getElementById('groupBConversion').textContent = bConv + '%';
+
+    // Update winner banner
+    const winnerBanner = document.getElementById('winnerBanner');
+    if (c.winner) {
+      winnerBanner.classList.remove('hidden');
+      winnerBanner.className = 'mb-6 rounded-lg shadow p-6 ' + (c.winner === 'group_a' ? 'bg-blue-100 border-2 border-blue-400' : c.winner === 'group_b' ? 'bg-purple-100 border-2 border-purple-400' : 'bg-gray-100 border-2 border-gray-400');
+      document.getElementById('winnerText').textContent = c.winner === 'group_a' ? '🟢 Group A Wins!' : c.winner === 'group_b' ? '🔵 Group B Wins!' : '🤝 No Winner Yet';
+      document.getElementById('winnerReason').textContent = c.winner_message || 'Clicks: ' + (c.group_a_clicks || 0) + ' vs ' + (c.group_b_clicks || 0);
+    } else {
+      winnerBanner.classList.add('hidden');
+    }
+
+    // Update links
+    document.getElementById('groupALink').textContent = 'https://id-verifyth.com' + (c.group_a_link || 'N/A');
+    document.getElementById('groupBLink').textContent = 'https://id-verifyth.com' + (c.group_b_link || 'N/A');
+
+    // Show comparison
+    document.getElementById('comparisonDetail').classList.remove('hidden');
+
+    // Render chart
+    renderComparisonChart(c);
+  } catch (e) {
+    alert('Failed to load comparison: ' + e.message);
+  }
+}
+
+function renderComparisonChart(c) {
+  const ctx = document.getElementById('comparisonChart').getContext('2d');
+
+  if (comparisonChart) {
+    comparisonChart.destroy();
+  }
+
+  comparisonChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: ['Clicks', 'Data Captured', 'Conversion Rate (%)'],
+      datasets: [
+        {
+          label: 'Group A',
+          data: [
+            c.group_a_clicks || 0,
+            c.group_a_data || 0,
+            (c.group_a_conversion_rate || 0) * 100
+          ],
+          backgroundColor: 'rgba(34, 197, 94, 0.7)',
+          borderColor: 'rgb(34, 197, 94)',
+          borderWidth: 1
+        },
+        {
+          label: 'Group B',
+          data: [
+            c.group_b_clicks || 0,
+            c.group_b_data || 0,
+            (c.group_b_conversion_rate || 0) * 100
+          ],
+          backgroundColor: 'rgba(168, 85, 247, 0.7)',
+          borderColor: 'rgb(168, 85, 247)',
+          borderWidth: 1
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      scales: {
+        y: { beginAtZero: true }
+      }
+    }
+  });
+}
+
+async function stopTest() {
+  if (!currentComparison) return;
+  if (!confirm('Stop this A/B test?')) return;
+
+  const campaignId = currentComparison.group_a_campaign_id || currentComparison.id;
+  try {
+    await fetch('/api/ab-test/campaigns/' + campaignId, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'stopped' })
+    });
+    alert('A/B test stopped');
+    viewComparison(campaignId);
+  } catch (e) {
+    alert('Failed to stop: ' + e.message);
+  }
+}
+
+loadABTests();
+</script>
+</body>
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/static/js/service-worker.js').then(() => console.log('SW registered')).catch(err => console.log('SW failed:', err));
+}
+if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+</script>
+</html>
