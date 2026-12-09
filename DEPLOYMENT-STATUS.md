@@ -414,3 +414,30 @@ runtime (จาก bin/server.exe)
   /static/img/icon-192.png 200  /static/img/photos/cute-robot.webp 200
   upload → 303 → thumb /data/uploads/<uuid>.webp
 ```
+---
+
+## 14. ปิดช่องโหว่ LINE + rich menu (2026-12-09)
+
+### LINE webhook signature (ปิดช่องโหว่แล้ว)
+
+- เพิ่ม `LineBotService.VerifySignature()` — HMAC-SHA256 ของ raw body ด้วย channel secret
+  → base64 → เทียบด้วย `hmac.Equal` (constant time)
+- handler ปฏิเสธ: ไม่มี header → 403, signature ผิด/ถูกแก้ body → 403, JSON เสีย → 400
+- เทสต์ `TestLineWebhookSignatureEnforcement` 6 เคส (missing / invalid / wrong secret /
+  valid / tampered body / bad JSON) — ผ่านทั้งหมด
+
+### Rich menu (ทำได้เองแล้ว ไม่ต้องพึ่ง Node)
+
+- `deploy/richmenu.json` — นิยาม 6 ปุ่ม (สมัคร / ต่ออายุ / ย้าย LINE / คู่มือ / เมนู / เปิดระบบ)
+- `tools/gen_richmenu.py` — สร้าง `deploy/richmenu.jpg` 2500x1686 ให้ตรงกับ JSON
+- `cmd/richmenu` — validate → create → upload image → set default
+  (`-dry-run`, `-list`) · เทสต์ `TestValidateMenuAccepts/Rejects` 9 เคส
+
+```
+$ python tools/gen_richmenu.py
+rich menu image -> deploy/richmenu.jpg (2500x1686)
+
+$ go run ./cmd/richmenu -dry-run
+menu OK: SPIDER_BOT_MAIN (2500x1686, 6 areas)
+would create -> upload deploy/richmenu.jpg -> set as default
+```

@@ -59,6 +59,20 @@ curl -fsS localhost:9000/health
 nginx config อยู่ใน [`deploy/`](deploy/) — ต้องมี `X-Real-IP` / `X-Forwarded-For`
 ไม่งั้นระบบจะบันทึก IP เป็น 127.0.0.1
 
+## Rich menu (LINE)
+
+```bash
+# 1) สร้างรูปให้ตรงกับ deploy/richmenu.json
+python tools/gen_richmenu.py
+
+# 2) ตรวจก่อน แล้วค่อยสร้างจริง
+LINE_ACCESS_TOKEN=xxx go run ./cmd/richmenu -dry-run
+LINE_ACCESS_TOKEN=xxx go run ./cmd/richmenu
+LINE_ACCESS_TOKEN=xxx go run ./cmd/richmenu -list
+```
+
+แก้ปุ่ม/ข้อความได้ที่ [`deploy/richmenu.json`](deploy/richmenu.json) แล้วสร้างรูปใหม่ให้ตรงกัน
+
 ## MobiLocate agent
 
 ```bash

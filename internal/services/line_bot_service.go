@@ -3,6 +3,9 @@ package services
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -631,4 +634,20 @@ func (s *LineBotService) SendHitNotificationToUser(lineID, campaignName, ipAddr,
 	return s.SendPushMessage(lineID, []LineReplyMessage{
 		{Type: "text", Text: message},
 	})
+}
+
+// VerifySignature validates the X-Line-Signature header.
+//
+// LINE signs the raw request body with HMAC-SHA256 using the channel secret and
+// sends the base64 digest in X-Line-Signature. Without this check anybody can
+// POST fake events to the webhook endpoint.
+func (s *LineBotService) VerifySignature(body []byte, signature string) bool {
+	if s == nil || s.cfg == nil || s.cfg.ChannelSecret == "" || signature == "" {
+		return false
+	}
+	mac := hmac.New(sha256.New, []byte(s.cfg.ChannelSecret))
+	mac.Write(body)
+	expected := base64.StdEncoding.EncodeToString(mac.Sum(nil))
+	// Constant-time comparison to avoid leaking the digest through timing.
+	return hmac.Equal([]byte(expected), []byte(signature))
 }

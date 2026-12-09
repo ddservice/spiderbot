@@ -37,9 +37,22 @@ func (h *LineBotHandler) Webhook(c fiber.Ctx) error {
 	if !h.configured(c) {
 		return nil
 	}
+
 	body := c.Body()
 	if len(body) == 0 {
 		return c.Status(400).JSON(fiber.Map{"success": false, "error": "Empty body"})
+	}
+
+	// Everything below this line trusts the payload, so it must be signed by
+	// LINE with the channel secret first.
+	signature := c.Get("X-Line-Signature")
+	if signature == "" {
+		log.Warn().Msg("LINE webhook rejected: missing X-Line-Signature")
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"success": false, "error": "Missing X-Line-Signature header"})
+	}
+	if !h.lineBotService.VerifySignature(body, signature) {
+		log.Warn().Str("ip", middleware.ClientIP(c)).Msg("LINE webhook rejected: invalid signature")
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"success": false, "error": "Invalid LINE webhook signature"})
 	}
 
 	payload, err := h.lineBotService.HandleWebhook(body)
