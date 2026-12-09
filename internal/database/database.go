@@ -557,6 +557,7 @@ func AutoMigrate() {
 				log.Printf("[database] photos.%s type lookup error: %v", column, err)
 				continue
 			}
+			log.Printf("[database] photos.%s detected type=%q (isSQLite=%v)", column, dataType, isSQLite)
 			if dataType != "ARRAY" {
 				continue
 			}
