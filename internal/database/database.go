@@ -543,6 +543,29 @@ func AutoMigrate() {
 		}
 	}
 
+	// Older deployments created photos.emotion_tags / target_groups as text[]
+	// while this codebase stores JSON text. Convert them once so seeding and
+	// reads work on PostgreSQL.
+	if !isSQLite {
+		for _, column := range []string{"emotion_tags", "target_groups"} {
+			stmt := `DO $$
+			BEGIN
+				IF EXISTS (
+					SELECT 1 FROM information_schema.columns
+					WHERE table_schema = current_schema()
+					  AND table_name = 'photos'
+					  AND column_name = '` + column + `'
+					  AND data_type = 'ARRAY'
+				) THEN
+					EXECUTE 'ALTER TABLE photos ALTER COLUMN ` + column + ` TYPE JSONB USING to_jsonb(` + column + `)';
+				END IF;
+			END $$;`
+			if _, err := DB.Exec(stmt); err != nil {
+				log.Printf("[database] photos.%s conversion error: %v", column, err)
+			}
+		}
+	}
+
 	log.Println("[database] Auto-migrations completed")
 }
 
