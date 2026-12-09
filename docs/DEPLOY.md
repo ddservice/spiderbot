@@ -2,22 +2,26 @@
 
 บันทึกจาก deploy จริง 2026-12-09 — **อ่านก่อนแก้ production**
 
-## โครงสร้างจริงบน VPS (สำคัญ)
+## โครงสร้างจริงบน VPS (หลังจัดระเบียบ 2026-12-09)
 
 ```
 nginx (Ubuntu 1.24)  →  https://id-verifyth.com
    └── proxy_pass http://127.0.0.1:8081
 
-spider-bot (container, network_mode: host, PORT=8081)
-   ├── DB   : 127.0.0.1:5432  →  PostgreSQL 19 (systemd บน host)
-   │            cluster: 19/main  (data: /var/lib/postgresql/19/main)
-   └── Redis: 127.0.0.1:6379  →  container spider-bot-redis
+spider-bot (container ที่รันอยู่ตัวเดียว, network_mode: host, PORT=8081)
+   ├── DB   : 127.0.0.1:5432  →  PostgreSQL 19 (systemd บน host, cluster 19/main)
+   └── Redis: 127.0.0.1:6379  →  redis-server (systemd บน host)
 ```
 
-⚠️ **กับดักที่เคยทำให้เข้าใจผิด:** มี container `spider-bot-db` (postgres:16) รันอยู่
-แต่ **ไม่ได้ผูก port 5432** — host 5432 เป็นของ PostgreSQL 19 ที่ติดตั้งด้วย systemd
-แอปเชื่อมต่อ host PG ไม่ใช่ container นั้น
-คำสั่ง `docker exec spider-bot-db psql …` จะเห็นข้อมูลชุดอื่น (ว่าง/เก่า) —
+ไม่เหลือ container ฐานข้อมูล/redis ของโปรเจกต์แล้ว — ถูกลบออกเพราะแอปใช้
+service บน host ทั้งคู่ (ตรวจด้วย ss -ltn | grep -E '5432|6379')
+
+สิ่งที่เหลือ: container `spider-bot`, image `spider-bot-app:v5` (+ `latest`
+สำหรับ rollback), volume `spider-bot_upload-data`, โฟลเดอร์ `/home/ddservice/spider-bot`
+
+⚠️ **กับดักที่เคยทำให้เข้าใจผิด (แก้แล้ว):** เดิมมี container `spider-bot-db` (postgres:16)
+ที่ไม่ได้ผูก port 5432 ทำให้ `docker exec spider-bot-db psql` เห็นข้อมูลอีกชุดหนึ่ง (ว่าง/เก่า)
+container นั้นถูกลบไปแล้ว — ใช้ psql ผ่าน host ตามด้านล่างเท่านั้น:
 
 **ตรวจข้อมูลจริงด้วย:**
 ```bash
@@ -28,17 +32,17 @@ PGPASSWORD=spider_bot_pass psql -h 127.0.0.1 -U spider_bot -d spider_bot -c '\dt
 
 | ที่ | อะไร |
 |---|---|
-| `/home/ddservice/spider-bot-v5` | โค้ดที่ deploy (git clone จาก GitHub) |
-| `/home/ddservice/spider-bot-v5/.env` | secret จริง (chmod 600, ไม่เข้า git) |
-| `/home/ddservice/spider-bot-v5/docker-compose.prod.yml` | compose สำหรับ production |
-| `/home/ddservice/spider-bot` | **ของเก่า** — เก็บไว้ rollback |
+| `/home/ddservice/spider-bot` | โค้ดที่ deploy (git clone จาก GitHub) |
+| `/home/ddservice/spider-bot/.env` | secret จริง (chmod 600, ไม่เข้า git) |
+| `/home/ddservice/spider-bot/docker-compose.prod.yml` | compose สำหรับ production |
+| `~/backups/spider-bot-legacy-*.tar.gz` | โค้ดรุ่นเก่า (tar) เก็บไว้ rollback |
 | `~/backups/spider_bot_REAL_*.sql` | pg_dump ของ DB จริง |
 
 ## Deploy เวอร์ชันใหม่
 
 ```bash
 ssh ddservice@157.85.108.84
-cd ~/spider-bot-v5
+cd ~/spider-bot
 git pull --ff-only
 docker compose -f docker-compose.prod.yml build
 docker compose -f docker-compose.prod.yml up -d
@@ -102,5 +106,4 @@ LIFF_ID=
 
 1. `LINE_*` ว่าง → webhook / push / rich menu ยังใช้ไม่ได้ (`/api/line/health` = configured:false)
 2. รหัส admin ยังเป็น `admin123` — ควรเปลี่ยน
-3. container `spider-bot-db` (postgres:16) ไม่ได้ใช้งานแล้ว — จะหยุดก็ได้
 4. Cloudflare/nginx ต้องมี `X-Real-IP` (มีอยู่แล้วใน `deploy/id-verifyth.com.conf`)
