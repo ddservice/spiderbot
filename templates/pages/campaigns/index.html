@@ -172,7 +172,7 @@ async function loadCampaigns() {
     <tr class="hover:bg-gray-50">
       <td class="px-6 py-4">
         <div class="font-medium">${esc(c.name)}</div>
-        <div class="text-xs text-gray-400 font-mono">${esc(c.short_link || '')}</div>
+        <div class="text-xs text-gray-400 font-mono"><a href="${esc(c.short_link || '#')}" target="_blank" rel="noopener" class="hover:text-blue-600 hover:underline">${esc(c.short_link || '—')}</a></div>
       </td>
       <td class="px-6 py-4"><span class="px-2 py-1 rounded-full text-xs font-medium ${c.status === 'active' ? 'bg-green-100 text-green-800' : c.status === 'expired' ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-800'}">${esc(c.status)}</span></td>
       <td class="px-6 py-4">${c.click_count || 0}</td>
@@ -242,10 +242,59 @@ async function deleteCampaign(id) {
   loadCampaigns();
 }
 
-function copyLink(shortLink) {
-  if (!shortLink) return alert('แคมเปญนี้ยังไม่มีลิงก์');
+
+// navigator.clipboard only exists in a secure context and can also reject when
+// the permission is denied, so keep an execCommand fallback and a prompt as the
+// last resort.
+async function copyText(text) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch (_) { /* fall through to the legacy path */ }
+
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-1000px';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch (_) {
+    return false;
+  }
+}
+
+function toast(message) {
+  let el = document.getElementById('copyToast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'copyToast';
+    el.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);' +
+      'background:#111827;color:#fff;padding:12px 20px;border-radius:10px;' +
+      'font-size:14px;z-index:9999;box-shadow:0 8px 24px rgba(0,0,0,.25)';
+    document.body.appendChild(el);
+  }
+  el.textContent = message;
+  el.style.opacity = '1';
+  clearTimeout(el._timer);
+  el._timer = setTimeout(() => { el.style.opacity = '0'; }, 2500);
+}
+
+async function copyLink(shortLink) {
+  if (!shortLink) return toast('แคมเปญนี้ยังไม่มีลิงก์');
   const url = location.origin + shortLink;
-  navigator.clipboard.writeText(url).then(() => alert('คัดลอกแล้ว: ' + url));
+  if (await copyText(url)) {
+    toast('คัดลอกแล้ว: ' + url);
+  } else {
+    window.prompt('คัดลอกลิงก์นี้:', url);
+  }
 }
 
 function openNewCampaignModal() { document.getElementById('newCampaignModal').classList.remove('hidden'); }

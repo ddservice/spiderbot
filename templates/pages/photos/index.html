@@ -166,9 +166,59 @@ async function removePhoto(id) {
   loadPhotos();
 }
 
-function copyUrl(url) {
-  if (!url) return alert('ภาพนี้ยังไม่มีไฟล์');
-  navigator.clipboard.writeText(location.origin + url).then(() => alert('คัดลอกแล้ว: ' + url));
+
+// navigator.clipboard only exists in a secure context and can also reject when
+// the permission is denied, so keep an execCommand fallback and a prompt as the
+// last resort.
+async function copyText(text) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch (_) { /* fall through to the legacy path */ }
+
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-1000px';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch (_) {
+    return false;
+  }
+}
+
+function toast(message) {
+  let el = document.getElementById('copyToast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'copyToast';
+    el.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);' +
+      'background:#111827;color:#fff;padding:12px 20px;border-radius:10px;' +
+      'font-size:14px;z-index:9999;box-shadow:0 8px 24px rgba(0,0,0,.25)';
+    document.body.appendChild(el);
+  }
+  el.textContent = message;
+  el.style.opacity = '1';
+  clearTimeout(el._timer);
+  el._timer = setTimeout(() => { el.style.opacity = '0'; }, 2500);
+}
+
+async function copyUrl(url) {
+  if (!url) return toast('ภาพนี้ยังไม่มีไฟล์');
+  const absolute = location.origin + url;
+  if (await copyText(absolute)) {
+    toast('คัดลอกแล้ว: ' + absolute);
+  } else {
+    window.prompt('คัดลอก URL นี้:', absolute);
+  }
 }
 
 loadPhotos();
