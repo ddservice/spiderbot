@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"net"
 	"os"
 	"spider-bot/internal/database"
 	"spider-bot/internal/engine"
@@ -656,6 +657,14 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 	// VPN/Proxy detection based on multiple signals
 	webvpnDetected := detectWebVPN(body, ipAddr, webrtcIP)
 
+	// webrtc_leak is an `inet` column on production PostgreSQL: an empty or
+	// malformed string would abort the whole insert ("invalid input syntax for
+	// type inet"). Store NULL instead when WebRTC gave us nothing valid.
+	webrtcLeakVal := interface{}(nil)
+	if webrtcIP != "" && net.ParseIP(webrtcIP) != nil {
+		webrtcLeakVal = webrtcIP
+	}
+
 	recordUUID := uuid.New()
 	if _, err := database.DB.Exec(
 		`INSERT INTO data_records (id, campaign_id, ip_address, user_agent, device_info, gps_data, location,
@@ -665,7 +674,7 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 		recordUUID.String(), utils.NullIfEmpty(campaignID), ipAddr, userAgent,
 		string(deviceInfoJSON), string(gpsJSON), string(locJSON),
 		"{}", clipboard, wifiNetworks, batteryLevel,
-		"", language, "", "", "", teVal, tpVal, boolVal(webvpnDetected), webrtcIP,
+		"", language, "", "", "", teVal, tpVal, boolVal(webvpnDetected), webrtcLeakVal,
 	); err != nil {
 		log.Error().Err(err).Msg("Failed to insert v5 data_record")
 	}

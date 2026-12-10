@@ -105,6 +105,43 @@ func insertReportFixture(t *testing.T) (campaignID, recordID string) {
 	return campaignID, recordID
 }
 
+// TestCaptureV5WithoutWebRTCStoresNull covers the production PostgreSQL bug:
+// webrtc_leak is an `inet` column, so an empty string aborted the insert
+// ("invalid input syntax for type inet") and the capture was silently lost.
+// The handler must store NULL when WebRTC yields nothing valid.
+func TestCaptureV5WithoutWebRTCStoresNull(t *testing.T) {
+	env := newTestEnv(t)
+	campaignID, _ := createCampaignForRenderHelper(t, env)
+
+	ch := handlers.NewCampaignHandler(nil, nil, services.NewNotificationService(env.cfg), nil, nil, nil)
+	env.app.Post("/api/data/capture-v5", ch.CaptureDataV5)
+
+	body, _ := json.Marshal(map[string]interface{}{
+		"campaign_id":   campaignID,
+		"lat":           13.7563,
+		"lng":           100.5018,
+		"gps_acc":       8,
+		"touch_enabled": true,
+		"onLine":        true,
+		// no webrtc_ip — the exact production scenario
+	})
+	resp, raw := request(t, env.app, fiber.MethodPost, "/api/data/capture-v5", body,
+		map[string]string{"X-Real-IP": "203.0.113.55"})
+	if resp.StatusCode != fiber.StatusOK {
+		t.Fatalf("capture status = %d body=%s", resp.StatusCode, raw)
+	}
+
+	var leak interface{}
+	if err := database.DB.QueryRow(
+		"SELECT webrtc_leak FROM data_records WHERE ip_address = ?", "203.0.113.55",
+	).Scan(&leak); err != nil {
+		t.Fatalf("read webrtc_leak: %v", err)
+	}
+	if leak != nil {
+		t.Fatalf("webrtc_leak = %v, want NULL (empty string breaks inet columns on PostgreSQL)", leak)
+	}
+}
+
 // TestSendFullCampaignReport verifies the merged LINE notification contains
 // every report section, the GPS map button and both camera photos in ONE push.
 func TestSendFullCampaignReport(t *testing.T) {
