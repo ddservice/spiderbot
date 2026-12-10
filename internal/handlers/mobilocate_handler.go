@@ -192,9 +192,9 @@ func NewMobiLocateHandler(mobilocateService *services.MobiLocateService) *MobiLo
 func (h *MobiLocateHandler) ListSessions(c fiber.Ctx) error {
 	sessions := make([]database.MobiLocateSession, 0)
 	rows, err := database.DB.Query(
-		"SELECT id, COALESCE(target_id, ''), COALESCE(device_id, ''), COALESCE(device_name, ''), COALESCE(device_model, ''), " +
+		"SELECT id, COALESCE(CAST(target_id AS TEXT), ''), COALESCE(device_id, ''), COALESCE(device_name, ''), COALESCE(device_model, ''), " +
 			"COALESCE(os_version, ''), status, COALESCE(battery_level, 0), COALESCE(CAST(session_started AS TEXT), ''), " +
-			"COALESCE(user_id, ''), COALESCE(CAST(updated_at AS TEXT), '') " +
+			"COALESCE(CAST(user_id AS TEXT), ''), COALESCE(CAST(updated_at AS TEXT), '') " +
 			"FROM mobilocate_sessions ORDER BY session_started DESC")
 	if err != nil {
 		return c.JSON(fiber.Map{"success": false, "error": "Database error"})
@@ -267,12 +267,12 @@ func (h *MobiLocateHandler) GetSession(c fiber.Ctx) error {
 	var sessionStartedStr, sessionEndedStr, updatedAtStr string
 
 	err := database.DB.QueryRow(
-		"SELECT id, COALESCE(target_id, ''), COALESCE(device_id, ''), COALESCE(device_name, ''), COALESCE(device_model, ''), "+
+		"SELECT id, COALESCE(CAST(target_id AS TEXT), ''), COALESCE(device_id, ''), COALESCE(device_name, ''), COALESCE(device_model, ''), "+
 			"COALESCE(os_version, ''), status, COALESCE(last_position, ''), COALESCE(current_position, ''), "+
 			"COALESCE(connection_info, ''), COALESCE(battery_level, 0), COALESCE(wifi_networks, ''), "+
 			"COALESCE(apps_installed, ''), COALESCE(contacts_count, 0), COALESCE(sms_count, 0), "+
 			"COALESCE(photos_count, 0), COALESCE(CAST(session_started AS TEXT), ''), COALESCE(CAST(session_ended AS TEXT), ''), "+
-			"COALESCE(user_id, ''), COALESCE(CAST(updated_at AS TEXT), '') "+
+			"COALESCE(CAST(user_id AS TEXT), ''), COALESCE(CAST(updated_at AS TEXT), '') "+
 			"FROM mobilocate_sessions WHERE id = ?", id).Scan(
 		&idStr, &targetIDStr, &deviceID, &deviceName, &deviceModel,
 		&osVersion, &status,

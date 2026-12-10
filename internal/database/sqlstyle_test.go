@@ -70,6 +70,53 @@ func TestNoSQLValueConcatenation(t *testing.T) {
 	}
 }
 
+// TestNoBareUUIDCoalesce guards another PostgreSQL-only failure: the
+// production schema types id/user FK columns as uuid, and COALESCE(uuid_col,
+// ”) makes Postgres resolve the common type to uuid and cast ” to uuid at
+// parse time → "invalid input syntax for type uuid: \"\"". UUID columns must
+// be CAST(... AS TEXT) first (works on SQLite too, where they are TEXT).
+func TestNoBareUUIDCoalesce(t *testing.T) {
+	root := filepath.Join("..", "..")
+	columns := []string{
+		"user_id", "target_id", "template_id", "photo_id", "campaign_id",
+		"session_id", "geofence_id", "zero_campaign_id", "created_by",
+		"resource_id",
+	}
+	re := regexp.MustCompile(`COALESCE\(\s*(` + strings.Join(columns, "|") + `)\s*,\s*''\s*\)`)
+
+	var offenders []string
+	err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+		if err != nil || info.IsDir() {
+			base := filepath.Base(path)
+			if base == ".git" || base == "node_modules" || base == ".local-archive" || base == "mobile" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		src, rerr := os.ReadFile(path)
+		if rerr != nil {
+			return nil
+		}
+		for i, line := range strings.Split(string(src), "\n") {
+			if re.MatchString(line) {
+				rel, _ := filepath.Rel(root, path)
+				offenders = append(offenders, rel+":"+itoa(i+1)+"  "+strings.TrimSpace(line))
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walk: %v", err)
+	}
+
+	for _, o := range offenders {
+		t.Errorf("COALESCE on uuid column without CAST(... AS TEXT): %s", o)
+	}
+}
+
 func itoa(n int) string {
 	if n == 0 {
 		return "0"

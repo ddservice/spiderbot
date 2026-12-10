@@ -51,7 +51,7 @@ func (h *MobiLocateHandler) CreatePairingCode(c fiber.Ctx) error {
 	var ownerID string
 	var status string
 	err := database.DB.QueryRow(
-		"SELECT COALESCE(user_id, ''), status FROM mobilocate_sessions WHERE id = ?", sessionID).
+		"SELECT COALESCE(CAST(user_id AS TEXT), ''), status FROM mobilocate_sessions WHERE id = ?", sessionID).
 		Scan(&ownerID, &status)
 	if err != nil {
 		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"success": false, "error": "Session not found"})

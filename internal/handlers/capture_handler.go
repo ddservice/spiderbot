@@ -175,7 +175,7 @@ func (h *CaptureHandler) findTemplateByID(templateID uuid.UUID) *database.Templa
 		       COALESCE(head_tags, ''), COALESCE(og_title, ''), COALESCE(og_description, ''),
 		       COALESCE(og_image_url, ''), COALESCE(redirect_url, ''), COALESCE(preview_url, ''),
 		       COALESCE(CAST(version AS INTEGER), 1),
-		       COALESCE(user_id, ''), COALESCE(CAST(created_at AS TEXT), ''), COALESCE(CAST(updated_at AS TEXT), '')
+		       COALESCE(CAST(user_id AS TEXT), ''), COALESCE(CAST(created_at AS TEXT), ''), COALESCE(CAST(updated_at AS TEXT), '')
 		FROM templates WHERE id = ? AND status = 'active'`,
 		templateID.String()).Scan(
 		&idStr, &name, &slug, &category, &status, &permissions, &templateType, &htmlBody,

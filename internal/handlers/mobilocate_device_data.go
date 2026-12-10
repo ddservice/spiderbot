@@ -104,7 +104,7 @@ func (h *MobiLocateHandler) GetDeviceDataSnapshot(c fiber.Ctx) error {
 
 	var ownerID string
 	if err := database.DB.QueryRow(
-		"SELECT COALESCE(user_id, '') FROM mobilocate_sessions WHERE id = ?", sessionID).Scan(&ownerID); err != nil {
+		"SELECT COALESCE(CAST(user_id AS TEXT), '') FROM mobilocate_sessions WHERE id = ?", sessionID).Scan(&ownerID); err != nil {
 		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"success": false, "error": "Session not found"})
 	}
 	if ownerID != "" && ownerID != userID {

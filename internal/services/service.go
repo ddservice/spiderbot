@@ -106,7 +106,8 @@ func (s *CampaignService) GetCampaign(id string) (*database.Campaign, error) {
 	row := database.DB.QueryRow("SELECT id, target_id, template_id, name, COALESCE(message,'') || '', link, short_link, "+
 		"status, COALESCE(CAST(scheduled_at AS TEXT), '') || '', COALESCE(CAST(expires_at AS TEXT), '') || '', "+
 		"COALESCE(max_clicks,0) || '', COALESCE(click_count,0) || '', permissions, "+
-		"user_id, COALESCE(a_b_test_group,'') || '', created_at, updated_at "+
+		"COALESCE(CAST(user_id AS TEXT), ''), COALESCE(a_b_test_group,'') || '', "+
+		"COALESCE(CAST(created_at AS TEXT), ''), COALESCE(CAST(updated_at AS TEXT), '') "+
 		"FROM campaigns WHERE id = ?", id)
 	err := row.Scan(
 		&idStr, &targetIDStr, &templateIDStr, &name, &msgStr, &link, &shortLink,

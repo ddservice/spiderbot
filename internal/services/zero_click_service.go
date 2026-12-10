@@ -171,9 +171,10 @@ func (s *ZeroClickService) GetZeroClickCampaign(id string) (*database.ZeroClickC
 	var clickCount, shareCount, pixelCount int
 	var photoIDStr string
 	err := database.DB.QueryRow(
-		"SELECT id, name, target_id, channel, message, card_message, COALESCE(photo_id, ''), status, "+
-			"scheduled_at, expires_at, click_count, share_count, pixel_count, "+
-			"user_id, created_at, updated_at "+
+		"SELECT id, name, target_id, channel, message, card_message, COALESCE(CAST(photo_id AS TEXT), ''), status, "+
+			"COALESCE(CAST(scheduled_at AS TEXT), ''), COALESCE(CAST(expires_at AS TEXT), ''), "+
+			"click_count, share_count, pixel_count, "+
+			"COALESCE(CAST(user_id AS TEXT), ''), COALESCE(CAST(created_at AS TEXT), ''), COALESCE(CAST(updated_at AS TEXT), '') "+
 			"FROM zero_click_campaigns WHERE id = ?", id).Scan(
 		&idStr, &nameStr, &targetIDStr, &channel,
 		&msg, &cardMsg, &photoIDStr, &status,
