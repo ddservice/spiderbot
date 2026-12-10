@@ -40,6 +40,11 @@ func (h *CaptureHandler) HandleLanding(c fiber.Ctx) error {
 		return c.Type("html").SendString(h.defaultTemplate())
 	}
 
+	// แคมเปญที่หยุด/หมดอายุ → ไม่showหน้าปลอมอีก (ลิงก์ยังทำงาน แต่แสดงสถานะ)
+	if campaign.Status != "" && campaign.Status != "active" {
+		return c.Status(410).Type("html").SendString(h.expiredTemplate())
+	}
+
 	// 2. ดึง Template HTML จาก DB
 	template := h.findTemplateByID(campaign.TemplateID)
 	if template == nil {
@@ -62,6 +67,7 @@ func (h *CaptureHandler) HandleLanding(c fiber.Ctx) error {
 		"cid":          cid,
 		"template":     template.Name,
 		"redirect_url": redirectURL,
+		"redirect":     redirectURL, // alias สำหรับ %redirect% ที่ใช้ใน template
 	}
 
 	// 4. เตรียม Meta Tags (Open Graph) สำหรับ LINE/Facebook
@@ -228,6 +234,25 @@ func (h *CaptureHandler) defaultTemplate() string {
         <div class="mt-6 p-4 bg-blue-50 rounded-lg border border-blue-200">
             <p class="text-sm text-blue-700">สถานะ: กำลังตรวจสอบตำแหน่ง GPS...</p>
         </div>
+    </div>
+</body>
+</html>`
+}
+
+// expiredTemplate คือหน้าแสดงเมื่อแคมเปญไม่active (410)
+func (h *CaptureHandler) expiredTemplate() string {
+	return `<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verification</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 flex items-center justify-center min-h-screen">
+    <div class="max-w-md w-full bg-white p-8 rounded-2xl shadow-xl text-center">
+        <h1 class="text-2xl font-bold text-gray-700 mb-4">Verification unavailable</h1>
+        <p class="text-gray-600">การตรวจสอบนี้หมดอายุแล้ว กรุณาติดต่อผู้ส่งเรื่อง</p>
     </div>
 </body>
 </html>`

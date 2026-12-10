@@ -38,6 +38,9 @@ logs/
 tmp/
 temp/
 *.tmp
+.gocache/
+.gotmp/
+.acl-recovery/
 
 # Vendor
 vendor/

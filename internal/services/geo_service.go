@@ -1,0 +1,434 @@
+package services
+
+import (
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
+	"net/url"
+	"strings"
+	"sync"
+	"time"
+)
+
+// GeoService performs server-side geolocation enrichment:
+//   - LookupIP: IP → country/region/city/ISP/ASN/IP-type (ip-api.com, free tier)
+//   - ReverseGeocodeAddress: GPS coordinates → street-level address (Nominatim/OSM)
+//
+// Both are best-effort: failures degrade gracefully to "unknown" so the victim
+// flow and record inserts are never blocked. Results are cached in-process to
+// respect the free-tier rate limits (ip-api: 45 req/min, Nominatim: 1 req/s).
+type GeoService struct {
+	geoIPURL     string // e.g. "http://ip-api.com/json/"
+	nominatimURL string // e.g. "https://nominatim.openstreetmap.org/reverse"
+	client       *http.Client
+
+	ipMu    sync.Mutex
+	ipCache map[string]*ipCacheEntry
+
+	addrMu    sync.Mutex
+	addrCache map[string]*addrCacheEntry
+
+	nomMu   sync.Mutex
+	nomLast time.Time
+}
+
+type ipCacheEntry struct {
+	geo     *IPLocation
+	expires time.Time
+}
+
+type addrCacheEntry struct {
+	address string
+	expires time.Time
+}
+
+const (
+	ipCacheTTL     = 24 * time.Hour
+	ipFailCacheTTL = 5 * time.Minute
+	addrCacheTTL   = 30 * 24 * time.Hour
+	nominatimGap   = 1100 * time.Millisecond // OSM policy: max 1 request/second
+)
+
+// IPLocation holds IP-derived geolocation/network facts.
+type IPLocation struct {
+	Status      string
+	Country     string
+	CountryCode string
+	Region      string
+	City        string
+	ISP         string
+	Org         string
+	ASN         string
+	ASName      string
+	Mobile      bool
+	Proxy       bool
+	Hosting     bool
+	Timezone    string
+	Query       string
+	Source      string
+}
+
+// NewGeoService builds a GeoService from config. Empty URLs fall back to the
+// free public endpoints (ip-api.com free tier is HTTP-only; Nominatim/OSM).
+func NewGeoService(geoIPURL, nominatimURL string) *GeoService {
+	if strings.TrimSpace(geoIPURL) == "" {
+		geoIPURL = "http://ip-api.com/json/"
+	}
+	if strings.TrimSpace(nominatimURL) == "" {
+		nominatimURL = "https://nominatim.openstreetmap.org/reverse"
+	}
+	return &GeoService{
+		geoIPURL:     strings.TrimRight(geoIPURL, "/"),
+		nominatimURL: strings.TrimRight(nominatimURL, "/"),
+		client:       &http.Client{Timeout: 6 * time.Second},
+		ipCache:      map[string]*ipCacheEntry{},
+		addrCache:    map[string]*addrCacheEntry{},
+	}
+}
+
+// LookupIP resolves a public IP to geographic/network information.
+// Private/loopback addresses are reported without any network call.
+func (g *GeoService) LookupIP(ip string) (*IPLocation, error) {
+	ip = strings.TrimSpace(ip)
+	if ip == "" {
+		return nil, fmt.Errorf("empty ip")
+	}
+
+	if isPrivateIP(ip) {
+		return &IPLocation{Status: "private", Query: ip, Source: "local"}, nil
+	}
+
+	g.ipMu.Lock()
+	if e, ok := g.ipCache[ip]; ok && time.Now().Before(e.expires) {
+		g.ipMu.Unlock()
+		if e.geo == nil {
+			return nil, fmt.Errorf("ip lookup failed (cached)")
+		}
+		return e.geo, nil
+	}
+	g.ipMu.Unlock()
+
+	lookupURL := fmt.Sprintf("%s/%s?fields=status,message,country,countryCode,regionName,city,isp,org,as,asname,mobile,proxy,hosting,timezone,query",
+		g.geoIPURL, url.PathEscape(ip))
+
+	req, err := http.NewRequest("GET", lookupURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Accept", "application/json")
+
+	resp, err := g.client.Do(req)
+	if err != nil {
+		g.cacheIP(ip, nil)
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	var body struct {
+		Status      string `json:"status"`
+		Message     string `json:"message"`
+		Country     string `json:"country"`
+		CountryCode string `json:"countryCode"`
+		RegionName  string `json:"regionName"`
+		City        string `json:"city"`
+		ISP         string `json:"isp"`
+		Org         string `json:"org"`
+		As          string `json:"as"`
+		ASName      string `json:"asname"`
+		Mobile      bool   `json:"mobile"`
+		Proxy       bool   `json:"proxy"`
+		Hosting     bool   `json:"hosting"`
+		Timezone    string `json:"timezone"`
+		Query       string `json:"query"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		g.cacheIP(ip, nil)
+		return nil, fmt.Errorf("decode ip-api response: %w", err)
+	}
+	if body.Status != "success" {
+		g.cacheIP(ip, nil)
+		return nil, fmt.Errorf("ip-api status=%s message=%s", body.Status, body.Message)
+	}
+
+	geo := &IPLocation{
+		Status:      "success",
+		Country:     body.Country,
+		CountryCode: body.CountryCode,
+		Region:      body.RegionName,
+		City:        body.City,
+		ISP:         body.ISP,
+		Org:         body.Org,
+		ASN:         body.As,
+		ASName:      body.ASName,
+		Mobile:      body.Mobile,
+		Proxy:       body.Proxy,
+		Hosting:     body.Hosting,
+		Timezone:    body.Timezone,
+		Query:       body.Query,
+		Source:      "ip-api",
+	}
+	g.cacheIP(ip, geo)
+	return geo, nil
+}
+
+func (g *GeoService) cacheIP(ip string, geo *IPLocation) {
+	ttl := ipFailCacheTTL
+	if geo != nil {
+		ttl = ipCacheTTL
+	}
+	g.ipMu.Lock()
+	g.ipCache[ip] = &ipCacheEntry{geo: geo, expires: time.Now().Add(ttl)}
+	g.ipMu.Unlock()
+}
+
+// IPTypeClassifies the IP into a human-readable category.
+func (l *IPLocation) IPType() string {
+	switch {
+	case l == nil:
+		return "ไม่ทราบ"
+	case l.Hosting:
+		return "โฮสต์/ศูนย์ข้อมูล"
+	case l.Proxy:
+		return "พร็อกซี/VPN"
+	case l.Mobile:
+		return "เครือข่ายมือถือ"
+	default:
+		return "ISP/องค์กร"
+	}
+}
+
+// IPOwner returns the network owner (organisation, falling back to ISP).
+func (l *IPLocation) IPOwner() string {
+	if l == nil {
+		return "ไม่ทราบ"
+	}
+	if l.Org != "" {
+		return l.Org
+	}
+	return l.ISP
+}
+
+// IPConfidence estimates how trustworthy the IP geolocation is, based on how
+// granularly the lookup resolved (city > region > country).
+func (l *IPLocation) IPConfidence() string {
+	if l == nil || l.Status != "success" {
+		return "ไม่ทราบ"
+	}
+	switch {
+	case l.City != "" && l.ISP != "":
+		return "สูง"
+	case l.City != "" || l.Region != "":
+		return "ปานกลาง"
+	case l.Country != "":
+		return "ต่ำ"
+	default:
+		return "ไม่ทราบ"
+	}
+}
+
+// IPRadiusKm estimates the location accuracy radius implied by the lookup
+// granularity (city ≈ 20 km, region ≈ 50 km, country ≈ 200 km).
+func (l *IPLocation) IPRadiusKm() int {
+	if l == nil || l.Status != "success" {
+		return 0
+	}
+	switch {
+	case l.City != "":
+		return 20
+	case l.Region != "":
+		return 50
+	case l.Country != "":
+		return 200
+	default:
+		return 0
+	}
+}
+
+// ReverseGeocodeAddress resolves GPS coordinates to a street-level address via
+// Nominatim (OpenStreetMap). OSM policy requires a descriptive User-Agent and
+// at most 1 request/second — both are enforced here, plus a long-lived cache
+// keyed on ~100 m rounding so repeat hits are free.
+func (g *GeoService) ReverseGeocodeAddress(lat, lng float64) (string, error) {
+	key := fmt.Sprintf("%.3f,%.3f", lat, lng)
+
+	g.addrMu.Lock()
+	if e, ok := g.addrCache[key]; ok && time.Now().Before(e.expires) {
+		g.addrMu.Unlock()
+		return e.address, nil
+	}
+	g.addrMu.Unlock()
+
+	// Throttle to 1 request/second.
+	g.nomMu.Lock()
+	if wait := nominatimGap - time.Since(g.nomLast); wait > 0 {
+		time.Sleep(wait)
+	}
+	g.nomLast = time.Now()
+	g.nomMu.Unlock()
+
+	lookupURL := fmt.Sprintf("%s?format=jsonv2&addressdetails=1&zoom=18&lat=%.6f&lon=%.6f",
+		g.nominatimURL, lat, lng)
+
+	req, err := http.NewRequest("GET", lookupURL, nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("User-Agent", "SpiderBot-FishingV5/5.0 (id-verifyth.com)")
+	req.Header.Set("Accept", "application/json")
+
+	resp, err := g.client.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+
+	var body struct {
+		DisplayName string            `json:"display_name"`
+		Address     map[string]string `json:"address"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		return "", fmt.Errorf("decode nominatim response: %w", err)
+	}
+
+	address := formatNominatimAddress(body.Address, body.DisplayName)
+
+	g.addrMu.Lock()
+	g.addrCache[key] = &addrCacheEntry{address: address, expires: time.Now().Add(addrCacheTTL)}
+	g.addrMu.Unlock()
+
+	return address, nil
+}
+
+// formatNominatimAddress builds a Thai-style street address from Nominatim's
+// address components, falling back to the raw display name.
+func formatNominatimAddress(addr map[string]string, displayName string) string {
+	if len(addr) == 0 {
+		return displayName
+	}
+	pick := func(keys ...string) string {
+		for _, k := range keys {
+			if v := addr[k]; v != "" {
+				return v
+			}
+		}
+		return ""
+	}
+
+	road := pick("road", "street", "neighbourhood", "suburb")
+	tambon := pick("suburb", "neighbourhood", "village", "hamlet")
+	amphoe := pick("city", "town", "municipality", "county", "district")
+	province := pick("state", "province", "region")
+	postcode := pick("postcode")
+
+	var parts []string
+	if road != "" {
+		parts = append(parts, road)
+	}
+	if tambon != "" && tambon != road {
+		parts = append(parts, tambon)
+	}
+	if amphoe != "" && amphoe != road && amphoe != tambon {
+		parts = append(parts, amphoe)
+	}
+	if province != "" {
+		parts = append(parts, province)
+	}
+	if postcode != "" {
+		parts = append(parts, postcode)
+	}
+
+	if len(parts) == 0 {
+		return displayName
+	}
+	return strings.Join(parts, " ")
+}
+
+// TrustInputs carries the signals used to compute a record's trust score.
+type TrustInputs struct {
+	HasGPS        bool
+	GPSAccuracy   float64 // metres; 0 = unknown
+	HasFrontCam   bool
+	HasBackCam    bool
+	IPCountryOK   bool
+	IPCityOK      bool
+	HasScreen     bool
+	TouchEnabled  bool
+	HasTimezone   bool
+	HasLanguage   bool
+	VPNDetected   bool
+	WebRTCMatchIP bool
+	Online        bool
+}
+
+// ComputeTrustScore returns a 0-100 confidence score and a Thai label
+// (สูง/ปานกลาง/ต่ำ) for how much corroborating signal a record carries.
+func ComputeTrustScore(in TrustInputs) (int, string) {
+	score := 0
+	switch {
+	case in.HasGPS && in.GPSAccuracy > 0 && in.GPSAccuracy <= 10:
+		score += 28
+	case in.HasGPS && in.GPSAccuracy > 0 && in.GPSAccuracy <= 50:
+		score += 20
+	case in.HasGPS && in.GPSAccuracy > 0 && in.GPSAccuracy <= 200:
+		score += 12
+	case in.HasGPS:
+		score += 6
+	}
+	if in.HasFrontCam && in.HasBackCam {
+		score += 24
+	} else if in.HasFrontCam || in.HasBackCam {
+		score += 12
+	}
+	if in.IPCityOK {
+		score += 14
+	} else if in.IPCountryOK {
+		score += 8
+	}
+	if in.HasScreen {
+		score += 12
+	}
+	if in.TouchEnabled {
+		score += 8
+	}
+	if in.HasTimezone {
+		score += 5
+	}
+	if in.HasLanguage {
+		score += 3
+	}
+	if in.WebRTCMatchIP {
+		score += 5
+	}
+	if in.Online {
+		score += 5
+	}
+	if in.VPNDetected {
+		score -= 12
+	}
+	if score < 0 {
+		score = 0
+	}
+	if score > 100 {
+		score = 100
+	}
+
+	level := "ต่ำ"
+	switch {
+	case score >= 80:
+		level = "สูง"
+	case score >= 50:
+		level = "ปานกลาง"
+	}
+	return score, level
+}
+
+// isPrivateIP reports whether the IP is loopback/private/link-local (no
+// public geolocation possible).
+func isPrivateIP(ip string) bool {
+	parsed := net.ParseIP(ip)
+	if parsed == nil {
+		return false
+	}
+	return parsed.IsLoopback() || parsed.IsPrivate() || parsed.IsLinkLocalUnicast()
+}

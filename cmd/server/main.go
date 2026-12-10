@@ -194,6 +194,15 @@ func main() {
 	// Initialize the dynamic template renderer for phishing pages
 	renderEngine := templatengine.NewRenderer()
 
+	// ผูก render engine ให้ HandleShortLink (/api/phishing/short/:code)
+	// แสดง template แบบ render penuh เหมือน /s/:code
+	campaignHandler.SetRenderer(renderEngine)
+
+	// ========== Geo Enrichment (IP geolocation + GPS reverse geocoding) ==========
+	// ใช้ใน CaptureDataV5: enrich record แล้วส่งรายงานรวมทาง LINE
+	geoService := services.NewGeoService(cfg.GeoIPURL, cfg.NominatimURL)
+	campaignHandler.SetGeoService(geoService)
+
 	// ========== Template Handler (needs renderEngine) ==========
 	templateHandler := handlers.NewTemplateHandler(templateService, renderEngine)
 

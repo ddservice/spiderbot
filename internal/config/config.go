@@ -72,6 +72,10 @@ type Config struct {
 	RateLimitWindow time.Duration
 	RateLimitMax    int
 
+	// Geo enrichment (IP geolocation + GPS reverse geocoding)
+	GeoIPURL     string
+	NominatimURL string
+
 	// Geofencing
 	GeofenceMinRadius float64
 	GeofenceMaxRadius float64
@@ -109,6 +113,8 @@ func Load() *Config {
 	viper.SetDefault("MAX_UPLOAD_SIZE_MB", 10)
 	viper.SetDefault("RATE_LIMIT_WINDOW", "1m")
 	viper.SetDefault("RATE_LIMIT_MAX", 100)
+	viper.SetDefault("GEOIP_URL", "http://ip-api.com/json/")
+	viper.SetDefault("NOMINATIM_URL", "https://nominatim.openstreetmap.org/reverse")
 
 	// Read config file (.env) if exists
 	viper.AddConfigPath(".")
@@ -170,6 +176,8 @@ func Load() *Config {
 		SMTPFrom:              viper.GetString("SMTP_FROM"),
 		RateLimitWindow:       rateLimitWindow,
 		RateLimitMax:          viper.GetInt("RATE_LIMIT_MAX"),
+		GeoIPURL:              viper.GetString("GEOIP_URL"),
+		NominatimURL:          viper.GetString("NOMINATIM_URL"),
 		GeofenceMinRadius:     50,
 		GeofenceMaxRadius:     1000,
 		DefaultCampaignExpiry: 30 * 24 * time.Hour,

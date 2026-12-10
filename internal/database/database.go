@@ -334,6 +334,7 @@ func AutoMigrate() {
 			webvpn_detected INTEGER DEFAULT 0,
 			webrtc_leak TEXT,
 			osint_address TEXT,
+			trust_score INTEGER,
 			created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 		)`,
 
@@ -540,6 +541,36 @@ func AutoMigrate() {
 	for _, index := range indexes {
 		if _, err := DB.Exec(index); err != nil {
 			log.Printf("[database] Index error: %v", err)
+		}
+	}
+
+	// data_records.trust_score was added after the original schema shipped.
+	// CREATE TABLE IF NOT EXISTS never alters existing tables, so existing
+	// databases need a guarded ADD COLUMN (existence check is dialect-safe).
+	{
+		exists := false
+		if isSQLite {
+			var n int
+			if err := DB.QueryRow(
+				"SELECT COUNT(*) FROM pragma_table_info('data_records') WHERE name = ?", "trust_score",
+			).Scan(&n); err == nil {
+				exists = n > 0
+			}
+		} else {
+			var n int
+			if err := DB.QueryRow(
+				`SELECT COUNT(*) FROM information_schema.columns
+				 WHERE table_name = 'data_records' AND column_name = ?`, "trust_score",
+			).Scan(&n); err == nil {
+				exists = n > 0
+			}
+		}
+		if !exists {
+			if _, err := DB.Exec("ALTER TABLE data_records ADD COLUMN trust_score INTEGER"); err != nil {
+				log.Printf("[database] data_records.trust_score add error: %v", err)
+			} else {
+				log.Println("[database] data_records.trust_score column added")
+			}
 		}
 	}
 

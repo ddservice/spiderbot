@@ -143,18 +143,30 @@ func (h *TemplateHandler) PreviewTemplate(c fiber.Ctx) error {
 	}
 
 	data := map[string]interface{}{
-		"name":     "Preview User",
-		"amount":   "0.00",
-		"date":     time.Now().Format("2006-01-02 15:04:05"),
-		"campaign": template.Name,
-		"ip":       "127.0.0.1",
-		"cid":      slug,
-		"template": template.Name,
+		"name":         "Preview User",
+		"amount":       "0.00",
+		"date":         time.Now().Format("2006-01-02 15:04:05"),
+		"campaign":     template.Name,
+		"ip":           "127.0.0.1",
+		"cid":          slug,
+		"template":     template.Name,
+		"redirect_url": "",
+		"redirect":     "",
+	}
+	if template.RedirectURL != nil {
+		data["redirect_url"] = *template.RedirectURL
+		data["redirect"] = *template.RedirectURL
 	}
 
+	metaDesc := template.Name
+	if template.OGDescription != nil && *template.OGDescription != "" {
+		metaDesc = *template.OGDescription
+	} else if len(template.HTMLBody) > 150 {
+		metaDesc = template.HTMLBody[:150]
+	}
 	meta := map[string]string{
 		"title":       template.Name,
-		"description": template.HTMLBody[:150],
+		"description": metaDesc,
 		"image":       "https://cdn.id-verifyth.com/logo.png",
 	}
 
