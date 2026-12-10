@@ -854,6 +854,10 @@ func boolToInt(b bool) int {
 // DeleteGeofence deletes a geofence
 func (h *MobiLocateHandler) DeleteGeofence(c fiber.Ctx) error {
 	id := c.Params("id")
+	// geofence_alerts.geofence_id references geofences(id) — remove alerts first.
+	if _, err := database.DB.Exec("DELETE FROM geofence_alerts WHERE geofence_id = ?", id); err != nil {
+		return c.JSON(fiber.Map{"success": false, "error": err.Error()})
+	}
 	_, err := database.DB.Exec(
 		"DELETE FROM geofences WHERE id = ?", id)
 	if err != nil {

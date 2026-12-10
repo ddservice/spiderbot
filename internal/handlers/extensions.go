@@ -140,6 +140,22 @@ func (h *CampaignHandler) UpdateCampaign(c fiber.Ctx) error {
 func (h *CampaignHandler) DeleteCampaign(c fiber.Ctx) error {
 	id := c.Params("id")
 	userID := middleware.GetUserID(c)
+
+	// Ownership check — the id comes from the URL, so verify it belongs to the caller.
+	var ownerID string
+	if err := database.DB.QueryRow(
+		"SELECT COALESCE(CAST(user_id AS TEXT), '') FROM campaigns WHERE id = ?", id).Scan(&ownerID); err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"success": false, "error": "Campaign not found"})
+	}
+	if ownerID != userID {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"success": false, "error": "Campaign belongs to another user"})
+	}
+
+	// data_records.campaign_id references campaigns(id) — remove dependent rows first,
+	// otherwise PostgreSQL raises a foreign-key violation on production.
+	if _, err := database.DB.Exec("DELETE FROM data_records WHERE campaign_id = ?", id); err != nil {
+		return c.JSON(fiber.Map{"success": false, "error": err.Error()})
+	}
 	_, err := database.DB.Exec(
 		"DELETE FROM campaigns WHERE id = ? AND user_id = ?", id, userID)
 	if err != nil {
@@ -347,7 +363,7 @@ func (h *AdminHandler) GetDashboard(c fiber.Ctx) error {
 func (h *AdminHandler) ListUsers(c fiber.Ctx) error {
 	users := make([]database.User, 0)
 	rows, err := database.DB.Query(
-		`SELECT id, name, phone, email, username, role, status, created_at FROM users ORDER BY created_at DESC`)
+		`SELECT id, name, phone, email, username, role, status, COALESCE(CAST(created_at AS TEXT), '') FROM users WHERE status != 'deleted' ORDER BY created_at DESC`)
 	if err != nil {
 		return c.JSON(fiber.Map{"success": false, "error": "Database error: " + err.Error()})
 	}

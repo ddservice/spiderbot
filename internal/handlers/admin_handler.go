@@ -639,7 +639,7 @@ func (h *AdminAPIHandler) GetDashboard(c fiber.Ctx) error {
 func (h *AdminAPIHandler) ListUsers(c fiber.Ctx) error {
 	db := database.DB.DB
 	rows, err := db.Query(`SELECT id, name, phone, email, username, role, status,
-		COALESCE(CAST(created_at AS TEXT), ''), COALESCE(CAST(updated_at AS TEXT), '') FROM users ORDER BY created_at DESC`)
+		COALESCE(CAST(created_at AS TEXT), ''), COALESCE(CAST(updated_at AS TEXT), '') FROM users WHERE status != 'deleted' ORDER BY created_at DESC`)
 	if err != nil {
 		return c.JSON(fiber.Map{"success": false, "error": "Database error: " + err.Error()})
 	}
@@ -867,9 +867,19 @@ func (h *AdminAPIHandler) DeleteUser(c fiber.Ctx) error {
 		return c.JSON(fiber.Map{"success": false, "error": "Cannot delete admin user"})
 	}
 
-	// Delete user
-	_, err = database.DB.Exec("DELETE FROM users WHERE id = ?", userID)
-	if err != nil {
+	// Soft-delete: campaigns/targets/photos/sessions keep referencing this user
+	// (FK on PostgreSQL), and their history must survive. Only the user's own
+	// settings rows (auto-reply rules, webhooks) are removed outright.
+	for _, stmt := range []string{
+		"DELETE FROM auto_reply_rules WHERE user_id = ?",
+		"DELETE FROM webhooks WHERE user_id = ?",
+	} {
+		if _, err := database.DB.Exec(stmt, userID); err != nil {
+			return c.JSON(fiber.Map{"success": false, "error": "Failed to delete user: " + err.Error()})
+		}
+	}
+	if _, err := database.DB.Exec(
+		"UPDATE users SET status = 'deleted', updated_at = CURRENT_TIMESTAMP WHERE id = ?", userID); err != nil {
 		return c.JSON(fiber.Map{"success": false, "error": "Failed to delete user: " + err.Error()})
 	}
 

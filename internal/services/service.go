@@ -291,6 +291,10 @@ func (s *CampaignService) UpdateCampaign(id, name, status, userID string) error 
 }
 
 func (s *CampaignService) DeleteCampaign(id, userID string) error {
+	// data_records.campaign_id references campaigns(id) — remove dependent rows first.
+	if _, err := database.DB.Exec("DELETE FROM data_records WHERE campaign_id = ?", id); err != nil {
+		return err
+	}
 	_, err := database.DB.Exec(
 		"DELETE FROM campaigns WHERE id = ? AND user_id = ?", id, userID)
 	return err

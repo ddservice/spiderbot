@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"fmt"
 	"spider-bot/internal/database"
 	"spider-bot/internal/middleware"
 	"strings"
@@ -159,9 +160,25 @@ func (h *TargetHandler) UpdateTarget(c fiber.Ctx) error {
 	return c.JSON(fiber.Map{"success": true, "message": "Target updated"})
 }
 
-// DeleteTarget deletes a target
+// DeleteTarget deletes a target. Targets referenced by campaigns are archived
+// instead (campaigns.target_id references targets(id) on PostgreSQL).
 func (h *TargetHandler) DeleteTarget(c fiber.Ctx) error {
 	id := c.Params("id")
+
+	var refs int
+	database.DB.QueryRow(
+		"SELECT COUNT(*) FROM campaigns WHERE target_id = ?", id).Scan(&refs)
+
+	if refs > 0 {
+		if _, err := database.DB.Exec(
+			"UPDATE targets SET status = 'archived', updated_at = CURRENT_TIMESTAMP WHERE id = ?", id); err != nil {
+			return c.JSON(fiber.Map{"success": false, "error": err.Error()})
+		}
+		return c.JSON(fiber.Map{
+			"success": true,
+			"message": fmt.Sprintf("Target has %d campaign(s) — archived instead of deleted", refs),
+		})
+	}
 
 	_, err := database.DB.Exec("DELETE FROM targets WHERE id = ?", id)
 	if err != nil {
