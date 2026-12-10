@@ -90,8 +90,10 @@
           // Also set cookie for server-side auth
           document.cookie = `jwt_token=${data.token}; path=/; max-age=86400`;
           showSuccess('เข้าสู่ระบบสำเร็จ! กำลังย้ายหน้า...');
+          const next = new URLSearchParams(location.search).get('next');
+          const safe = next && next.startsWith('/') && !next.startsWith('//') ? next : '/admin/dashboard';
           setTimeout(() => {
-            window.location.href = '/admin/dashboard';
+            window.location.href = safe;
           }, 800);
         } else {
           showError(data.error?.message || 'Username หรือ password ไม่ถูกต้อง');
@@ -106,10 +108,42 @@
       return false;
     }
 
-    // Check if already logged in
+    // Check if already logged in — validate the token BEFORE redirecting.
+    // A stale/expired token left in localStorage used to cause an endless
+    // login <-> dashboard redirect loop: the login page saw the token,
+    // bounced to the dashboard, the server rejected it, and back we came.
+    function clearStaleAuth() {
+      localStorage.removeItem('spider_token');
+      document.cookie = 'jwt_token=; path=/; max-age=0';
+    }
+
+    function jwtIsExpired(token) {
+      try {
+        const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+        const claims = JSON.parse(atob(payload));
+        return typeof claims.exp === 'number' && claims.exp * 1000 <= Date.now();
+      } catch (e) {
+        return true; // malformed token — treat as stale
+      }
+    }
+
     const token = localStorage.getItem('spider_token') || document.cookie.match(/jwt_token=([^;]+)/)?.[1];
-    if (token) {
-      window.location.href = '/admin/dashboard';
+    if (token && jwtIsExpired(token)) {
+      clearStaleAuth();
+    } else if (token) {
+      // Client-side expiry passed — confirm with the server (secret rotation,
+      // revoked sessions) before redirecting. Network failure: stay on login.
+      fetch('/api/auth/me', { headers: { 'Authorization': 'Bearer ' + token } })
+        .then(res => {
+          if (res.ok) {
+            const next = new URLSearchParams(location.search).get('next');
+            const safe = next && next.startsWith('/') && !next.startsWith('//') ? next : '/admin/dashboard';
+            window.location.href = safe;
+          } else {
+            clearStaleAuth();
+          }
+        })
+        .catch(() => {});
     }
   </script>
 </body>
