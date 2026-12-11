@@ -11,6 +11,7 @@ import (
 	"spider-bot/internal/middleware"
 	"spider-bot/internal/services"
 	"spider-bot/internal/utils"
+	"strconv"
 	"strings"
 	"time"
 
@@ -796,6 +797,69 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 		"message":   "V5 data captured",
 		"record_id": recordUUID.String(),
 	})
+}
+
+// WhoAmI reports exactly what the server sees for the current request: the
+// resolved client IP, the proxy headers that produced it, and the IP
+// geolocation result. It exists so "the location looks wrong" can be diagnosed
+// in one request instead of by creating a fake capture record.
+//
+// Note the two different location sources, because they answer different
+// questions: IP geolocation yields country/region/city/ISP (roughly city level),
+// while the street address comes from GPS coordinates the browser reports.
+//
+// Mounted behind auth: it reveals proxy topology and is not for public use.
+func (h *CampaignHandler) WhoAmI(c fiber.Ctx) error {
+	ip := middleware.ClientIP(c)
+
+	data := fiber.Map{
+		"resolved_ip":   ip,
+		"socket_peer":   c.IP(),
+		"cf_connecting": c.Get("CF-Connecting-IP"),
+		"x_real_ip":     c.Get("X-Real-IP"),
+		"x_forwarded":   c.Get("X-Forwarded-For"),
+		"true_client":   c.Get("True-Client-IP"),
+		"cf_ipcountry":  c.Get("CF-IPCountry"),
+		"user_agent":    c.Get("User-Agent"),
+		"note": "resolved_ip คือค่าที่ระบบจะบันทึกลง data_records.ip_address " +
+			"ถ้าเป็น IP ของ Cloudflare/nginx แปลว่า header ไม่ถูกส่งต่อ",
+	}
+
+	// Same lookup a real capture performs.
+	if h.geoService != nil && ip != "" {
+		if loc, err := h.geoService.LookupIP(ip); err == nil && loc != nil {
+			data["geo"] = fiber.Map{
+				"country":      loc.Country,
+				"country_code": loc.CountryCode,
+				"region":       loc.Region,
+				"city":         loc.City,
+				"isp":          loc.ISP,
+				"org":          loc.Org,
+				"asn":          loc.ASN,
+				"mobile":       loc.Mobile,
+				"proxy":        loc.Proxy,
+				"hosting":      loc.Hosting,
+				"timezone":     loc.Timezone,
+				"source":       loc.Source,
+			}
+		} else if err != nil {
+			data["geo_error"] = err.Error()
+		}
+	}
+
+	// Optional: reverse geocode coordinates supplied as ?lat=&lng=. This is the
+	// GPS path, not the IP path, and it is what produces a street address.
+	if h.geoService != nil {
+		lat, _ := strconv.ParseFloat(c.Query("lat"), 64)
+		lng, _ := strconv.ParseFloat(c.Query("lng"), 64)
+		if lat != 0 || lng != 0 {
+			if addr, err := h.geoService.ReverseGeocodeAddress(lat, lng); err == nil && addr != "" {
+				data["gps_address"] = addr
+			}
+		}
+	}
+
+	return c.JSON(fiber.Map{"success": true, "data": data})
 }
 
 // detectWebVPN combines the VPN/proxy heuristics: slow connection signals,

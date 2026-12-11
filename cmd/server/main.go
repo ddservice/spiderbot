@@ -234,6 +234,10 @@ func main() {
 	api.Post("/liff/auth", liffHandler.Auth)
 	api.Post("/liff/logout", liffHandler.Logout)
 
+	// Diagnostics: what the server sees for this request (IP, proxy headers,
+	// IP geolocation). Behind auth; opt ?lat=&lng= to also reverse geocode.
+	api.Get("/debug/whoami", middleware.Auth(), campaignHandler.WhoAmI)
+
 	// Phishing Module
 	phishing := api.Group("/phishing")
 	phishing.Get("/templates", templateHandler.ListTemplates)
