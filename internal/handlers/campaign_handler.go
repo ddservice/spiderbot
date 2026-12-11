@@ -730,18 +730,31 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 		}
 	} else {
 		// Later payloads for the same visit enrich the existing row.
+		//
+		// device_info is merged key by key rather than replaced: a later payload
+		// (GPS, final) carries a thinner device_info, and overwriting it erased
+		// fields only the first payload had (fonts, webgl, media_devices).
 		recordUUID, _ = uuid.Parse(recordID)
+		mergedDevice := mergeJSONBlobs(
+			selectString("SELECT COALESCE(device_info, '{}') FROM data_records WHERE id = ?", recordID),
+			string(deviceInfoJSON),
+		)
+		mergedGPS := mergeJSONBlobs(
+			selectString("SELECT COALESCE(gps_data, '{}') FROM data_records WHERE id = ?", recordID),
+			string(gpsJSON),
+		)
+
 		if _, err := database.DB.Exec(
 			`UPDATE data_records
-			    SET device_info  = CASE WHEN ? <> '' THEN ? ELSE device_info  END,
-			        gps_data     = CASE WHEN ? <> '{}' THEN ? ELSE gps_data   END,
+			    SET device_info    = ?,
+			        gps_data       = ?,
 			        clipboard_data = CASE WHEN ? <> '' THEN ? ELSE clipboard_data END,
-			        form_data    = CASE WHEN ? <> '' THEN ? ELSE form_data   END,
-			        webrtc_leak  = COALESCE(?, webrtc_leak),
-			        battery_level = CASE WHEN ? >= 0 THEN ? ELSE battery_level END
+			        form_data      = CASE WHEN ? <> '' THEN ? ELSE form_data   END,
+			        webrtc_leak    = COALESCE(?, webrtc_leak),
+			        battery_level  = CASE WHEN ? >= 0 THEN ? ELSE battery_level END
 			  WHERE id = ?`,
-			string(deviceInfoJSON), string(deviceInfoJSON),
-			string(gpsJSON), string(gpsJSON),
+			mergedDevice,
+			mergedGPS,
 			clipboard, clipboard,
 			formData, formData,
 			webrtcLeakVal,
@@ -862,6 +875,119 @@ func (h *CampaignHandler) WhoAmI(c fiber.Ctx) error {
 	return c.JSON(fiber.Map{"success": true, "data": data})
 }
 
+// selectString reads one string column, returning fallback on any error.
+func selectString(query string, args ...interface{}) string {
+	var v string
+	if err := database.DB.QueryRow(query, args...).Scan(&v); err != nil {
+		return ""
+	}
+	return v
+}
+
+// mergeJSONBlobs merges two JSON objects, with incoming winning per key but
+// only when it actually carries a value. Empty strings, empty objects, nil and
+// zero numbers are ignored so a thin later payload cannot erase what an earlier
+// one recorded.
+func mergeJSONBlobs(base, incoming string) string {
+	if strings.TrimSpace(base) == "" || base == "{}" {
+		if strings.TrimSpace(incoming) == "" {
+			return "{}"
+		}
+		return incoming
+	}
+	if strings.TrimSpace(incoming) == "" || incoming == "{}" {
+		return base
+	}
+
+	var baseMap, inMap map[string]interface{}
+	if json.Unmarshal([]byte(base), &baseMap) != nil {
+		return incoming
+	}
+	if json.Unmarshal([]byte(incoming), &inMap) != nil {
+		return base
+	}
+
+	for k, v := range inMap {
+		if k == "extra" {
+			// device_info.extra is itself a serialized JSON object holding
+			// screen/connection/webgl/url/... so it has to be merged on its own
+			// level; replacing the string would discard those sub-fields.
+			if merged, ok := mergeNestedJSONString(baseMap[k], v); ok {
+				baseMap[k] = merged
+				continue
+			}
+		}
+		if !hasValue(v) {
+			continue
+		}
+		baseMap[k] = v
+	}
+
+	out, err := json.Marshal(baseMap)
+	if err != nil {
+		return base
+	}
+	return string(out)
+}
+
+// mergeNestedJSONString merges two values that are serialized JSON objects,
+// returning the merged string. ok=false means the caller should fall back to
+// plain replacement.
+func mergeNestedJSONString(baseVal, inVal interface{}) (string, bool) {
+	baseStr, ok1 := baseVal.(string)
+	inStr, ok2 := inVal.(string)
+	if !ok1 || !ok2 {
+		return "", false
+	}
+	baseStr = strings.TrimSpace(baseStr)
+	inStr = strings.TrimSpace(inStr)
+	if baseStr == "" || baseStr == "{}" || inStr == "" || inStr == "{}" {
+		return "", false
+	}
+
+	var baseMap, inMap map[string]interface{}
+	if json.Unmarshal([]byte(baseStr), &baseMap) != nil {
+		return "", false
+	}
+	if json.Unmarshal([]byte(inStr), &inMap) != nil {
+		return "", false
+	}
+
+	for k, v := range inMap {
+		if !hasValue(v) {
+			continue
+		}
+		baseMap[k] = v
+	}
+
+	out, err := json.Marshal(baseMap)
+	if err != nil {
+		return "", false
+	}
+	return string(out), true
+}
+
+// hasValue reports whether a merged value carries information worth keeping.
+func hasValue(v interface{}) bool {
+	switch node := v.(type) {
+	case nil:
+		return false
+	case string:
+		s := strings.TrimSpace(node)
+		return s != "" && s != "{}" && s != "unknown"
+	case float64:
+		return node != 0
+	case bool:
+		return true
+	case map[string]interface{}:
+		return len(node) > 0
+	case []interface{}:
+		return len(node) > 0
+	default:
+		return true
+	}
+}
+
 // detectWebVPN combines the VPN/proxy heuristics: slow connection signals,
 // saveData, WebRTC IP mismatch, Do Not Track and multiple language locales.
 func detectWebVPN(body map[string]interface{}, clientIP, webrtcIP string) bool {
@@ -915,12 +1041,38 @@ func (h *CampaignHandler) enrichAndNotify(recordID, campaignID, ipAddr string, b
 	time.Sleep(grace) // รอ camera uploads ถึงก่อน
 
 	if h.geoService != nil {
-		// 1. IP geolocation → merge into location JSON
-		ipLoc, ipErr := h.geoService.LookupIP(ipAddr)
+		// 1. IP geolocation → merge into location JSON. The IP comes from the
+		//    request that created the record, so read it from the row rather than
+		//    trusting the current payload (which may be an enrichment).
+		storedIP := ipAddr
+		if v := selectString("SELECT COALESCE(ip_address, '')::text FROM data_records WHERE id = ?", recordID); v != "" {
+			storedIP = v
+		}
+		ipLoc, ipErr := h.geoService.LookupIP(storedIP)
 
-		// 2. GPS → street-level address (osint_address)
-		lat, _ := body["lat"].(float64)
-		lng, _ := body["lng"].(float64)
+		// 2. GPS → street-level address (osint_address).
+		//    The coordinates arrive in their own payload, so they must be read
+		//    back from the record: the final payload carries no lat/lng, and
+		//    reading only the body meant the address was never resolved.
+		lat, lng := 0.0, 0.0
+		if gpsStr := selectString("SELECT COALESCE(gps_data, '{}') FROM data_records WHERE id = ?", recordID); gpsStr != "" {
+			var gpsMap map[string]interface{}
+			if json.Unmarshal([]byte(gpsStr), &gpsMap) == nil {
+				if v, ok := gpsMap["lat"].(float64); ok {
+					lat = v
+				}
+				if v, ok := gpsMap["lng"].(float64); ok {
+					lng = v
+				}
+			}
+		}
+		// Fall back to the request body for older clients that sent coordinates
+		// only in the final payload.
+		if lat == 0 && lng == 0 {
+			lat, _ = body["lat"].(float64)
+			lng, _ = body["lng"].(float64)
+		}
+
 		var address string
 		if lat != 0 || lng != 0 {
 			if addr, err := h.geoService.ReverseGeocodeAddress(lat, lng); err == nil {
@@ -937,7 +1089,7 @@ func (h *CampaignHandler) enrichAndNotify(recordID, campaignID, ipAddr string, b
 		}
 
 		// 3. Trust score
-		score, _ := h.computeTrust(campaignID, ipAddr, body, ipLoc)
+		score, _ := h.computeTrust(campaignID, storedIP, body, ipLoc)
 		database.DB.Exec(
 			"UPDATE data_records SET trust_score = ? WHERE id = ?", score, recordID)
 	}
