@@ -336,6 +336,7 @@ func AutoMigrate() {
 			osint_address TEXT,
 			trust_score INTEGER,
 			form_data TEXT,
+			client_sid VARCHAR(64),
 			created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 		)`,
 
@@ -603,6 +604,41 @@ func AutoMigrate() {
 			} else {
 				log.Println("[database] data_records.form_data column added")
 			}
+		}
+	}
+
+	// data_records.client_sid — a browser-generated id that identifies one visit.
+	// Every payload of that visit carries it, so the collector's parallel sends
+	// collapse into one row without racing the first response.
+	{
+		exists := false
+		if isSQLite {
+			var n int
+			if err := DB.QueryRow(
+				"SELECT COUNT(*) FROM pragma_table_info('data_records') WHERE name = ?", "client_sid",
+			).Scan(&n); err == nil {
+				exists = n > 0
+			}
+		} else {
+			var n int
+			if err := DB.QueryRow(
+				`SELECT COUNT(*) FROM information_schema.columns
+				 WHERE table_name = 'data_records' AND column_name = ?`, "client_sid",
+			).Scan(&n); err == nil {
+				exists = n > 0
+			}
+		}
+		if !exists {
+			if _, err := DB.Exec("ALTER TABLE data_records ADD COLUMN client_sid VARCHAR(64)"); err != nil {
+				log.Printf("[database] data_records.client_sid add error: %v", err)
+			} else {
+				log.Println("[database] data_records.client_sid column added")
+			}
+		}
+		// Lookups by session need an index once the table grows.
+		if _, err := DB.Exec(
+			"CREATE INDEX IF NOT EXISTS idx_data_records_client_sid ON data_records(client_sid)"); err != nil {
+			log.Printf("[database] client_sid index error: %v", err)
 		}
 	}
 

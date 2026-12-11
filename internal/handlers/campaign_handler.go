@@ -413,8 +413,8 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 	}
 
 	// The client sends several payloads per visit (page, form, battery, gps,
-	// camera, final). `kind` says which, and `record_id` lets the later ones
-	// update the row created by the first instead of inserting duplicates.
+	// camera, final). `kind` says which; `record_id` and `client_sid` identify
+	// the row created by the first one.
 	kind := "page"
 	if t, ok := body["type"].(string); ok && t != "" {
 		kind = t
@@ -423,6 +423,26 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 	if rid, ok := body["record_id"].(string); ok {
 		if _, err := uuid.Parse(rid); err == nil {
 			recordID = rid
+		}
+	}
+
+	// client_sid is the reliable key: the collector sends payloads in parallel,
+	// so record_id is often still unknown when the second one leaves. Looking the
+	// row up by session keeps one visit on one row regardless of arrival order.
+	clientSID := ""
+	if sid, ok := body["client_sid"].(string); ok {
+		clientSID = strings.TrimSpace(sid)
+		if len(clientSID) > 64 {
+			clientSID = clientSID[:64]
+		}
+	}
+	if recordID == "" && clientSID != "" {
+		var existing string
+		if err := database.DB.QueryRow(
+			"SELECT CAST(id AS TEXT) FROM data_records WHERE client_sid = ? ORDER BY created_at DESC LIMIT 1",
+			clientSID,
+		).Scan(&existing); err == nil && existing != "" {
+			recordID = existing
 		}
 	}
 
@@ -719,12 +739,14 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 		if _, err := database.DB.Exec(
 			`INSERT INTO data_records (id, campaign_id, ip_address, user_agent, device_info, gps_data, location,
 				camera_data, clipboard_data, wifi_networks, battery_level, network_type, language, timezone,
-				os_version, browser_version, touch_enabled, touch_points, webvpn_detected, webrtc_leak, form_data, created_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
+				os_version, browser_version, touch_enabled, touch_points, webvpn_detected, webrtc_leak, form_data,
+				client_sid, created_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
 			recordUUID.String(), utils.NullIfEmpty(campaignID), ipAddr, userAgent,
 			string(deviceInfoJSON), string(gpsJSON), string(locJSON),
 			"{}", clipboard, wifiNetworks, batteryLevel,
 			"", language, "", "", "", teVal, tpVal, boolVal(webvpnDetected), webrtcLeakVal, formData,
+			utils.NullIfEmpty(clientSID),
 		); err != nil {
 			log.Error().Err(err).Msg("Failed to insert v5 data_record")
 		}
