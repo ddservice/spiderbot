@@ -80,9 +80,12 @@ export function MemberPage({
       brandSub="แอปสมาชิก"
       accountName={liff.accountName}
       onLogout={() => void logout()}
+      tone="dark"
     >
-      <PageHead title={title} subtitle={subtitle} actions={actions} />
-      {children}
+      <div className="min-h-screen text-[#e6efe9]">
+        <PageHead title={title} subtitle={subtitle} actions={actions} />
+        {children}
+      </div>
     </Shell>
   );
 }

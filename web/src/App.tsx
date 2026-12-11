@@ -25,7 +25,7 @@ const AuditPage = lazy(() => import('./pages/admin/Webhooks').then((m) => ({ def
 const SettingsPage = lazy(() => import('./pages/admin/Settings').then((m) => ({ default: m.SettingsPage })));
 const MemberHomePage = lazy(() => import('./pages/member/Home').then((m) => ({ default: m.MemberHomePage })));
 const MemberCampaignsPage = lazy(() => import('./pages/member/Home').then((m) => ({ default: m.MemberCampaignsPage })));
-const MemberNewPage = lazy(() => import('./pages/member/NewCampaign').then((m) => ({ default: m.MemberNewPage })));
+const MemberNewPage = lazy(() => import('./pages/member/Build').then((m) => ({ default: m.MemberBuildPage })));
 const MemberAccountPage = lazy(() => import('./pages/member/Account').then((m) => ({ default: m.MemberAccountPage })));
 
 /**

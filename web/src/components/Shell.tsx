@@ -18,9 +18,37 @@ export interface ShellProps {
   campaignCount?: number;
   onLogout?: () => void;
   accountName?: string;
+  /** Dark chrome for the operator-facing member app (LINE in-app view). */
+  tone?: 'light' | 'dark';
 }
 
-export function Shell({ groups, tabs, brandSub, children, campaignCount, onLogout, accountName }: ShellProps) {
+export function Shell({
+  groups,
+  tabs,
+  brandSub,
+  children,
+  campaignCount,
+  onLogout,
+  accountName,
+  tone = 'light',
+}: ShellProps) {
+  const dark = tone === 'dark';
+  const t = {
+    sidebar: dark ? 'border-[#1e2a24] bg-[#0b1310]' : 'border-line bg-card',
+    sidebarText: dark ? 'text-[#93a29a]' : 'text-ink-2',
+    sidebarTextHover: dark ? 'hover:bg-[#131d19] hover:text-[#e6efe9]' : 'hover:bg-ground hover:text-ink',
+    active: dark ? 'bg-[#123326] font-bold text-[#4ade80]' : 'bg-tint font-bold text-action',
+    brand: dark ? 'text-[#e6efe9]' : '',
+    brandSub: dark ? 'text-[#6b7f75]' : 'text-ink-2',
+    group: dark ? 'text-[#5b6f65]' : 'text-ink-3',
+    bottombar: dark ? 'border-[#1e2a24] bg-[#0b1310]' : 'border-line bg-card',
+    tabIdle: dark ? 'font-medium text-[#6b7f75]' : 'font-medium text-ink-2',
+    tabActive: dark ? 'font-bold text-[#4ade80]' : 'font-bold text-action',
+    sheet: dark ? 'bg-[#0b1310]' : 'bg-card',
+    sheetTitle: dark ? 'text-[#e6efe9]' : '',
+    foot: dark ? 'text-[#4d5f56]' : 'text-ink-3',
+    badge: dark ? 'bg-[#16a34a]' : 'bg-brand',
+  };
   const [sheetOpen, setSheetOpen] = useState(false);
   const liff = useLiff();
   const navigate = useNavigate();
@@ -48,7 +76,7 @@ export function Shell({ groups, tabs, brandSub, children, campaignCount, onLogou
       {groups.map((g) => (
         <div key={g.group}>
           {withGroups && (
-            <div className="px-3 pb-1.5 pt-3.5 text-[11px] font-bold uppercase tracking-[0.06em] text-ink-3">
+            <div className={`px-3 pb-1.5 pt-3.5 text-[11px] font-bold uppercase tracking-[0.06em] ${t.group}`}>
               {g.group}
             </div>
           )}
@@ -62,17 +90,15 @@ export function Shell({ groups, tabs, brandSub, children, campaignCount, onLogou
                 onClick={() => setSheetOpen(false)}
                 className={({ isActive }) =>
                   [
-                    'flex items-center gap-2.5 rounded-control px-3 py-2.5 text-sm font-medium transition-colors',
-                    isActive
-                      ? 'bg-tint font-bold text-action'
-                      : 'text-ink-2 hover:bg-ground hover:text-ink',
+                    'flex items-center gap-2.5 rounded-control px-3 py-2.5 text-sm transition-colors',
+                    isActive ? t.active : `${t.sidebarText} ${t.sidebarTextHover}`,
                   ].join(' ')
                 }
               >
                 <item.icon size={20} className="shrink-0" />
                 <span className="truncate">{item.label}</span>
                 {badge && (
-                  <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-[11.5px] font-bold text-white">
+                  <span className={`ml-auto flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11.5px] font-bold text-white ${t.badge}`}>
                     {badge}
                   </span>
                 )}
@@ -112,13 +138,13 @@ export function Shell({ groups, tabs, brandSub, children, campaignCount, onLogou
       {/* Sidebar (desktop) */}
       <aside
         aria-label="เมนูหลัก"
-        className="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col gap-0.5 overflow-y-auto border-r border-line bg-card px-3 py-5 md:flex"
+        className={`fixed inset-y-0 left-0 z-20 hidden w-60 flex-col gap-0.5 overflow-y-auto border-r px-3 py-5 md:flex ${t.sidebar}`}
       >
         <div className="flex items-center gap-2.5 px-2.5 pb-4">
           <Brand />
           <div>
-            <div className="text-[15px] font-bold leading-tight tracking-[-0.01em]">SPIDER-BOT v5</div>
-            <div className="mt-px text-[11.5px] text-ink-2">{brandSub}</div>
+            <div className={`text-[15px] font-bold leading-tight tracking-[-0.01em] ${t.brand}`}>SPIDER-BOT v5</div>
+            <div className={`mt-px text-[11.5px] ${t.brandSub}`}>{brandSub}</div>
           </div>
         </div>
         {renderNav(true)}
@@ -127,13 +153,13 @@ export function Shell({ groups, tabs, brandSub, children, campaignCount, onLogou
           <button
             type="button"
             onClick={onLogout}
-            className="flex w-full cursor-pointer items-center gap-2.5 rounded-control border-none bg-transparent px-3 py-2.5 text-left text-sm font-medium text-ink-2 hover:bg-ground hover:text-ink"
+            className={`flex w-full cursor-pointer items-center gap-2.5 rounded-control border-none bg-transparent px-3 py-2.5 text-left text-sm ${t.sidebarText} ${t.sidebarTextHover}`}
           >
             <Icon.Logout size={20} className="shrink-0" />
             ออกจากระบบ
           </button>
         )}
-        <div className="px-3 py-2.5 text-xs text-ink-3">v5.0 · id-verifyth.com</div>
+        <div className={`px-3 py-2.5 text-xs ${t.foot}`}>v5.0 · id-verifyth.com</div>
       </aside>
 
       {/* Content */}
@@ -145,7 +171,7 @@ export function Shell({ groups, tabs, brandSub, children, campaignCount, onLogou
       {/* Bottom tab bar (mobile) */}
       <nav
         aria-label="เมนูหลัก (มือถือ)"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card px-1 pb-[calc(6px+env(safe-area-inset-bottom))] pt-1.5 md:hidden"
+        className={`fixed inset-x-0 bottom-0 z-30 border-t px-1 pb-[calc(6px+env(safe-area-inset-bottom))] pt-1.5 md:hidden ${t.bottombar}`}
       >
         <div className="flex">
           {tabs.map((key) => {
@@ -155,7 +181,7 @@ export function Shell({ groups, tabs, brandSub, children, campaignCount, onLogou
                   key="menu"
                   type="button"
                   onClick={() => setSheetOpen(true)}
-                  className="flex flex-1 cursor-pointer flex-col items-center gap-0.5 rounded-control border-none bg-transparent px-0.5 py-1.5 text-[11px] font-medium text-ink-2"
+                  className={`flex flex-1 cursor-pointer flex-col items-center gap-0.5 rounded-control border-none bg-transparent px-0.5 py-1.5 text-[11px] ${t.tabIdle}`}
                 >
                   <Icon.Menu size={22} />
                   เมนู
@@ -172,7 +198,7 @@ export function Shell({ groups, tabs, brandSub, children, campaignCount, onLogou
                 className={({ isActive }) =>
                   [
                     'flex flex-1 flex-col items-center gap-0.5 rounded-control px-0.5 py-1.5 text-[11px]',
-                    isActive ? 'font-bold text-action' : 'font-medium text-ink-2',
+                    isActive ? t.tabActive : t.tabIdle,
                   ].join(' ')
                 }
               >
@@ -196,10 +222,10 @@ export function Shell({ groups, tabs, brandSub, children, campaignCount, onLogou
             role="dialog"
             aria-modal="true"
             aria-label="เมนูทั้งหมด"
-            className="absolute inset-x-0 bottom-0 max-h-[72vh] overflow-y-auto rounded-t-2xl bg-card p-4"
+            className={`absolute inset-x-0 bottom-0 max-h-[72vh] overflow-y-auto rounded-t-2xl p-4 ${t.sheet}`}
           >
             <div className="mb-2 flex items-center justify-between px-2.5">
-              <div className="text-sm font-bold">เมนู</div>
+              <div className={`text-sm font-bold ${t.sheetTitle}`}>เมนู</div>
               <button
                 type="button"
                 onClick={() => setSheetOpen(false)}
@@ -216,7 +242,7 @@ export function Shell({ groups, tabs, brandSub, children, campaignCount, onLogou
                   setSheetOpen(false);
                   void onLogout();
                 }}
-                className="mt-2 flex w-full cursor-pointer items-center gap-2.5 rounded-control border-none bg-transparent px-3 py-3 text-left text-[15px] font-medium text-ink-2"
+                className={`mt-2 flex w-full cursor-pointer items-center gap-2.5 rounded-control border-none bg-transparent px-3 py-3 text-left text-[15px] ${t.sidebarText}`}
               >
                 <Icon.Logout size={20} />
                 ออกจากระบบ

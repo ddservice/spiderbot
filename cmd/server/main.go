@@ -238,6 +238,12 @@ func main() {
 	// IP geolocation). Behind auth; opt ?lat=&lng= to also reverse geocode.
 	api.Get("/debug/whoami", middleware.Auth(), campaignHandler.WhoAmI)
 
+	// Ready-to-send bait copy + the one-shot link builder the member app uses.
+	baitHandler := handlers.NewBaitHandler()
+	api.Get("/bait/library", middleware.Auth(), baitHandler.ListBait)
+	api.Get("/bait/render", middleware.Auth(), baitHandler.RenderBait)
+	api.Post("/bait/link", middleware.Auth(), baitHandler.MakeLink)
+
 	// Phishing Module
 	phishing := api.Group("/phishing")
 	phishing.Get("/templates", templateHandler.ListTemplates)
