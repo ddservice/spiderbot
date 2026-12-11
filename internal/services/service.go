@@ -669,9 +669,9 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 	var formData string
 	err := database.DB.QueryRow(
 		`SELECT COALESCE(device_info, '{}'), COALESCE(location, '{}'), COALESCE(gps_data, '{}'),
-		        COALESCE(osint_address, ''), COALESCE(ip_address, ''), COALESCE(user_agent, ''),
+		        COALESCE(osint_address, ''), COALESCE(host(ip_address), ''), COALESCE(user_agent, ''),
 		        COALESCE(trust_score, 0), COALESCE(touch_enabled, 0), COALESCE(webvpn_detected, 0),
-		        COALESCE(webrtc_leak, ''), COALESCE(language, ''), COALESCE(timezone, ''),
+		        COALESCE(host(webrtc_leak), ''), COALESCE(language, ''), COALESCE(timezone, ''),
 		        COALESCE(form_data, ''), CAST(created_at AS TEXT)
 		 FROM data_records WHERE id = ?`, recordID).Scan(
 		&deviceInfo, &location, &gpsData, &osintAddress, &ipAddress, &userAgent,
