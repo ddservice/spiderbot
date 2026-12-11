@@ -990,7 +990,7 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 	b.WriteString("- ภาษา: " + lang + "\n\n")
 
 	b.WriteString("3️⃣ ข้อมูลการเชื่อมต่อ (Network Information)\n")
-	b.WriteString("- ประเภทเครือข่าย: " + netType + "\n")
+	b.WriteString("- ประเภทเครือข่าย: " + netType + connKind(str(devMap, "sim")) + "\n")
 	b.WriteString("- ความเร็วอินเทอร์เน็ต: " + netSpeed + "\n")
 	b.WriteString("- Network Latency: " + netLatency + "\n")
 	b.WriteString("- IP Address: " + orUnknownStr(ipAddress) + "\n")
@@ -1021,6 +1021,11 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 		b.WriteString("- ข้อสังเกต: " + conflict + "\n")
 	}
 	b.WriteString("- WebRTC Leak: " + webrtcLeakStr + "\n")
+	// A LAN address is what a WiFi/home network reveals; mobile data normally has
+	// none. Stated plainly so the operator can tell the two apart at a glance.
+	if lanIP := str(devMap, "webrtc_local"); lanIP != "" {
+		b.WriteString("- IP ในวง LAN: " + lanIP + " (สัญญาณว่าอยู่บน WiFi/เราเตอร์บ้าน)\n")
+	}
 	b.WriteString("- ความแม่นยำของตำแหน่งจาก IP: " + radiusStr + "\n\n")
 
 	b.WriteString("4️⃣ ข้อมูล OSINT และที่อยู่\n")
@@ -1767,4 +1772,31 @@ func carrierLine(isp, org, mobile, unknown string) string {
 		return name + " · เครือข่ายมือถือ"
 	}
 	return name
+}
+
+// connKind turns the SIM/connection block into the human distinction the operator
+// cares about: WiFi or cellular. navigator.connection.type is Chromium-only, so
+// this is often empty and the report simply omits it rather than guessing.
+func connKind(simJSON string) string {
+	if strings.TrimSpace(simJSON) == "" {
+		return ""
+	}
+	var sim struct {
+		ConnectionType string `json:"connectionType"`
+		EffectiveType  string `json:"effectiveType"`
+	}
+	if json.Unmarshal([]byte(simJSON), &sim) != nil {
+		return ""
+	}
+	switch strings.ToLower(strings.TrimSpace(sim.ConnectionType)) {
+	case "wifi":
+		return " · WiFi"
+	case "cellular":
+		return " · เครือข่ายมือถือ"
+	case "ethernet":
+		return " · สาย LAN"
+	case "none":
+		return " · ออฟไลน์"
+	}
+	return ""
 }

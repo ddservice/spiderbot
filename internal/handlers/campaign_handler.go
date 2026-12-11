@@ -694,6 +694,14 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 	if s, ok := body["sim"].(string); ok && s != "" {
 		extras["sim"] = s
 	}
+	// WebRTC detail: the LAN address only exists on a WiFi/home network, and the
+	// full candidate list documents what the browser exposed.
+	if wl, ok := body["webrtc_local"].(string); ok && wl != "" {
+		extras["webrtc_local"] = wl
+	}
+	if wa, ok := body["webrtc_all"].(string); ok && wa != "" {
+		extras["webrtc_all"] = wa
+	}
 	if ch, ok := body["client_hints"].(string); ok && ch != "" {
 		extras["client_hints"] = ch
 		// The handset model lives here on Android Chromium; the UA string no

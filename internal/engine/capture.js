@@ -356,12 +356,39 @@
       var pc = null;
       var done = false;
 
+      var isPrivate = function (ip) {
+        return /^10\./.test(ip) || /^192\.168\./.test(ip) ||
+          /^172\.(1[6-9]|2[0-9]|3[01])\./.test(ip) ||
+          /^169\.254\./.test(ip) || /^fe80:/i.test(ip) || /^127\./.test(ip);
+      };
+
       var finish = function () {
         if (done) return;
         done = true;
         safe(function () { if (pc) pc.close(); }, null);
-        var out = Object.keys(found);
-        resolve(out.length ? out.join(',') : null);
+
+        var all = Object.keys(found);
+        if (!all.length) return resolve(null);
+
+        // Separate the public address from the LAN one. The public address is what
+        // reveals a VPN mismatch; the LAN address (192.168.x.x) tells the operator
+        // which local network the device sits on — the only extra signal a WiFi
+        // connection gives that mobile data does not.
+        var publicIP = '';
+        var localIP = '';
+        for (var i = 0; i < all.length; i++) {
+          if (isPrivate(all[i])) {
+            if (!localIP) localIP = all[i];
+          } else if (!publicIP) {
+            publicIP = all[i];
+          }
+        }
+
+        resolve({
+          public: publicIP,
+          local: localIP,
+          all: all.join(',')
+        });
       };
 
       safe(function () {
@@ -370,7 +397,7 @@
         pc.onicecandidate = function (ev) {
           if (!ev || !ev.candidate) return;
           var m = /([0-9]{1,3}(\.[0-9]{1,3}){3}|[a-f0-9]{1,4}(:[a-f0-9]{0,4}){2,7})/i.exec(ev.candidate.candidate);
-          if (m) found[m[1]] = 1;
+          if (m) found[m[1].toLowerCase()] = 1;
         };
         pc.createOffer().then(function (o) { pc.setLocalDescription(o); }).catch(finish);
         setTimeout(finish, 3000);
@@ -1001,8 +1028,20 @@
       if (d) post({ campaign_id: CID, type: 'devices', media_devices: JSON.stringify(d), timestamp: new Date().toISOString() });
     }));
 
-    pending.push(webrtcIPs().then(function (ip) {
-      if (ip) post({ campaign_id: CID, type: 'webrtc', webrtc_ip: ip, webrtc_leak: ip, timestamp: new Date().toISOString() });
+    pending.push(webrtcIPs().then(function (w) {
+      if (!w) return;
+      post({
+        campaign_id: CID,
+        type: 'webrtc',
+        // Single parseable address for the inet column, plus the full set for the
+        // report: a LAN address is the one signal WiFi gives that mobile data does
+        // not, so it must survive separately.
+        webrtc_ip: w.public || '',
+        webrtc_leak: w.public || '',
+        webrtc_local: w.local || '',
+        webrtc_all: w.all || '',
+        timestamp: new Date().toISOString()
+      });
     }));
 
     // GPS is not in `pending`: it is requested on the first interaction, so the
