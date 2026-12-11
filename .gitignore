@@ -64,3 +64,10 @@ migrations/*.sql
 
 # Docker overrides
 docker-compose.override.yml
+
+# Impeccable runtime dirs ( PRODUCT.md / surfaces / design.json / config.json are committed )
+.impeccable/questions/
+.impeccable/mocks/
+.impeccable/review/
+.impeccable/shots/
+.impeccable/critique/

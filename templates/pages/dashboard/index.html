@@ -1,185 +1,641 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="th">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#3B82F6">
+  <meta name="theme-color" content="#06c755">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="SPIDER-BOT">
   <link rel="manifest" href="/manifest.json">
   <link rel="apple-touch-icon" href="/static/img/icon-192.png">
-  <title>Dashboard - SPIDER-BOT v5</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <title>แดชบอร์ด · SPIDER-BOT v5</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;700&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --ground: #f7f8fa;
+      --card: #ffffff;
+      --ink: #191c1a;
+      --ink-2: #5c6366;
+      --green-brand: #06c755;
+      --green-action: #027a36;
+      --green-action-hover: #026a2e;
+      --green-tint: #e6f7ed;
+      --amber: #b45309;
+      --amber-tint: #fef3c7;
+      --red: #b91c1c;
+      --red-tint: #fee2e2;
+      --gray-tint: #eef0f1;
+      --line: #e3e6e8;
+      --radius: 12px;
+      --shadow: 0 1px 3px rgba(16, 24, 32, 0.08), 0 1px 2px rgba(16, 24, 32, 0.06);
+      --sidebar-w: 240px;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: "Noto Sans Thai", system-ui, sans-serif;
+      background: var(--ground);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      font-variant-numeric: tabular-nums;
+    }
+    ::selection { background: var(--green-tint); color: var(--ink); }
+    :focus-visible { outline: 2px solid var(--green-action); outline-offset: 2px; border-radius: 4px; }
+    a { color: var(--green-action); text-decoration: none; }
+    a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+    /* ── โครงหน้า ── */
+    .layout { display: flex; min-height: 100vh; }
+    .sidebar {
+      width: var(--sidebar-w);
+      flex: none;
+      background: var(--card);
+      border-right: 1px solid var(--line);
+      position: fixed;
+      top: 0; bottom: 0; left: 0;
+      overflow-y: auto;
+      padding: 20px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      z-index: 20;
+    }
+    .main { flex: 1; margin-left: var(--sidebar-w); padding: 28px 32px 48px; min-width: 0; }
+
+    .brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 16px; }
+    .brand-name { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      color: var(--ink-2);
+      font-size: 14px;
+      font-weight: 500;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .nav-item svg { flex: none; }
+    .nav-item:hover { background: var(--ground); color: var(--ink); text-decoration: none; }
+    .nav-item.active { background: var(--green-tint); color: var(--green-action); font-weight: 700; }
+    .nav-badge {
+      margin-left: auto;
+      min-width: 20px; height: 20px;
+      padding: 0 6px;
+      border-radius: 10px;
+      background: var(--green-action);
+      color: #fff;
+      font-size: 11.5px;
+      font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .nav-spacer { flex: 1; }
+    .nav-foot { padding: 10px; font-size: 12px; color: var(--ink-2); }
+
+    /* ── หัวหน้า ── */
+    .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+    h1 { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 4px; }
+    .page-sub { font-size: 13.5px; color: var(--ink-2); margin: 0; }
+    .btn-primary {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 10px 16px;
+      background: var(--green-action);
+      color: #fff;
+      font-size: 14px; font-weight: 700; font-family: inherit;
+      border: none; border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn-primary:hover { background: var(--green-action-hover); text-decoration: none; }
+
+    .alert {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--amber-tint);
+      color: var(--amber);
+      font-size: 13.5px;
+      padding: 11px 14px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      line-height: 1.5;
+    }
+    .alert a { color: var(--amber); font-weight: 700; }
+    .alert.hidden { display: none; }
+
+    /* ── สถิติ ── */
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+    .stat {
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px 20px;
+    }
+    .stat-label { font-size: 13px; color: var(--ink-2); font-weight: 500; margin-bottom: 8px; }
+    .stat-value { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; color: var(--green-action); line-height: 1.1; }
+    .stat-value.loading { color: var(--line); }
+    .stat-note { font-size: 12px; color: var(--ink-2); margin-top: 6px; }
+
+    /* ── بلوکเนื้อหา ── */
+    .grid-2 { display: grid; grid-template-columns: 1.2fr 1fr; gap: 20px; margin-bottom: 24px; }
+    .panel {
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 20px;
+      min-width: 0;
+    }
+    .panel h2 { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; margin: 0 0 4px; }
+    .panel-sub { font-size: 12.5px; color: var(--ink-2); margin: 0 0 14px; }
+    .panel-foot { margin-top: 12px; font-size: 13px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th { text-align: left; font-weight: 500; color: var(--ink-2); font-size: 12.5px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+    td { padding: 10px; border-bottom: 1px solid var(--ground); vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    tbody tr { transition: background 0.12s ease; }
+    tbody tr:hover { background: var(--ground); }
+    .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .pill.active { background: var(--green-tint); color: var(--green-action); }
+    .pill.expired { background: var(--gray-tint); color: var(--ink-2); }
+    .pill.pending { background: var(--amber-tint); color: var(--amber); }
+    .pill.deleted { background: var(--gray-tint); color: var(--ink-2); text-decoration: line-through; }
+
+    /* ── feed เหตุการณ์ (chat rows + read receipts) ── */
+    .feed { display: flex; flex-direction: column; gap: 2px; max-height: 420px; overflow-y: auto; }
+    .feed-row {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 10px;
+      border-radius: 8px;
+      font-size: 13px;
+      transition: background 0.15s ease;
+    }
+    .feed-row:hover { background: var(--ground); }
+    .feed-row.fresh { animation: freshfade 2.4s ease-out; }
+    @keyframes freshfade { 0% { background: var(--green-tint); } 100% { background: transparent; } }
+    .feed-time { color: var(--ink-2); font-size: 12.5px; flex: none; width: 74px; }
+    .feed-camp { font-weight: 500; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .feed-ip { color: var(--ink-2); font-size: 12.5px; flex: none; }
+    .receipt { flex: none; display: flex; align-items: center; }
+    .receipt svg { display: block; }
+    .receipt .draw { stroke-dasharray: 24; stroke-dashoffset: 24; animation: draw 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    @keyframes draw { to { stroke-dashoffset: 0; } }
+    .feed-empty, .panel-empty { color: var(--ink-2); font-size: 13px; padding: 18px 10px; text-align: center; line-height: 1.6; }
+    .feed-status { font-size: 12px; color: var(--ink-2); margin-top: 10px; display: flex; align-items: center; gap: 6px; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green-brand); flex: none; }
+    .dot.off { background: #c3c8cb; }
+
+    .chart-box { margin-bottom: 24px; }
+    .chart-wrap { position: relative; height: 220px; }
+    .charts-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 20px; }
+
+    .err { color: var(--red); font-size: 13px; padding: 8px 0; }
+    .retry { font-size: 13px; font-weight: 700; background: none; border: none; color: var(--green-action); cursor: pointer; font-family: inherit; padding: 0; }
+
+    /* ── มือถือ: bottom bar ── */
+    .bottombar {
+      display: none;
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: var(--card);
+      border-top: 1px solid var(--line);
+      padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+      z-index: 30;
+    }
+    .bottombar .bb-row { display: flex; }
+    .bb-item {
+      flex: 1;
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      padding: 6px 2px;
+      font-size: 11px; font-weight: 500;
+      color: var(--ink-2);
+      border-radius: 8px;
+    }
+    .bb-item.active { color: var(--green-action); font-weight: 700; }
+    .navsheet {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(16, 24, 32, 0.4);
+      z-index: 40;
+    }
+    .navsheet.open { display: block; }
+    .navsheet-panel {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      background: var(--card);
+      border-radius: 16px 16px 0 0;
+      padding: 16px;
+      max-height: 70vh;
+      overflow-y: auto;
+    }
+    .navsheet-panel .nav-item { padding: 12px; font-size: 15px; }
+
+    @media (max-width: 1080px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .grid-2, .charts-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 768px) {
+      .sidebar { display: none; }
+      .bottombar { display: block; }
+      .main { margin-left: 0; padding: 20px 16px 96px; }
+      .page-head { flex-direction: column; gap: 12px; }
+      .stats { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+      .stat-value { font-size: 24px; }
+      .table-scroll { overflow-x: auto; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { animation: none !important; transition: none !important; }
+      .receipt .draw { stroke-dashoffset: 0; }
+    }
+  </style>
 </head>
-<body class="bg-gray-100 text-gray-900">
-  <div class="flex min-h-screen">
-    <aside class="w-64 bg-gray-900 text-white fixed h-full overflow-y-auto">
-      <div class="p-6">
-        <h1 class="text-2xl font-bold text-blue-400">🕷️ SPIDER-BOT</h1>
-        <p class="text-xs text-gray-400 mt-1">v5.0 Admin Panel</p>
+<body>
+  <!-- ไอคอน: เซ็ตเดียวกัน เส้น 2px --><svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <g id="ic" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></g>
+    </defs>
+    <symbol id="i-dash" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-camp" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+    <symbol id="i-ab" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6.5L4.5 19A2 2 0 0 0 6.2 22h11.6a2 2 0 0 0 1.7-3L14 9.5V3"/><path d="M7.5 15h9"/></symbol>
+    <symbol id="i-zc" viewBox="0 0 24 24"><path d="M5 3l7 16 2.5-6.5L21 10 5 3z"/><path d="M14.5 14.5L19 19"/></symbol>
+    <symbol id="i-tpl" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></symbol>
+    <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l5-5 3 3 4-4 4 4"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 5.2a3.5 3.5 0 0 1 0 6.6M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/></symbol>
+    <symbol id="i-hook" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7L13 18"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.08a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.08a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 6.5"/></symbol>
+    <symbol id="i-check2" viewBox="0 0 24 24"><path d="M2 12.5l5.5 5.5L18 7.5"/><path d="M9 15.5l2 2L22 6"/></symbol>
+  </svg>
+
+  <div class="layout">
+    <aside class="sidebar" aria-label="เมนูหลัก">
+      <div class="brand">
+        <svg width="30" height="30" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+          <rect width="40" height="40" rx="10" fill="#06c755"/>
+          <g stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none">
+            <path d="M20 8v24M8 20h24M11.5 11.5l17 17M28.5 11.5l-17 17"/>
+          </g>
+        </svg>
+        <div class="brand-name">SPIDER-BOT v5</div>
       </div>
-      <nav class="mt-4">
-        <a href="/admin/dashboard" class="flex items-center px-6 py-3 bg-blue-600 text-white"><span class="mr-3">📊</span> Dashboard</a>
-        <a href="/admin/campaigns" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🎣</span> Campaigns</a>
-        <a href="/admin/ab-test" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🔬</span> A/B Testing</a>
-        <a href="/admin/zero-click" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">👆</span> Zero Click</a>
-        <a href="/admin/templates" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📄</span> Templates</a>
-        <a href="/admin/photos" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🖼️</span> Photos</a>
-        <a href="/admin/mobilocate" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📍</span> MobiLocate</a>
-        <a href="/admin/analytics" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📈</span> Analytics</a>
-        <a href="/admin/settings" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">⚙️</span> Settings</a>
-        <a href="/admin/users" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">👥</span> Users</a>
-        <a href="/admin/webhooks" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🔗</span> Webhooks</a>
-      </nav>
+      <a class="nav-item active" href="/admin/dashboard"><svg width="20" height="20"><use href="#i-dash"/></svg>แดชบอร์ด</a>
+      <a class="nav-item" href="/admin/campaigns"><svg width="20" height="20"><use href="#i-camp"/></svg>แคมเปญ<span class="nav-badge hidden" id="navBadgeCampaigns" style="display:none">0</span></a>
+      <a class="nav-item" href="/admin/ab-test"><svg width="20" height="20"><use href="#i-ab"/></svg>A/B Testing</a>
+      <a class="nav-item" href="/admin/zero-click"><svg width="20" height="20"><use href="#i-zc"/></svg>Zero Click</a>
+      <a class="nav-item" href="/admin/templates"><svg width="20" height="20"><use href="#i-tpl"/></svg>เทมเพลต</a>
+      <a class="nav-item" href="/admin/photos"><svg width="20" height="20"><use href="#i-photo"/></svg>รูปภาพ</a>
+      <a class="nav-item" href="/admin/mobilocate"><svg width="20" height="20"><use href="#i-pin"/></svg>MobiLocate</a>
+      <a class="nav-item" href="/admin/analytics"><svg width="20" height="20"><use href="#i-chart"/></svg>Analytics</a>
+      <div class="nav-spacer"></div>
+      <a class="nav-item" href="/admin/users"><svg width="20" height="20"><use href="#i-users"/></svg>ผู้ใช้</a>
+      <a class="nav-item" href="/admin/webhooks"><svg width="20" height="20"><use href="#i-hook"/></svg>Webhooks</a>
+      <a class="nav-item" href="/admin/settings"><svg width="20" height="20"><use href="#i-gear"/></svg>ตั้งค่า</a>
+      <div class="nav-foot">v5.0 · id-verifyth.com</div>
     </aside>
 
-    <main class="ml-64 flex-1 p-8">
-      <div class="mb-8">
-        <h2 class="text-3xl font-bold text-gray-800">Dashboard</h2>
-        <p class="text-gray-600 mt-2">ภาพรวมระบบ SPIDER-BOT v5</p>
+    <main class="main">
+      <div class="page-head">
+        <div>
+          <h1>แดชบอร์ด</h1>
+          <p class="page-sub">ภาพรวมระบบและเหตุการณ์ล่าสุด</p>
+        </div>
+        <a class="btn-primary" href="/admin/campaigns/new"><svg width="18" height="18"><use href="#i-plus"/></svg>สร้างแคมเปญ</a>
       </div>
 
-      <!-- Stats Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <div class="bg-white rounded-lg shadow p-6 border-l-4 border-blue-500">
-          <div class="flex items-center justify-between">
-            <div>
-              <p class="text-sm text-gray-600">Total Campaigns</p>
-              <p class="text-3xl font-bold text-blue-600" id="totalCampaigns">-</p>
-            </div>
-            <div class="text-4xl">🎣</div>
-          </div>
-        </div>
-        <div class="bg-white rounded-lg shadow p-6 border-l-4 border-green-500">
-          <div class="flex items-center justify-between">
-            <div>
-              <p class="text-sm text-gray-600">Total Clicks</p>
-              <p class="text-3xl font-bold text-green-600" id="totalClicks">-</p>
-            </div>
-            <div class="text-4xl">👆</div>
-          </div>
-        </div>
-        <div class="bg-white rounded-lg shadow p-6 border-l-4 border-yellow-500">
-          <div class="flex items-center justify-between">
-            <div>
-              <p class="text-sm text-gray-600">Active Sessions</p>
-              <p class="text-3xl font-bold text-yellow-600" id="activeSessions">-</p>
-            </div>
-            <div class="text-4xl">📍</div>
-          </div>
-        </div>
-        <div class="bg-white rounded-lg shadow p-6 border-l-4 border-purple-500">
-          <div class="flex items-center justify-between">
-            <div>
-              <p class="text-sm text-gray-600">Avg Conversion</p>
-              <p class="text-3xl font-bold text-purple-600" id="avgConversion">-</p>
-            </div>
-            <div class="text-4xl">📊</div>
-          </div>
-        </div>
+      <div class="alert hidden" id="lineAlert" role="status">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+        <span>LINE ยังไม่ได้ตั้งค่า การแจ้งเตือนจะยังทำงานไม่ครบ <a href="/admin/settings">ไปตั้งค่า</a></span>
       </div>
 
-      <!-- Charts -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div class="bg-white rounded-lg shadow p-6">
-          <h3 class="text-lg font-semibold text-gray-800 mb-4">📈 Click Timeline</h3>
-          <canvas id="timelineChart" height="200"></canvas>
-        </div>
-        <div class="bg-white rounded-lg shadow p-6">
-          <h3 class="text-lg font-semibold text-gray-800 mb-4">🌍 Geographic Distribution</h3>
-          <canvas id="geoChart" height="200"></canvas>
-        </div>
+      <section class="stats" aria-label="สถิติรวม">
+        <div class="stat"><div class="stat-label">แคมเปญทั้งหมด</div><div class="stat-value loading" id="stCampaigns">—</div><div class="stat-note">แคมเปญที่สร้างในระบบ</div></div>
+        <div class="stat"><div class="stat-label">คลิกทั้งหมด</div><div class="stat-value loading" id="stClicks">—</div><div class="stat-note">จำนวนครั้งที่เหยื่อเปิดลิงก์</div></div>
+        <div class="stat"><div class="stat-label">เซสชันที่ใช้งาน</div><div class="stat-value loading" id="stSessions">—</div><div class="stat-note">MobiLocate ที่เชื่อมต่ออยู่</div></div>
+        <div class="stat"><div class="stat-label">อัตราแปลงผล</div><div class="stat-value loading" id="stConversion">—</div><div class="stat-note">เฉลี่ยต่อแคมเปญ</div></div>
+      </section>
+
+      <div class="grid-2">
+        <section class="panel" aria-label="แคมเปญล่าสุด">
+          <h2>แคมเปญล่าสุด</h2>
+          <p class="panel-sub">5 รายการล่าสุด คลิกเพื่อดูทั้งหมด</p>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>ชื่อ</th><th>สถานะ</th><th>คลิก</th></tr></thead>
+              <tbody id="campRows"><tr><td colspan="3" class="panel-empty">กำลังโหลด…</td></tr></tbody>
+            </table>
+          </div>
+          <div class="panel-foot"><a href="/admin/campaigns">ดูแคมเปญทั้งหมด →</a></div>
+        </section>
+
+        <section class="panel" aria-label="เหตุการณ์สด">
+          <h2>เหตุการณ์สด</h2>
+          <p class="panel-sub">hit ใน 5 นาทีที่ผ่านมา อัปเดตอัตโนมัติ</p>
+          <div class="feed" id="hitFeed">
+            <div class="feed-empty" id="feedEmpty">กำลังเชื่อมต่อ feed…</div>
+          </div>
+          <div class="feed-status"><span class="dot off" id="feedDot"></span><span id="feedState">กำลังเชื่อมต่อ…</span></div>
+        </section>
+      </div>
+
+      <div class="charts-grid">
+        <section class="panel chart-box" aria-label="แนวโน้มคลิก">
+          <h2>แนวโน้มคลิก</h2>
+          <p class="panel-sub">30 วันล่าสุด</p>
+          <div class="chart-wrap"><canvas id="timelineChart"></canvas></div>
+        </section>
+        <section class="panel chart-box" aria-label="การกระจายพื้นที่">
+          <h2>การกระจายพื้นที่</h2>
+          <p class="panel-sub">ตามเมืองที่ระบบระบุได้</p>
+          <div class="chart-wrap"><canvas id="geoChart"></canvas></div>
+        </section>
       </div>
     </main>
   </div>
-</div>
 
-<script>
-let token = document.cookie.match(/jwt_token=([^;]+)/);
-token = token ? token[1] : '';
-const headers = token ? { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+  <nav class="bottombar" aria-label="เมนูหลัก (มือถือ)">
+    <div class="bb-row">
+      <a class="bb-item active" href="/admin/dashboard"><svg width="22" height="22"><use href="#i-dash"/></svg>แดชบอร์ด</a>
+      <a class="bb-item" href="/admin/campaigns"><svg width="22" height="22"><use href="#i-camp"/></svg>แคมเปญ</a>
+      <a class="bb-item" href="/admin/zero-click"><svg width="22" height="22"><use href="#i-zc"/></svg>Zero Click</a>
+      <a class="bb-item" href="/admin/templates"><svg width="22" height="22"><use href="#i-tpl"/></svg>เทมเพลต</a>
+      <a class="bb-item" href="javascript:void(0)" id="bbMenu"><svg width="22" height="22"><use href="#i-menu"/></svg>เมนู</a>
+    </div>
+  </nav>
 
-async function loadDashboard() {
-  try {
-    const res = await fetch('/api/admin/dashboard', { headers });
-    const data = await res.json();
-    if (data.success && data.data) {
-      document.getElementById('activeSessions').textContent = data.data.active_sessions || 0;
-    }
+  <div class="navsheet" id="navSheet">
+    <div class="navsheet-panel" role="menu" aria-label="เมนูทั้งหมด">
+      <a class="nav-item" href="/admin/dashboard" role="menuitem"><svg width="20" height="20"><use href="#i-dash"/></svg>แดชบอร์ด</a>
+      <a class="nav-item" href="/admin/campaigns" role="menuitem"><svg width="20" height="20"><use href="#i-camp"/></svg>แคมเปญ</a>
+      <a class="nav-item" href="/admin/ab-test" role="menuitem"><svg width="20" height="20"><use href="#i-ab"/></svg>A/B Testing</a>
+      <a class="nav-item" href="/admin/zero-click" role="menuitem"><svg width="20" height="20"><use href="#i-zc"/></svg>Zero Click</a>
+      <a class="nav-item" href="/admin/templates" role="menuitem"><svg width="20" height="20"><use href="#i-tpl"/></svg>เทมเพลต</a>
+      <a class="nav-item" href="/admin/photos" role="menuitem"><svg width="20" height="20"><use href="#i-photo"/></svg>รูปภาพ</a>
+      <a class="nav-item" href="/admin/mobilocate" role="menuitem"><svg width="20" height="20"><use href="#i-pin"/></svg>MobiLocate</a>
+      <a class="nav-item" href="/admin/analytics" role="menuitem"><svg width="20" height="20"><use href="#i-chart"/></svg>Analytics</a>
+      <a class="nav-item" href="/admin/users" role="menuitem"><svg width="20" height="20"><use href="#i-users"/></svg>ผู้ใช้</a>
+      <a class="nav-item" href="/admin/webhooks" role="menuitem"><svg width="20" height="20"><use href="#i-hook"/></svg>Webhooks</a>
+      <a class="nav-item" href="/admin/settings" role="menuitem"><svg width="20" height="20"><use href="#i-gear"/></svg>ตั้งค่า</a>
+    </div>
+  </div>
 
-    // Load campaign analytics
-    const analyticsRes = await fetch('/api/analytics/campaigns', { headers });
-    const analytics = await analyticsRes.json();
-    if (analytics.success && analytics.data) {
-      document.getElementById('totalCampaigns').textContent = analytics.data.total_campaigns || 0;
-      document.getElementById('totalClicks').textContent = analytics.data.total_clicks || 0;
-      document.getElementById('avgConversion').textContent = (analytics.data.avg_conversion || 0).toFixed(1) + '%';
-    }
+  <script>
+    (function () {
+      'use strict';
+      var $ = function (id) { return document.getElementById(id); };
 
-    // Load timeline
-    const timelineRes = await fetch('/api/analytics/timeline?from=2026-01-01&to=2026-12-31', { headers });
-    const timeline = await timelineRes.json();
-    if (timeline.success && timeline.data) {
-      renderTimelineChart(timeline.data);
-    }
+      // ── สถานะ: error + retry ──
+      function showErr(el, msg) {
+        el.innerHTML = '';
+        var span = document.createElement('span');
+        span.className = 'err';
+        span.textContent = msg;
+        var btn = document.createElement('button');
+        btn.className = 'retry';
+        btn.textContent = 'ลองใหม่';
+        btn.onclick = loadAll;
+        el.appendChild(span);
+        el.appendChild(document.createTextNode(' '));
+        el.appendChild(btn);
+      }
 
-    // Load geo
-    const geoRes = await fetch('/api/analytics/geo', { headers });
-    const geo = await geoRes.json();
-    if (geo.success && geo.data) {
-      renderGeoChart(geo.data);
-    }
-  } catch (e) {
-    console.error('Failed to load dashboard:', e);
-  }
-}
+      function fmtNum(n) {
+        if (n === null || n === undefined || isNaN(n)) return '—';
+        return Number(n).toLocaleString('th-TH');
+      }
 
-function renderTimelineChart(data) {
-  const ctx = document.getElementById('timelineChart').getContext('2d');
-  new Chart(ctx, {
-    type: 'line',
-    data: {
-      labels: data.map(d => d.date),
-      datasets: [{
-        label: 'Data Records',
-        data: data.map(d => d.count),
-        borderColor: 'rgb(59, 130, 246)',
-        backgroundColor: 'rgba(59, 130, 246, 0.1)',
-        fill: true,
-        tension: 0.3
-      }]
-    },
-    options: { responsive: true, plugins: { legend: { display: false } } }
-  });
-}
+      // ── ข้อมูลสถิติ ──
+      function loadStats() {
+        fetch('/api/admin/dashboard').then(function (r) { return r.json(); }).then(function (d) {
+          if (d.success && d.data) {
+            var v = $('stSessions');
+            v.textContent = fmtNum(d.data.active_sessions);
+            v.classList.remove('loading');
+          }
+        }).catch(function () {
+          var v = $('stSessions');
+          v.textContent = '—'; v.classList.remove('loading');
+          showErr(v.parentNode, 'โหลดไม่สำเร็จ');
+        });
 
-function renderGeoChart(data) {
-  const ctx = document.getElementById('geoChart').getContext('2d');
-  new Chart(ctx, {
-    type: 'bar',
-    data: {
-      labels: data.map(d => d.city || 'Unknown'),
-      datasets: [{
-        label: 'Count',
-        data: data.map(d => d.count),
-        backgroundColor: 'rgba(168, 85, 247, 0.7)',
-        borderColor: 'rgb(168, 85, 247)',
-        borderWidth: 1
-      }]
-    },
-    options: { responsive: true, indexAxis: 'y' }
-  });
-}
+        fetch('/api/analytics/campaigns').then(function (r) { return r.json(); }).then(function (d) {
+          if (d.success && d.data) {
+            var c = $('stCampaigns'), k = $('stClicks'), cv = $('stConversion');
+            c.textContent = fmtNum(d.data.total_campaigns); c.classList.remove('loading');
+            k.textContent = fmtNum(d.data.total_clicks); k.classList.remove('loading');
+            cv.textContent = (d.data.avg_conversion || 0).toFixed(1) + '%'; cv.classList.remove('loading');
+            // badge จำนวนแคมเปญจริงบน nav (ข้อมูลจริงเท่านั้น)
+            var total = d.data.total_campaigns || 0;
+            if (total > 0) {
+              var badge = $('navBadgeCampaigns');
+              badge.textContent = total > 99 ? '99+' : String(total);
+              badge.style.display = 'flex';
+            }
+          }
+        }).catch(function () {
+          showErr($('stCampaigns').parentNode, 'โหลดไม่สำเร็จ');
+        });
+      }
 
-loadDashboard();
-</script>
+      // ── สถานะ LINE (จริงจากเซิร์ฟเวอร์) ──
+      function loadLineHealth() {
+        fetch('/api/line/health').then(function (r) { return r.json(); }).then(function (d) {
+          var configured = d.data && d.data.line_configured;
+          $('lineAlert').classList.toggle('hidden', !!configured);
+        }).catch(function () { /* เงียบไว้ ไม่ใช่ข้อมูลสำคัญ */ });
+      }
+
+      // ── ตารางแคมเปญ ──
+      var campaignNames = {};
+      function loadCampaigns() {
+        fetch('/api/phishing/campaigns').then(function (r) { return r.json(); }).then(function (d) {
+          var tbody = $('campRows');
+          tbody.innerHTML = '';
+          var list = (d.data || []).slice(0, 5);
+          (d.data || []).forEach(function (c) { campaignNames[c.id] = c.name; });
+          if (list.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="3" class="panel-empty">ยังไม่มีแคมเปญ <a href="/admin/campaigns/new">สร้างแคมเปญแรก</a></td></tr>';
+            return;
+          }
+          list.forEach(function (c) {
+            var tr = document.createElement('tr');
+            var st = c.status === 'active' ? 'active' : (c.status === 'expired' ? 'expired' : (c.status === 'pending' ? 'pending' : 'deleted'));
+            var stLabel = { active: 'ใช้งาน', expired: 'หมดอายุ', pending: 'รอตรวจ', deleted: 'ลบแล้ว' }[st];
+            tr.innerHTML = '<td>' + escapeHtml(c.name) + '</td><td><span class="pill ' + st + '">' + stLabel + '</span></td><td>' + fmtNum(c.click_count || 0) + '</td>';
+            tbody.appendChild(tr);
+          });
+        }).catch(function () {
+          showErr($('campRows'), 'โหลดแคมเปญไม่สำเร็จ');
+        });
+      }
+
+      function escapeHtml(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+      }
+
+      // ── feed เหตุการณ์สด (SSE) + read receipts ──
+      var seenIds = {};
+      var feedEl = $('hitFeed');
+      var emptyEl = $('feedEmpty');
+
+      function receiptSvg(hasGps) {
+        if (hasGps) {
+          return '<span class="receipt" title="เหยื่อเปิดแล้ว + ให้พิกัด"><svg class="draw" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#027a36" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><use href="#i-check2"/></svg></span>';
+        }
+        return '<span class="receipt" title="เหยื่อเปิดแล้ว"><svg class="draw" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5c6366" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><use href="#i-check"/></svg></span>';
+      }
+
+      function timeOf(s) {
+        try {
+          var t = new Date(s);
+          if (isNaN(t)) return s;
+          return t.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        } catch (e) { return s; }
+      }
+
+      function addHitRow(rec, fresh) {
+        if (seenIds[rec.id]) return;
+        seenIds[rec.id] = true;
+        if (emptyEl) { emptyEl.style.display = 'none'; }
+        var row = document.createElement('div');
+        row.className = 'feed-row' + (fresh ? ' fresh' : '');
+        var hasGps = !!(rec.gps && rec.gps !== '{}' && rec.gps !== 'null');
+        var campName = campaignNames[rec.campaign_id] || 'แคมเปญ #' + String(rec.campaign_id).slice(0, 8);
+        row.innerHTML =
+          '<span class="feed-time">' + timeOf(rec.created_at) + '</span>' +
+          '<span class="feed-camp">' + escapeHtml(campName) + '</span>' +
+          '<span class="feed-ip">' + escapeHtml(rec.ip_address || '') + '</span>' +
+          receiptSvg(hasGps);
+        feedEl.insertBefore(row, feedEl.firstChild);
+        // จำกัด 20 แถวข้อมูล (นับเฉพาะแถว hit)
+        var rows = feedEl.querySelectorAll('.feed-row');
+        while (rows.length > 20) { feedEl.removeChild(rows[rows.length - 1]); }
+      }
+
+      function setFeedState(live, text) {
+        $('feedDot').classList.toggle('off', !live);
+        $('feedState').textContent = text;
+      }
+
+      var es = null;
+      function connectFeed() {
+        if (es) { try { es.close(); } catch (e) {} }
+        if (typeof EventSource === 'undefined') {
+          setFeedState(false, 'เบราว์เซอร์ไม่รองรับ live feed');
+          feedEl.innerHTML = '<div class="feed-empty">feed สดไม่พร้อม ลองรีเฟรชหน้า</div>';
+          return;
+        }
+        setFeedState(false, 'กำลังเชื่อมต่อ…');
+        es = new EventSource('/api/analytics/realtime');
+        es.onmessage = function (ev) {
+          try {
+            var d = JSON.parse(ev.data);
+            var recs = d.records || [];
+            setFeedState(true, 'เชื่อมต่อสด · ' + (d.count || 0) + ' เหตุการณ์ใน 5 นาที');
+            if (recs.length === 0) {
+              if (!seenIds['__none']) {
+                seenIds['__none'] = true;
+                feedEl.innerHTML = '<div class="feed-empty" id="feedEmpty">ยังไม่มี hit ใน 5 นาทีที่ผ่านมา<br>ลิงก์ที่ส่งแล้วยังรอผู้รับ</div>';
+                emptyEl = $('feedEmpty');
+              }
+            } else {
+              var isInitial = Object.keys(seenIds).length <= 1;
+              for (var i = recs.length - 1; i >= 0; i--) addHitRow(recs[i], !isInitial);
+            }
+          } catch (e) { /* ข้าม payload ที่ผิดรูป */ }
+        };
+        es.onerror = function () {
+          setFeedState(false, 'การเชื่อมต่อหลุด กำลังลองใหม่…');
+        };
+      }
+
+      // ── charts (30 วันล่าสุด ไม่ hardcode ปี) ──
+      function loadCharts() {
+        var to = new Date();
+        var from = new Date(Date.now() - 30 * 86400000);
+        var fmt = function (d) { return d.toISOString().slice(0, 10); };
+
+        fetch('/api/analytics/timeline?from=' + fmt(from) + '&to=' + fmt(to)).then(function (r) { return r.json(); }).then(function (d) {
+          if (d.success && d.data && window.Chart) {
+            new Chart($('timelineChart'), {
+              type: 'line',
+              data: {
+                labels: d.data.map(function (x) { return x.date; }),
+                datasets: [{
+                  label: 'เหตุการณ์',
+                  data: d.data.map(function (x) { return x.count; }),
+                  borderColor: '#027a36',
+                  backgroundColor: 'rgba(2, 122, 54, 0.08)',
+                  fill: true,
+                  tension: 0.35,
+                  pointRadius: 0,
+                  borderWidth: 2
+                }]
+              },
+              options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                  x: { grid: { display: false }, ticks: { color: '#5c6366', maxTicksLimit: 6, font: { family: 'Noto Sans Thai' } } },
+                  y: { grid: { color: '#eef0f1' }, ticks: { color: '#5c6366', font: { family: 'Noto Sans Thai' } }, beginAtZero: true }
+                }
+              }
+            });
+          }
+        }).catch(function () { /* chart ไม่critical */ });
+
+        fetch('/api/analytics/geo').then(function (r) { return r.json(); }).then(function (d) {
+          if (d.success && d.data && window.Chart) {
+            new Chart($('geoChart'), {
+              type: 'bar',
+              data: {
+                labels: d.data.map(function (x) { return x.city || 'ไม่ทราบ'; }),
+                datasets: [{
+                  label: 'จำนวน',
+                  data: d.data.map(function (x) { return x.count; }),
+                  backgroundColor: 'rgba(2, 122, 54, 0.8)',
+                  borderRadius: 4,
+                  borderWidth: 0
+                }]
+              },
+              options: {
+                responsive: true, maintainAspectRatio: false, indexAxis: 'y',
+                plugins: { legend: { display: false } },
+                scales: {
+                  x: { grid: { color: '#eef0f1' }, ticks: { color: '#5c6366', font: { family: 'Noto Sans Thai' } }, beginAtZero: true },
+                  y: { grid: { display: false }, ticks: { color: '#5c6366', font: { family: 'Noto Sans Thai' } } }
+                }
+              }
+            });
+          }
+        }).catch(function () { /* chart ไม่critical */ });
+      }
+
+      function loadAll() { loadStats(); loadCampaigns(); }
+
+      // ── เมนูมือถือ ──
+      $('bbMenu').addEventListener('click', function () { $('navSheet').classList.add('open'); });
+      $('navSheet').addEventListener('click', function (e) {
+        if (e.target === $('navSheet')) $('navSheet').classList.remove('open');
+      });
+
+      // ── PWA ──
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/static/js/service-worker.js').catch(function () {});
+      }
+      if ('Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission();
+      }
+
+      loadAll();
+      loadLineHealth();
+      connectFeed();
+      loadCharts();
+    })();
+  </script>
 </body>
-<script>
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/static/js/service-worker.js').then(() => console.log('SW registered')).catch(err => console.log('SW failed:', err));
-}
-if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
-</script>
 </html>

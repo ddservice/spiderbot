@@ -3,148 +3,262 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>เข้าสู่ระบบ - SPIDER-BOT v5</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <title>เข้าสู่ระบบ · SPIDER-BOT v5</title>
+  <meta name="description" content="แผงควบคุม SPIDER-BOT v5 เข้าสู่ระบบด้วยบัญชีผู้ดูแล">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ground: #f7f8fa;
+      --card: #ffffff;
+      --ink: #191c1a;
+      --ink-2: #5c6366;
+      --green-brand: #06c755;
+      --green-action: #027a36;
+      --green-tint: #e6f7ed;
+      --red: #b91c1c;
+      --red-tint: #fee2e2;
+      --line: #e3e6e8;
+      --radius: 12px;
+      --shadow: 0 1px 3px rgba(16, 24, 32, 0.08), 0 1px 2px rgba(16, 24, 32, 0.06);
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: "Noto Sans Thai", system-ui, sans-serif;
+      background: var(--ground);
+      color: var(--ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+      -webkit-font-smoothing: antialiased;
+    }
+    ::selection { background: var(--green-tint); color: var(--ink); }
+    :focus-visible { outline: 2px solid var(--green-action); outline-offset: 2px; border-radius: 4px; }
+    input { caret-color: var(--green-action); }
+
+    .card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 32px 28px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 28px; }
+    .brand svg { flex: none; }
+    .brand-name { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; }
+    .brand-sub { font-size: 12.5px; color: var(--ink-2); margin-top: 2px; }
+
+    h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.015em; margin: 0 0 6px; }
+    .subtitle { font-size: 14px; color: var(--ink-2); margin: 0 0 24px; }
+
+    .field { margin-bottom: 16px; }
+    .field label { display: block; font-size: 13.5px; font-weight: 500; margin-bottom: 6px; color: var(--ink); }
+    .field input {
+      width: 100%;
+      padding: 11px 12px;
+      font-size: 15px;
+      font-family: inherit;
+      color: var(--ink);
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      transition: border-color 0.15s ease;
+    }
+    .field input:hover { border-color: #c9ced2; }
+    .field input:focus { outline: none; border-color: var(--green-action); box-shadow: 0 0 0 3px var(--green-tint); }
+    .field input::placeholder { color: #6b7280; }
+
+    .msg { display: none; font-size: 13.5px; border-radius: 8px; padding: 10px 12px; margin-bottom: 16px; line-height: 1.5; }
+    .msg.error { display: block; background: var(--red-tint); color: var(--red); }
+    .msg.success { display: block; background: var(--green-tint); color: var(--green-action); }
+
+    .submit {
+      width: 100%;
+      padding: 12px;
+      font-size: 15px;
+      font-weight: 700;
+      font-family: inherit;
+      color: #fff;
+      background: var(--green-action);
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.1s ease;
+      margin-top: 4px;
+    }
+    .submit:hover { background: #026a2e; }
+    .submit:active { transform: scale(0.99); }
+    .submit:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .foot { margin-top: 20px; text-align: center; font-size: 13.5px; color: var(--ink-2); }
+    .foot a { color: var(--green-action); font-weight: 500; text-decoration: none; }
+    .foot a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+    @media (max-width: 480px) {
+      body { padding: 16px 12px; align-items: flex-start; padding-top: 12vh; }
+      .card { padding: 24px 20px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; animation: none !important; }
+    }
+  </style>
 </head>
-<body class="bg-gradient-to-br from-gray-900 via-gray-800 to-blue-900 min-h-screen flex items-center justify-center">
-  <div class="w-full max-w-md px-4">
-    <!-- Logo -->
-    <div class="text-center mb-8">
-      <div class="text-6xl mb-4">🕷️</div>
-      <h1 class="text-3xl font-bold text-white">SPIDER-BOT</h1>
-      <p class="text-blue-300 mt-2">Admin Dashboard v5.0</p>
-    </div>
-
-    <!-- Login Form -->
-    <div class="bg-white rounded-2xl shadow-2xl p-8">
-      <h2 class="text-2xl font-bold text-gray-800 text-center mb-6">เข้าสู่ระบบ</h2>
-      <div id="errorMsg" class="hidden mb-4 p-3 bg-red-100 border border-red-300 text-red-700 rounded-lg text-sm"></div>
-      <div id="successMsg" class="hidden mb-4 p-3 bg-green-100 border border-green-300 text-green-700 rounded-lg text-sm"></div>
-
-      <form id="loginForm" onsubmit="return handleLogin(event)">
-        <div class="space-y-4">
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">Username</label>
-            <input type="text" id="username" required autocomplete="username"
-              class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              placeholder="กรอก username">
-          </div>
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
-            <input type="password" id="password" required autocomplete="current-password"
-              class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              placeholder="กรอก password">
-          </div>
-        </div>
-        <button type="submit" id="loginBtn"
-          class="w-full mt-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium transition disabled:opacity-50 disabled:cursor-not-allowed">
-          เข้าสู่ระบบ
-        </button>
-      </form>
-
-      <div class="mt-6 text-center">
-        <p class="text-gray-500 text-sm">ไม่มีบัญชี? <a href="/admin/register" class="text-blue-600 hover:underline font-medium">สมัครสมาชิก</a></p>
+<body>
+  <main class="card">
+    <div class="brand">
+      <svg width="40" height="40" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+        <rect width="40" height="40" rx="10" fill="#06c755"/>
+        <g stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none">
+          <path d="M20 8v24M8 20h24M11.5 11.5l17 17M28.5 11.5l-17 17"/>
+          <path d="M20 13.5a6.5 6.5 0 0 1 6.5 6.5M20 13.5a6.5 6.5 0 0 0-6.5 6.5M20 26.5a6.5 6.5 0 0 1-6.5-6.5M20 26.5a6.5 6.5 0 0 0 6.5-6.5" opacity="0.9"/>
+        </g>
+      </svg>
+      <div>
+        <div class="brand-name">SPIDER-BOT v5</div>
+        <div class="brand-sub">แผงควบคุมผู้ดูแลระบบ</div>
       </div>
     </div>
 
-    <p class="text-center text-gray-500 text-xs mt-6">Spider-Bot v5 &copy; 2025 — All rights reserved</p>
-  </div>
+    <h1>เข้าสู่ระบบ</h1>
+    <p class="subtitle">ใช้บัญชีผู้ดูแลระบบเพื่อเข้าใช้งานแผงควบคุม</p>
+
+    <div id="errorMsg" class="msg error" role="alert"></div>
+    <div id="successMsg" class="msg success" role="status"></div>
+
+    <form id="loginForm" action="/admin/login" method="POST" novalidate>
+      <div class="field">
+        <label for="username">ชื่อผู้ใช้</label>
+        <input type="text" id="username" name="username" required autocomplete="username"
+               autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="กรอกชื่อผู้ใช้">
+      </div>
+      <div class="field">
+        <label for="password">รหัสผ่าน</label>
+        <input type="password" id="password" name="password" required autocomplete="current-password"
+               placeholder="กรอกรหัสผ่าน">
+      </div>
+      <button type="submit" id="loginBtn" class="submit">เข้าสู่ระบบ</button>
+    </form>
+
+    <div class="foot">
+      ยังไม่มีบัญชี? <a href="/admin/register">สมัครสมาชิก</a>
+    </div>
+  </main>
 
   <script>
-    function showError(msg) {
-      const el = document.getElementById('errorMsg');
-      el.textContent = msg;
-      el.classList.remove('hidden');
-      document.getElementById('successMsg').classList.add('hidden');
-    }
+    (function () {
+      'use strict';
 
-    function showSuccess(msg) {
-      const el = document.getElementById('successMsg');
-      el.textContent = msg;
-      el.classList.remove('hidden');
-      document.getElementById('errorMsg').classList.add('hidden');
-    }
+      // ── ตัวตรวจสอบ token: กัน loop เด้งกลับไม่จบ ──
+      // หน้าเดิม redirect ไป dashboard ทันทีถ้า "มี" token ใน storage
+      // โดยไม่ตรวจว่าใช้ได้อีกไหม → token หมดอายุ = loop ตลอดเวลา
+      function clearStaleAuth() {
+        try { localStorage.removeItem('spider_token'); } catch (e) {}
+        document.cookie = 'jwt_token=; path=/; max-age=0';
+      }
 
-    async function handleLogin(e) {
-      e.preventDefault();
-      const btn = document.getElementById('loginBtn');
-      btn.disabled = true;
-      btn.textContent = 'กำลังเข้าสู่ระบบ...';
-      document.getElementById('errorMsg').classList.add('hidden');
+      function jwtIsExpired(token) {
+        try {
+          var payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+          var claims = JSON.parse(atob(payload));
+          return typeof claims.exp === 'number' && claims.exp * 1000 <= Date.now();
+        } catch (e) {
+          return true;
+        }
+      }
 
-      const username = document.getElementById('username').value;
-      const password = document.getElementById('password').value;
+      function nextTarget() {
+        var next = new URLSearchParams(location.search).get('next');
+        return (next && next.charAt(0) === '/' && next.indexOf('//') !== 0) ? next : '/admin/dashboard';
+      }
 
-      try {
-        const res = await fetch('/api/auth/login', {
+      // ถ้า login อยู่แล้ว (และ token ยังใช้ได้จริง) ข้ามไป dashboard ทันที
+      var token = null;
+      try { token = localStorage.getItem('spider_token'); } catch (e) {}
+      if (!token) {
+        var m = document.cookie.match(/jwt_token=([^;]+)/);
+        token = m ? m[1] : null;
+      }
+      if (token && jwtIsExpired(token)) {
+        clearStaleAuth();
+        token = null;
+      }
+      if (token) {
+        fetch('/api/auth/me', { headers: { 'Authorization': 'Bearer ' + token } })
+          .then(function (res) {
+            if (res.ok) { window.location.href = nextTarget(); }
+            else { clearStaleAuth(); }
+          })
+          .catch(function () { /*เน็ตล่ม: อยู่หน้า login ต่อ */ });
+      }
+
+      // ── ส่งฟอร์ม: ใช้ JS ก่อนเพื่อให้ UX ลื่นขึ้น ถ้า JS ใช้ไม่ได้ form จะ POST ธรรมดาแทน ──
+      var form = document.getElementById('loginForm');
+      var btn = document.getElementById('loginBtn');
+      var errBox = document.getElementById('errorMsg');
+      var okBox = document.getElementById('successMsg');
+
+      function showError(msg) {
+        errBox.textContent = msg;
+        errBox.className = 'msg error';
+        okBox.className = 'msg';
+      }
+      function showSuccess(msg) {
+        okBox.textContent = msg;
+        okBox.className = 'msg success';
+        errBox.className = 'msg';
+      }
+
+      form.addEventListener('submit', function (e) {
+        e.preventDefault(); // ดักไว้: ใช้ fetch แทน (ถ้า JS ใช้ได้)
+
+        var username = document.getElementById('username').value.trim();
+        var password = document.getElementById('password').value;
+        if (!username || !password) {
+          showError('กรุณากรอกชื่อผู้ใช้และรหัสผ่าน');
+          (!username ? document.getElementById('username') : document.getElementById('password')).focus();
+          return;
+        }
+
+        btn.disabled = true;
+        btn.textContent = 'กำลังเข้าสู่ระบบ…';
+        errBox.className = 'msg';
+
+        fetch('/api/auth/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username, password })
-        });
-
-        const data = await res.json();
-
-        if (data.success && data.token) {
-          // Store token in localStorage
-          localStorage.setItem('spider_token', data.token);
-          // Also set cookie for server-side auth
-          document.cookie = `jwt_token=${data.token}; path=/; max-age=86400`;
-          showSuccess('เข้าสู่ระบบสำเร็จ! กำลังย้ายหน้า...');
-          const next = new URLSearchParams(location.search).get('next');
-          const safe = next && next.startsWith('/') && !next.startsWith('//') ? next : '/admin/dashboard';
-          setTimeout(() => {
-            window.location.href = safe;
-          }, 800);
-        } else {
-          showError(data.error?.message || 'Username หรือ password ไม่ถูกต้อง');
-          btn.disabled = false;
-          btn.textContent = 'เข้าสู่ระบบ';
-        }
-      } catch (err) {
-        showError('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้');
-        btn.disabled = false;
-        btn.textContent = 'เข้าสู่ระบบ';
-      }
-      return false;
-    }
-
-    // Check if already logged in — validate the token BEFORE redirecting.
-    // A stale/expired token left in localStorage used to cause an endless
-    // login <-> dashboard redirect loop: the login page saw the token,
-    // bounced to the dashboard, the server rejected it, and back we came.
-    function clearStaleAuth() {
-      localStorage.removeItem('spider_token');
-      document.cookie = 'jwt_token=; path=/; max-age=0';
-    }
-
-    function jwtIsExpired(token) {
-      try {
-        const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-        const claims = JSON.parse(atob(payload));
-        return typeof claims.exp === 'number' && claims.exp * 1000 <= Date.now();
-      } catch (e) {
-        return true; // malformed token — treat as stale
-      }
-    }
-
-    const token = localStorage.getItem('spider_token') || document.cookie.match(/jwt_token=([^;]+)/)?.[1];
-    if (token && jwtIsExpired(token)) {
-      clearStaleAuth();
-    } else if (token) {
-      // Client-side expiry passed — confirm with the server (secret rotation,
-      // revoked sessions) before redirecting. Network failure: stay on login.
-      fetch('/api/auth/me', { headers: { 'Authorization': 'Bearer ' + token } })
-        .then(res => {
-          if (res.ok) {
-            const next = new URLSearchParams(location.search).get('next');
-            const safe = next && next.startsWith('/') && !next.startsWith('//') ? next : '/admin/dashboard';
-            window.location.href = safe;
-          } else {
-            clearStaleAuth();
-          }
+          body: JSON.stringify({ username: username, password: password })
         })
-        .catch(() => {});
-    }
+          .then(function (res) { return res.json(); })
+          .then(function (data) {
+            if (data.success && data.token) {
+              try { localStorage.setItem('spider_token', data.token); } catch (e) {}
+              document.cookie = 'jwt_token=' + data.token + '; path=/; max-age=86400; samesite=lax';
+              showSuccess('เข้าสู่ระบบสำเร็จ กำลังไปหน้าแดชบอร์ด…');
+              setTimeout(function () { window.location.href = nextTarget(); }, 600);
+            } else {
+              var msg = (data.error && (data.error.message || data.error)) || 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง';
+              showError(msg + ' ลองตรวจสอบอีกครั้ง');
+              btn.disabled = false;
+              btn.textContent = 'เข้าสู่ระบบ';
+            }
+          })
+          .catch(function () {
+            showError('เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ ลองใหม่อีกครั้ง หรือส่งฟอร์มนี้ตามปกติ');
+            btn.disabled = false;
+            btn.textContent = 'เข้าสู่ระบบ';
+          });
+      });
+
+      // โฟกัสช่องแรกอัตโนมัติ (desktop)
+      if (window.matchMedia('(min-width: 481px)').matches) {
+        document.getElementById('username').focus();
+      }
+    })();
   </script>
 </body>
 </html>
