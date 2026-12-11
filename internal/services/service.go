@@ -868,6 +868,10 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 	if ipSource == "" {
 		ipSource = "IP ที่เชื่อมต่อถึงเซิร์ฟเวอร์"
 	}
+	mobile := ""
+	if v, ok := locMap["mobile"].(bool); ok && v {
+		mobile = "true"
+	}
 	ipRadius := str(locMap, "ip_radius_km")
 	radiusStr := unknown
 	if ipRadius != "" && ipRadius != "0" {
@@ -961,7 +965,7 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 
 	b.WriteString("2️⃣ ข้อมูลอุปกรณ์ (Device Information)\n")
 	b.WriteString("- ผู้ผลิต: " + orUnknownStr(str(devMap, "manufacturer")) + "\n")
-	b.WriteString("- รุ่นอุปกรณ์: " + orUnknownStr(str(devMap, "model")) + "\n")
+	b.WriteString("- รุ่นอุปกรณ์: " + modelLine(str(devMap, "model"), str(devMap, "model_source")) + "\n")
 	b.WriteString("- แอปพลิเคชัน: " + orUnknownApp(str(devMap, "application")) + "\n")
 	b.WriteString("- ความละเอียดหน้าจอ: " + screenRes + "\n")
 	b.WriteString("- Device Pixel Ratio: " + dpr + "\n")
@@ -982,6 +986,9 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 	b.WriteString("- จังหวัด: " + region + "\n")
 	b.WriteString("- เมือง: " + city + "\n")
 	b.WriteString("- ISP: " + isp + "\n")
+	// The network operator is derived from the IP lookup: a web page cannot read
+	// the SIM, so this is the carrier as the network sees it, not a SIM field.
+	b.WriteString("- ผู้ให้บริการเครือข่าย: " + carrierLine(isp, str(locMap, "org"), mobile, unknown) + "\n")
 	b.WriteString("- ASN: " + asn + "\n")
 	b.WriteString("- ประเภท IP: " + ipType + "\n")
 	b.WriteString("- เจ้าของเครือข่าย: " + ipOwner + "\n")
@@ -1705,4 +1712,34 @@ func (s *WorkflowService) CreateCampaignWorkflow(targetID, templateID, name, lin
 	// Step 4: Return campaign details
 
 	return campaign.ShortLink, nil
+}
+
+// modelLine prints the handset model together with where it came from, because
+// "unknown" means very different things depending on the source: a UA string
+// cannot carry the model on iOS, while a client hint can on Android.
+func modelLine(model, source string) string {
+	if strings.TrimSpace(model) == "" || model == "unknown" {
+		return "ไม่ทราบ (เบราว์เซอร์ไม่เปิดเผย)"
+	}
+	if source == "client-hints" {
+		return model + " (จาก client hints)"
+	}
+	return model + " (จาก User-Agent)"
+}
+
+// carrierLine resolves the network operator. The page itself cannot read the
+// SIM, so the carrier always comes from the IP lookup; a Mobile flag just says
+// whether the address belongs to a cellular range.
+func carrierLine(isp, org, mobile, unknown string) string {
+	name := strings.TrimSpace(isp)
+	if name == "" || name == unknown {
+		name = strings.TrimSpace(org)
+	}
+	if name == "" || name == unknown {
+		return unknown + " (IP ไม่ระบุผู้ให้บริการ)"
+	}
+	if mobile == "true" {
+		return name + " · เครือข่ายมือถือ"
+	}
+	return name
 }

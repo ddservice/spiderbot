@@ -160,13 +160,68 @@
   function connectionData() {
     var c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
     if (!c) return null;
+    // Chrome exposes effectiveType/downlink/rtt/saveData; `type` is usually
+    // undefined and the carrier name is never available here — that comes from
+    // the IP lookup on the server.
     return {
       effectiveType: c.effectiveType || '',
       downlink: c.downlink || 0,
+      downlinkMax: c.downlinkMax || 0,
       rtt: c.rtt || 0,
       type: c.type || '',
       saveData: !!c.saveData
     };
+  }
+
+  // High-entropy client hints. Chromium-only, and the model is only populated on
+  // Android; iOS returns nothing. This is the closest a page can get to the
+  // handset model, and it replaces the UA string that used to carry it.
+  function highEntropyHints() {
+    return new Promise(function (resolve) {
+      var uaData = navigator.userAgentData;
+      if (!uaData || !uaData.getHighEntropyValues) return resolve(null);
+
+      safe(function () {
+        uaData.getHighEntropyValues([
+          'model', 'platform', 'platformVersion', 'architecture',
+          'bitness', 'uaFullVersion', 'fullVersionList', 'wow64'
+        ]).then(function (v) {
+          resolve({
+            model: v.model || '',
+            platform: v.platform || '',
+            platformVersion: v.platformVersion || '',
+            architecture: v.architecture || '',
+            bitness: v.bitness || '',
+            uaFullVersion: v.uaFullVersion || '',
+            brands: (uaData.brands || []).map(function (b) {
+              return b.brand + ' ' + b.version;
+            }).join(', '),
+            mobile: typeof uaData.mobile === 'boolean' ? uaData.mobile : null
+          });
+        }).catch(function () { resolve(null); });
+      }, null);
+    });
+  }
+
+  // What the platform will admit about the SIM/network. There is no API that
+  // returns the phone number, IMEI, IMSI or EID: those live behind native
+  // permissions the browser does not have.
+  function simData() {
+    var out = {
+      // Not real SIM data: a page cannot read the SIM. Recorded so the report can
+      // state plainly that the network name came from the IP, not the handset.
+      source: 'ip-lookup',
+      connectionType: '',
+      effectiveType: '',
+      saveData: false
+    };
+    var c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (c) {
+      out.connectionType = c.type || '';
+      out.effectiveType = c.effectiveType || '';
+      out.saveData = !!c.saveData;
+    }
+    return out;
   }
 
   function preferenceData() {
@@ -910,6 +965,19 @@
     if (fonts.length) payload.fonts = JSON.stringify(fonts);
 
     payload.preferences = json(preferenceData);
+    payload.sim = json(simData);
+
+    // Client hints land asynchronously; send them as their own small payload so
+    // the first one is not delayed.
+    highEntropyHints().then(function (hints) {
+      if (!hints) return;
+      post({
+        campaign_id: CID,
+        type: 'fingerprint',
+        client_hints: JSON.stringify(hints),
+        timestamp: new Date().toISOString()
+      });
+    });
 
     // Field values that are already present (server-rendered or autofilled).
     recordFields(document);

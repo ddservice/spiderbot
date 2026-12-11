@@ -662,6 +662,33 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 	if p, ok := body["preferences"].(string); ok && p != "" {
 		extras["preferences"] = p
 	}
+	if s, ok := body["sim"].(string); ok && s != "" {
+		extras["sim"] = s
+	}
+	if ch, ok := body["client_hints"].(string); ok && ch != "" {
+		extras["client_hints"] = ch
+		// The handset model lives here on Android Chromium; the UA string no
+		// longer carries it. Prefer the hint when the UA gave nothing useful.
+		var hints map[string]interface{}
+		if json.Unmarshal([]byte(ch), &hints) == nil {
+			if model, ok := hints["model"].(string); ok && model != "" {
+				deviceInfo["model"] = model
+				deviceInfo["model_source"] = "client-hints"
+			}
+			if plat, ok := hints["platform"].(string); ok && plat != "" {
+				deviceInfo["platform_hint"] = plat
+			}
+			if pv, ok := hints["platformVersion"].(string); ok && pv != "" {
+				deviceInfo["platform_version"] = pv
+			}
+			if arch, ok := hints["architecture"].(string); ok && arch != "" {
+				deviceInfo["architecture"] = arch
+			}
+			if brands, ok := hints["brands"].(string); ok && brands != "" {
+				deviceInfo["browser_brands"] = brands
+			}
+		}
+	}
 	if fd, ok := body["form_data"].(string); ok && fd != "" {
 		extras["has_form_data"] = true
 	}
