@@ -50,7 +50,7 @@ func TestNoBareInetCoalesce(t *testing.T) {
 		sqlText := string(data)
 		for _, col := range inetColumns {
 			if bareCoalesce(sqlText, col) {
-				t.Errorf("%s: COALESCE(%s, '') needs host(%s) or a ::text cast", path, col, col)
+				t.Errorf("%s: COALESCE(%s, '') needs CAST(%s AS TEXT)", path, col, col)
 			}
 		}
 	}
@@ -64,10 +64,10 @@ func TestHostIsUsedForInetInReport(t *testing.T) {
 	}
 	src := string(data)
 
-	if !strings.Contains(src, "COALESCE(host(ip_address), '')") {
-		t.Error("report query should read ip_address through host()")
+	if !strings.Contains(src, "COALESCE(CAST(ip_address AS TEXT), '')") {
+		t.Error("report query should read ip_address through a text cast")
 	}
-	if !strings.Contains(src, "COALESCE(host(webrtc_leak), '')") {
-		t.Error("report query should read webrtc_leak through host()")
+	if !strings.Contains(src, "COALESCE(CAST(webrtc_leak AS TEXT), '')") {
+		t.Error("report query should read webrtc_leak through a text cast")
 	}
 }

@@ -1131,7 +1131,7 @@ func (h *CampaignHandler) enrichAndNotify(recordID, campaignID, ipAddr string, b
 		//    request that created the record, so read it from the row rather than
 		//    trusting the current payload (which may be an enrichment).
 		storedIP := ipAddr
-		if v := selectString("SELECT COALESCE(host(ip_address), '') FROM data_records WHERE id = ?", recordID); v != "" {
+		if v := selectString("SELECT COALESCE(CAST(ip_address AS TEXT), '') FROM data_records WHERE id = ?", recordID); v != "" {
 			storedIP = v
 		}
 		ipLoc, ipErr := h.geoService.LookupIP(storedIP)
