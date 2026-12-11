@@ -36,7 +36,10 @@ services:
       - LINE_CHANNEL_ID=${LINE_CHANNEL_ID:-}
       - LINE_CHANNEL_SECRET=${LINE_CHANNEL_SECRET:-}
       - LINE_ACCESS_TOKEN=${LINE_ACCESS_TOKEN:-}
+      # LIFF_ID = member app (opened from the rich menu)
       - LIFF_ID=${LIFF_ID:-}
+      # LIFF_ADMIN_ID = admin app opened inside LINE (optional)
+      - LIFF_ADMIN_ID=${LIFF_ADMIN_ID:-}
       - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
       - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID:-}
       - PHOTO_STORAGE_PATH=/app/data/uploads

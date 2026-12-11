@@ -1,12 +1,13 @@
 # Build context exclusions — keeps the image build small and fast.
+# NOTE: the web/ SPA needs its sources and lockfile inside the build context,
+# because the Dockerfile builds it in a Node stage before embedding the output.
 .git
 .github
 .local-archive
 
-# Node tooling used only by the local dev helpers
+# Node dependencies are installed inside the image, never copied from the host
 node_modules
-package-lock.json
-package.json
+web/node_modules
 
 # Local runtime data / databases / uploads
 data
@@ -18,10 +19,17 @@ assets/photos
 *.exe
 *.exe~
 bin
-dist
 build
 spider-bot
 spider-bot-linux
+
+# Generated SPA output: the Dockerfile regenerates it, and copying a stale build
+# would hide build failures. The committed placeholder lives at
+# internal/webui/dist/index.html and IS needed for `go build`; the explicit
+# negations below keep it in the context.
+internal/webui/dist/*
+!internal/webui/dist/index.html
+web/dist
 
 # Secrets
 .env
