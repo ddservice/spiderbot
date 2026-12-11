@@ -239,6 +239,10 @@ func main() {
 	api.Get("/debug/whoami", middleware.Auth(), campaignHandler.WhoAmI)
 
 	// Ready-to-send bait copy + the one-shot link builder the member app uses.
+	lineLinkHandler := handlers.NewLineLinkHandler(services.NewLineLinkService())
+	api.Get("/line/link", middleware.Auth(), lineLinkHandler.Status)
+	api.Post("/line/link", middleware.Auth(), lineLinkHandler.CreateCode)
+
 	baitHandler := handlers.NewBaitHandler()
 	api.Get("/bait/library", middleware.Auth(), baitHandler.ListBait)
 	api.Get("/bait/render", middleware.Auth(), baitHandler.RenderBait)

@@ -187,6 +187,18 @@ func (s *LineBotService) handleTextMessage(lineID, text string) {
 	}
 	log.Info().Str("user_id", lineID).Str("message", text).Msg("Text message received")
 
+	// A six-digit code links this LINE account to the panel user who generated it.
+	// Checked before the command switch so a code is never mistaken for a command.
+	if len(text) == 6 && isAllDigits(text) {
+		if userID, ok := NewLineLinkService().Redeem(text, lineID); ok {
+			s.sendText(lineID,
+				"เชื่อมต่อบัญชีสำเร็จ ✅\n\n"+
+					"จากนี้รายงานผลจากระบบจะส่งมาที่ LINE นี้\n"+
+					"บัญชี: "+userID)
+			return
+		}
+	}
+
 	// Match command patterns
 	switch text {
 	case "เมนู", "menu", "Main Menu":
@@ -650,4 +662,18 @@ func (s *LineBotService) VerifySignature(body []byte, signature string) bool {
 	expected := base64.StdEncoding.EncodeToString(mac.Sum(nil))
 	// Constant-time comparison to avoid leaking the digest through timing.
 	return hmac.Equal([]byte(expected), []byte(signature))
+}
+
+// isAllDigits reports whether every rune is an ASCII digit, so a linking code is
+// not confused with ordinary chat text.
+func isAllDigits(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
 }

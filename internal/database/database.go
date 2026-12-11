@@ -707,6 +707,10 @@ func AutoMigrate() {
 		}
 	}
 
+	// LINE account linking: lets an existing panel user attach their LINE id
+	// instead of the webhook inventing a separate "LINE User" row.
+	migrateLineLinkCodes()
+
 	log.Println("[database] Auto-migrations completed")
 }
 
