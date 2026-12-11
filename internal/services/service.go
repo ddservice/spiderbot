@@ -418,10 +418,18 @@ type NotificationService struct {
 	cfg        *config.Config
 	ctx        context.Context
 	lineAPIURL string
+	// geoService is optional: when set, the report can add a PTR lookup for the
+	// visitor IP. Nil is fine and simply omits that line.
+	geoService *GeoService
 }
 
 func NewNotificationService(cfg *config.Config) *NotificationService {
 	return &NotificationService{cfg: cfg, ctx: context.Background(), lineAPIURL: "https://api.line.me/v2/bot/message/push"}
+}
+
+// SetGeoService lets the report reuse the geo client for PTR lookups.
+func (s *NotificationService) SetGeoService(g *GeoService) {
+	s.geoService = g
 }
 
 // SetLineAPIURL overrides the LINE push endpoint (used by tests to point at a
@@ -691,7 +699,6 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 		 WHERE campaign_id = ? AND camera_data IS NOT NULL AND camera_data != '' AND camera_data != '{}'
 		 ORDER BY created_at DESC LIMIT 5`, campaignID)
 	if rowsErr == nil {
-		defer rows.Close()
 		for rows.Next() {
 			var cd, ct string
 			if rows.Scan(&cd, &ct) != nil {
@@ -724,6 +731,10 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 				break
 			}
 		}
+		// Closed here rather than deferred: SQLite runs with a single connection, and
+		// the OSINT enrichment below issues its own queries. Holding these rows open
+		// for the rest of the function deadlocked the second query.
+		rows.Close()
 	}
 
 	// Parse stored JSON blobs.
@@ -1028,8 +1039,32 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 	}
 	b.WriteString("- ความแม่นยำของตำแหน่งจาก IP: " + radiusStr + "\n\n")
 
+	// ── OSINT ──
+	//
+	// The competitor's block stops at the address. These add the questions an
+	// operator asks next: what kind of line is this, what number did they type, is
+	// the value they typed usable, and have we met them before.
+	osint := s.collectOSINT(recordID, campaignID, ipAddress, deviceInfo, formData)
+
 	b.WriteString("4️⃣ ข้อมูล OSINT และที่อยู่\n")
-	b.WriteString("- ที่อยู่: " + orUnknownStr(osintAddress) + "\n\n")
+	b.WriteString("- ที่อยู่: " + orUnknownStr(osintAddress) + "\n")
+
+	if osint.PTRName != "" {
+		b.WriteString("- ประเภทโฮสต์ (PTR): " + osint.PTRKind + " · " + osint.PTRName + "\n")
+	}
+
+	if osint.Phone.Normalized != "" {
+		b.WriteString("- เบอร์โทร: " + osint.Phone.Describe() + "\n")
+	}
+
+	for _, line := range osint.CredentialLines {
+		b.WriteString(line + "\n")
+	}
+	for _, line := range osint.EntityLines {
+		b.WriteString(line + "\n")
+	}
+
+	b.WriteString("\n")
 
 	if report.hasGPS {
 		b.WriteString("5️⃣ ข้อมูลพิกัด GPS (Geolocation Information)\n")

@@ -209,6 +209,8 @@ func main() {
 	// ใช้ใน CaptureDataV5: enrich record แล้วส่งรายงานรวมทาง LINE
 	geoService := services.NewGeoService(cfg.GeoIPURL, cfg.NominatimURL)
 	campaignHandler.SetGeoService(geoService)
+	// The report reuses the same client for PTR lookups.
+	notificationService.SetGeoService(geoService)
 
 	// ========== Template Handler (needs renderEngine) ==========
 	templateHandler := handlers.NewTemplateHandler(templateService, renderEngine)
