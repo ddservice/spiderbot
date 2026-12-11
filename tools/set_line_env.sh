@@ -25,6 +25,14 @@ CONTAINER="${CONTAINER:-spider-bot}"
 APP_PORT="${APP_PORT:-8081}"
 BASE_URL="${BASE_URL:-https://id-verifyth.com}"
 
+# DRY_RUN=1 writes to a copy and skips the restart, so the values and the resulting
+# file can be checked before production is touched.
+DRY_RUN="${DRY_RUN:-0}"
+if [ "$DRY_RUN" = "1" ]; then
+  ENV_FILE="${ENV_FILE}.dryrun"
+  cp "${ENV_FILE%.dryrun}" "$ENV_FILE"
+fi
+
 say() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
 ok()  { printf '\033[1;32m  ok\033[0m  %s\n' "$*"; }
 warn(){ printf '\033[1;33m  !! \033[0m %s\n' "$*"; }
@@ -37,7 +45,20 @@ ask() {
   # ask <var-name> <prompt> <required:1|0>
   local var="$1" prompt="$2" required="$3" value=""
   value="$(printenv "$var" 2>/dev/null || true)"
+
   if [ -z "$value" ]; then
+    if [ ! -t 0 ]; then
+      # Non-interactive (piped, or run from a tool): never block waiting for a
+      # terminal that is not there. Optional values become empty; required ones
+      # fail with an instruction instead of hanging.
+      if [ "$required" = "1" ]; then
+        die "$var is not set and there is no terminal to prompt on. Export it first:
+       export $var=..."
+      fi
+      printf '%s' ""
+      return 0
+    fi
+
     printf '%s: ' "$prompt"
     if [ "$required" = "1" ]; then
       read -rs value || true
@@ -46,6 +67,7 @@ ask() {
     fi
     printf '\n'
   fi
+
   if [ "$required" = "1" ] && [ -z "$value" ]; then
     die "$var is required"
   fi
@@ -123,6 +145,17 @@ printf '  LINE_ACCESS_TOKEN   = %s\n' "$(mask "$ACCESS_TOKEN" 8)"
 [ -n "$LIFF_ADMIN_ID" ] && printf '  LIFF_ADMIN_ID       = %s\n' "$LIFF_ADMIN_ID"
 
 # ── restart and confirm the server picked it up ────────────────────────────
+if [ "$DRY_RUN" = "1" ]; then
+  say "dry run: skipping restart"
+  echo "  preview written to: $ENV_FILE"
+  echo "  masked keys now in the copy:"
+  grep -E '^(LINE_CHANNEL_ID|LINE_CHANNEL_SECRET|LINE_ACCESS_TOKEN|LIFF_ID|LIFF_ADMIN_ID)=' "$ENV_FILE" |
+    sed -E 's/=(.{0,4}).*/=\1…/'
+  echo
+  echo "  Re-run without DRY_RUN=1 to apply."
+  exit 0
+fi
+
 say "restarting $CONTAINER"
 docker compose -f "$COMPOSE_FILE" up -d "$SERVICE" >/dev/null
 
