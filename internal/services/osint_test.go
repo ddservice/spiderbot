@@ -145,3 +145,41 @@ func TestOnlyDigits(t *testing.T) {
 		t.Fatalf("onlyDigits(abc) = %q", got)
 	}
 }
+
+// TestOneTimeCodeVerdictIsShapeBased keeps an OTP from being judged with password
+// criteria: every valid 6-digit code would otherwise read as "suspicious" because
+// it uses a single character class by design.
+func TestOneTimeCodeVerdictIsShapeBased(t *testing.T) {
+	cases := map[string]string{
+		"482913":   "6 หลัก",
+		"1234":     "4 หลัก",
+		"12345678": "ยาวกว่าปกติ",
+		"12ab34":   "อักขระอื่นปน",
+		"":         "ไม่ใช่ตัวเลข",
+	}
+	for value, want := range cases {
+		if got := oneTimeCodeVerdict(value); !strings.Contains(got, want) {
+			t.Fatalf("oneTimeCodeVerdict(%q) = %q, want it to mention %q", value, got, want)
+		}
+	}
+}
+
+// TestCredentialLinesSeparateOTPFromPassword proves the split happens in the report.
+func TestCredentialLinesSeparateOTPFromPassword(t *testing.T) {
+	form := `{"fields":{"otp":"482913","password":"P@ssw0rd123"},"submitted":true}`
+	lines := credentialQualityLines(form)
+	joined := strings.Join(lines, "\n")
+
+	if strings.Contains(joined, "คุณภาพOTP") {
+		t.Fatalf("OTP should not get a quality verdict: %s", joined)
+	}
+	if !strings.Contains(joined, "OTP: 6 หลัก") {
+		t.Fatalf("OTP shape not reported: %s", joined)
+	}
+	if !strings.Contains(joined, "คุณภาพรหัสผ่าน") {
+		t.Fatalf("password quality missing: %s", joined)
+	}
+	if !strings.Contains(joined, "ดูเหมือนรหัสจริง") {
+		t.Fatalf("strong password misjudged: %s", joined)
+	}
+}

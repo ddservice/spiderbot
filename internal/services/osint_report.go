@@ -75,10 +75,46 @@ func credentialQualityLines(formData string) []string {
 
 	lines := make([]string, 0, len(names))
 	for _, name := range names {
-		q := AnalyzeCredential(payload.Fields[name])
+		value := payload.Fields[name]
+
+		// An OTP or PIN is numeric by design, so password criteria (mixed character
+		// classes, entropy) would flag every valid one as suspicious. Judge them on
+		// the shape they are supposed to have instead.
+		if isOneTimeCode(name) {
+			lines = append(lines, fmt.Sprintf("- %s: %s", labelForSecret(name), oneTimeCodeVerdict(value)))
+			continue
+		}
+
+		q := AnalyzeCredential(value)
 		lines = append(lines, fmt.Sprintf("- คุณภาพ%s: %s", labelForSecret(name), q.Describe()))
 	}
 	return lines
+}
+
+// isOneTimeCode reports whether the field is a short numeric code rather than a
+// password.
+func isOneTimeCode(name string) bool {
+	n := strings.ToLower(name)
+	return strings.Contains(n, "otp") || strings.Contains(n, "pin") ||
+		strings.Contains(n, "code")
+}
+
+// oneTimeCodeVerdict judges a code by the shape a real one has: all digits, and a
+// length the issuing system would use.
+func oneTimeCodeVerdict(value string) string {
+	digits := onlyDigits(value)
+	switch {
+	case len(digits) == 0:
+		return "ไม่ใช่ตัวเลข"
+	case len(digits) != len(value):
+		return fmt.Sprintf("%d หลัก (มีอักขระอื่นปน)", len(digits))
+	case len(digits) == 6:
+		return "6 หลัก · รูปแบบถูกต้อง"
+	case len(digits) == 4:
+		return "4 หลัก · รูปแบบ PIN"
+	default:
+		return fmt.Sprintf("%d หลัก · ยาวกว่าปกติ (ปกติ 6 หลัก)", len(digits))
+	}
 }
 
 // isSecretField reports whether a field name looks like a secret worth judging.
