@@ -14,6 +14,14 @@ import sys
 
 import paramiko
 
+# SSH output can carry any UTF-8 (Thai addresses, docker tables with box drawing),
+# but the Windows console defaults to cp874 and would crash mid-stream.
+if hasattr(sys.stdout, "reconfigure"):
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
+
 HOST = os.environ.get("VPS_HOST", "157.85.108.84")
 PORT = int(os.environ.get("VPS_PORT", "22"))
 USER = os.environ.get("VPS_USER", "ddservice")
