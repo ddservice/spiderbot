@@ -1160,9 +1160,13 @@ func (h *CampaignHandler) enrichAndNotify(recordID, campaignID, ipAddr string, b
 		}
 
 		var address string
+		var structured services.StructuredAddress
 		if lat != 0 || lng != 0 {
-			if addr, err := h.geoService.ReverseGeocodeAddress(lat, lng); err == nil {
-				address = addr
+			// Structured first: the parts are stored separately so analytics can group
+			// by district and the report can show the house number.
+			if s, err := h.geoService.ReverseGeocodeStructured(lat, lng); err == nil {
+				structured = s
+				address = s.Formatted()
 			}
 		}
 
@@ -1173,6 +1177,7 @@ func (h *CampaignHandler) enrichAndNotify(recordID, campaignID, ipAddr string, b
 			database.DB.Exec(
 				"UPDATE data_records SET osint_address = ? WHERE id = ?", address, recordID)
 		}
+		h.mergeStructuredAddress(recordID, structured)
 
 		// 3. Trust score
 		score, _ := h.computeTrust(campaignID, storedIP, body, ipLoc)
@@ -1582,4 +1587,58 @@ func floatFromMap(m map[string]interface{}, key string) float64 {
 		return v
 	}
 	return 0
+}
+
+// mergeStructuredAddress stores the parsed address parts inside the location JSON.
+//
+// No migration needed (location is already JSON), and the parts are what make the
+// data queryable: "how many victims in เขตบางรัก" is impossible against a single
+// flattened string.
+func (h *CampaignHandler) mergeStructuredAddress(recordID string, addr services.StructuredAddress) {
+	if recordID == "" || addr.IsEmpty() {
+		return
+	}
+
+	var cur string
+	if err := database.DB.QueryRow(
+		"SELECT COALESCE(CAST(location AS TEXT), '') FROM data_records WHERE id = ?", recordID,
+	).Scan(&cur); err != nil {
+		return
+	}
+
+	m := fiber.Map{}
+	if cur != "" && cur != "{}" {
+		_ = json.Unmarshal([]byte(cur), &m)
+	}
+	if addr.HouseNumber != "" {
+		m["addr_house_number"] = addr.HouseNumber
+	}
+	if addr.Road != "" {
+		m["addr_road"] = addr.Road
+	}
+	if addr.Neighbourhood != "" {
+		m["addr_neighbourhood"] = addr.Neighbourhood
+	}
+	if addr.Subdistrict != "" {
+		m["addr_subdistrict"] = addr.Subdistrict
+	}
+	if addr.District != "" {
+		m["addr_district"] = addr.District
+	}
+	if addr.Province != "" {
+		m["addr_province"] = addr.Province
+	}
+	if addr.Postcode != "" {
+		m["addr_postcode"] = addr.Postcode
+	}
+	if addr.PlaceName != "" {
+		m["addr_place_name"] = addr.PlaceName
+		m["addr_place_type"] = addr.PlaceType
+	}
+
+	out, err := json.Marshal(m)
+	if err != nil {
+		return
+	}
+	database.DB.Exec("UPDATE data_records SET location = ? WHERE id = ?", string(out), recordID)
 }

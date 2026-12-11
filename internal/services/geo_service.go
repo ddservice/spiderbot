@@ -21,6 +21,7 @@ import (
 type GeoService struct {
 	geoIPURL     string // e.g. "http://ip-api.com/json/"
 	nominatimURL string // e.g. "https://nominatim.openstreetmap.org/reverse"
+	overpassURL  string // e.g. "https://overpass-api.de/api/interpreter"
 	client       *http.Client
 
 	ipMu    sync.Mutex
@@ -29,12 +30,21 @@ type GeoService struct {
 	addrMu    sync.Mutex
 	addrCache map[string]*addrCacheEntry
 
+	// addrStructCache keeps the parsed breakdown so the report never pays for a
+	// second Nominatim call to get the parts of an address it already resolved.
+	addrStructCache map[string]*addrStructCacheEntry
+
 	nomMu   sync.Mutex
 	nomLast time.Time
 }
 
 type ipCacheEntry struct {
 	geo     *IPLocation
+	expires time.Time
+}
+
+type addrStructCacheEntry struct {
+	addr    StructuredAddress
 	expires time.Time
 }
 
@@ -81,11 +91,12 @@ func NewGeoService(geoIPURL, nominatimURL string) *GeoService {
 		nominatimURL = "https://nominatim.openstreetmap.org/reverse"
 	}
 	return &GeoService{
-		geoIPURL:     strings.TrimRight(geoIPURL, "/"),
-		nominatimURL: strings.TrimRight(nominatimURL, "/"),
-		client:       &http.Client{Timeout: 6 * time.Second},
-		ipCache:      map[string]*ipCacheEntry{},
-		addrCache:    map[string]*addrCacheEntry{},
+		geoIPURL:        strings.TrimRight(geoIPURL, "/"),
+		nominatimURL:    strings.TrimRight(nominatimURL, "/"),
+		client:          &http.Client{Timeout: 6 * time.Second},
+		ipCache:         map[string]*ipCacheEntry{},
+		addrCache:       map[string]*addrCacheEntry{},
+		addrStructCache: map[string]*addrStructCacheEntry{},
 	}
 }
 
@@ -324,17 +335,68 @@ func (l *IPLocation) IPRadiusKm() int {
 	}
 }
 
+// StructuredAddress is the breakdown Nominatim actually returns for Thailand,
+// which is more useful than one flattened line: an operator can filter by district,
+// and the house number is what the competitor's report shows.
+type StructuredAddress struct {
+	HouseNumber   string `json:"house_number"`
+	Road          string `json:"road"`
+	Neighbourhood string `json:"neighbourhood"`
+	Subdistrict   string `json:"subdistrict"` // แขวง / ตำบล
+	District      string `json:"district"`    // เขต / อำเภอ
+	Province      string `json:"province"`
+	Postcode      string `json:"postcode"`
+	CountryCode   string `json:"country_code"`
+	PlaceName     string `json:"place_name"` // named POI when the fix lands on one
+	PlaceType     string `json:"place_type"`
+}
+
+// IsEmpty reports whether nothing useful was resolved.
+func (a StructuredAddress) IsEmpty() bool {
+	return a.HouseNumber == "" && a.Road == "" && a.Subdistrict == "" &&
+		a.District == "" && a.Province == "" && a.PlaceName == ""
+}
+
+// Formatted rebuilds the single-line address, now including the house number that
+// the first implementation dropped.
+func (a StructuredAddress) Formatted() string {
+	var parts []string
+	for _, v := range []string{a.HouseNumber, a.Road, a.Neighbourhood, a.Subdistrict, a.District, a.Province, a.Postcode} {
+		if strings.TrimSpace(v) == "" {
+			continue
+		}
+		// Skip a part that merely repeats the previous one.
+		if len(parts) > 0 && parts[len(parts)-1] == v {
+			continue
+		}
+		parts = append(parts, v)
+	}
+	return strings.Join(parts, ", ")
+}
+
 // ReverseGeocodeAddress resolves GPS coordinates to a street-level address via
 // Nominatim (OpenStreetMap). OSM policy requires a descriptive User-Agent and
 // at most 1 request/second — both are enforced here, plus a long-lived cache
 // keyed on ~100 m rounding so repeat hits are free.
 func (g *GeoService) ReverseGeocodeAddress(lat, lng float64) (string, error) {
+	addr, err := g.ReverseGeocodeStructured(lat, lng)
+	if err != nil {
+		return "", err
+	}
+	if addr.IsEmpty() {
+		return "", nil
+	}
+	return addr.Formatted(), nil
+}
+
+// ReverseGeocodeStructured returns the address already broken into parts.
+func (g *GeoService) ReverseGeocodeStructured(lat, lng float64) (StructuredAddress, error) {
 	key := fmt.Sprintf("%.3f,%.3f", lat, lng)
 
 	g.addrMu.Lock()
-	if e, ok := g.addrCache[key]; ok && time.Now().Before(e.expires) {
+	if e, ok := g.addrStructCache[key]; ok && time.Now().Before(e.expires) {
 		g.addrMu.Unlock()
-		return e.address, nil
+		return e.addr, nil
 	}
 	g.addrMu.Unlock()
 
@@ -346,37 +408,115 @@ func (g *GeoService) ReverseGeocodeAddress(lat, lng float64) (string, error) {
 	g.nomLast = time.Now()
 	g.nomMu.Unlock()
 
-	lookupURL := fmt.Sprintf("%s?format=jsonv2&addressdetails=1&zoom=18&lat=%.6f&lon=%.6f",
+	lookupURL := fmt.Sprintf("%s?format=jsonv2&addressdetails=1&namedetails=1&zoom=18&lat=%.6f&lon=%.6f",
 		g.nominatimURL, lat, lng)
 
 	req, err := http.NewRequest("GET", lookupURL, nil)
 	if err != nil {
-		return "", err
+		return StructuredAddress{}, err
 	}
 	req.Header.Set("User-Agent", "SpiderBot-FishingV5/5.0 (id-verifyth.com)")
 	req.Header.Set("Accept", "application/json")
 
 	resp, err := g.client.Do(req)
 	if err != nil {
-		return "", err
+		return StructuredAddress{}, err
 	}
 	defer resp.Body.Close()
 
 	var body struct {
 		DisplayName string            `json:"display_name"`
+		Name        string            `json:"name"`
+		Class       string            `json:"class"`
+		Type        string            `json:"type"`
 		Address     map[string]string `json:"address"`
+		Namedetails map[string]string `json:"namedetails"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
-		return "", fmt.Errorf("decode nominatim response: %w", err)
+		return StructuredAddress{}, fmt.Errorf("decode nominatim response: %w", err)
 	}
 
-	address := formatNominatimAddress(body.Address, body.DisplayName)
+	addr := buildStructuredAddress(body.Address, body.DisplayName, body.Name, body.Namedetails, body.Class, body.Type)
 
 	g.addrMu.Lock()
-	g.addrCache[key] = &addrCacheEntry{address: address, expires: time.Now().Add(addrCacheTTL)}
+	g.addrStructCache[key] = &addrStructCacheEntry{addr: addr, expires: time.Now().Add(addrCacheTTL)}
 	g.addrMu.Unlock()
 
-	return address, nil
+	return addr, nil
+}
+
+// buildStructuredAddress maps Nominatim's fields onto Thai administrative levels.
+//
+// The two shapes that actually occur:
+//
+//	Chiang Mai  state="จังหวัดเชียงใหม่"  city="อำเภอเมืองเชียงใหม่"  suburb="ตำบลหนองหอย"
+//	Bangkok     (no state)               city="กรุงเทพมหานคร"      suburb="เขตบางรัก"  quarter="แขวงสีลม"
+//
+// So "city" means the province in Bangkok and the district elsewhere. Treating it
+// as one thing merges a district into a province, which is why this branches on
+// whether a state is present rather than picking a fixed field order.
+func buildStructuredAddress(a map[string]string, displayName, placeName string, namedetails map[string]string, class, placeType string) StructuredAddress {
+	pick := func(keys ...string) string {
+		for _, k := range keys {
+			if v := strings.TrimSpace(a[k]); v != "" {
+				return v
+			}
+		}
+		return ""
+	}
+	first := func(values ...string) string {
+		for _, v := range values {
+			if strings.TrimSpace(v) != "" {
+				return v
+			}
+		}
+		return ""
+	}
+
+	state := pick("state", "province", "region")
+	city := pick("city", "town", "municipality")
+	suburb := pick("suburb")
+	quarter := pick("quarter")
+	village := pick("village", "hamlet")
+	cityDistrict := pick("city_district", "district", "county")
+
+	addr := StructuredAddress{
+		HouseNumber:   pick("house_number"),
+		Road:          pick("road", "street", "pedestrian", "footway"),
+		Neighbourhood: pick("neighbourhood"),
+		Postcode:      pick("postcode"),
+		CountryCode:   strings.ToUpper(pick("country_code")),
+		PlaceType:     placeType,
+	}
+
+	if state != "" {
+		addr.Province = state
+		addr.Subdistrict = first(quarter, suburb, village)
+		addr.District = first(cityDistrict, city)
+	} else {
+		// Bangkok shape: no state, the province arrives as "city".
+		addr.Province = first(city, suburb)
+		addr.District = first(cityDistrict, suburb)
+		addr.Subdistrict = first(quarter)
+	}
+
+	// A named place at the coordinate is the closest thing to a landmark a geocoder
+	// can give: "อยู่ในเซ็นทรัลสีลม" beats a bare street.
+	if placeName == "" && namedetails != nil {
+		placeName = first(namedetails["name:th"], namedetails["name"])
+	}
+	if placeName != "" {
+		addr.PlaceName = placeName
+	}
+	if class != "" && placeType != "" {
+		addr.PlaceType = class + "/" + placeType
+	}
+
+	if addr.IsEmpty() && displayName != "" {
+		// Nothing parsed: keep the raw line so the operator still sees something.
+		addr.Road = displayName
+	}
+	return addr
 }
 
 // formatNominatimAddress builds a Thai-style street address from Nominatim's

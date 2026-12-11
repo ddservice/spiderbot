@@ -1042,25 +1042,69 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 	// ── OSINT ──
 	//
 	// The competitor's block stops at the address. These add the questions an
-	// operator asks next: what kind of line is this, what number did they type, is
-	// the value they typed usable, and have we met them before.
-	osint := s.collectOSINT(recordID, campaignID, ipAddress, deviceInfo, formData)
+	// operator asks next: what kind of line is this, what number and address did
+	// they type, is the value usable, where exactly is that place, and have we met
+	// them before.
+	// Coordinates for the landmark lookup, taken from the parsed GPS block.
+	gpsLat, gpsLng := 0.0, 0.0
+	if v, ok := gpsMap["lat"].(float64); ok {
+		gpsLat = v
+	}
+	if v, ok := gpsMap["lng"].(float64); ok {
+		gpsLng = v
+	}
+
+	osint := s.collectOSINT(recordID, campaignID, ipAddress, deviceInfo, formData,
+		gpsLat, gpsLng)
 
 	b.WriteString("4️⃣ ข้อมูล OSINT และที่อยู่\n")
 	b.WriteString("- ที่อยู่: " + orUnknownStr(osintAddress) + "\n")
+
+	// Address parts, when the geocoder resolved them: able to be filtered and
+	// grouped, unlike the single line above.
+	addrLine := func(label, key string) string {
+		if v := str(locMap, key); v != "" {
+			return "- " + label + ": " + v + "\n"
+		}
+		return ""
+	}
+	b.WriteString(addrLine("บ้านเลขที่", "addr_house_number"))
+	b.WriteString(addrLine("ถนน/ซอย", "addr_road"))
+	b.WriteString(addrLine("แขวง/ตำบล", "addr_subdistrict"))
+	b.WriteString(addrLine("เขต/อำเภอ", "addr_district"))
+	b.WriteString(addrLine("จังหวัด", "addr_province"))
+	b.WriteString(addrLine("รหัสไปรษณีย์", "addr_postcode"))
+	if place := str(locMap, "addr_place_name"); place != "" {
+		b.WriteString("- สถานที่ ณ พิกัด: " + place + "\n")
+	}
 
 	if osint.PTRName != "" {
 		b.WriteString("- ประเภทโฮสต์ (PTR): " + osint.PTRKind + " · " + osint.PTRName + "\n")
 	}
 
+	// Landmarks: a coordinate is data, "ใกล้วัด X 240 ม." is a place.
+	if len(osint.POIs) > 0 {
+		var names []string
+		for _, p := range osint.POIs {
+			names = append(names, p.Describe())
+		}
+		b.WriteString("- สถานที่ใกล้เคียง: " + strings.Join(names, " · ") + "\n")
+	}
+
 	if osint.Phone.Normalized != "" {
 		b.WriteString("- เบอร์โทร: " + osint.Phone.Describe() + "\n")
+	}
+	for _, line := range osint.Email.Describe() {
+		b.WriteString(line + "\n")
 	}
 
 	for _, line := range osint.CredentialLines {
 		b.WriteString(line + "\n")
 	}
 	for _, line := range osint.EntityLines {
+		b.WriteString(line + "\n")
+	}
+	for _, line := range osint.Profile.Lines() {
 		b.WriteString(line + "\n")
 	}
 

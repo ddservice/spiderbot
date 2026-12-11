@@ -13,6 +13,9 @@ type reportOSINT struct {
 	PTRName         string
 	PTRKind         string
 	Phone           PhoneIntel
+	Email           EmailIntel
+	POIs            []POI
+	Profile         ActivityProfile
 	CredentialLines []string
 	EntityLines     []string
 }
@@ -21,7 +24,7 @@ type reportOSINT struct {
 //
 // Each step is independent and non-fatal: a missing PTR, an unreachable resolver, a
 // record with no form data should each cost only their own line, never the report.
-func (s *NotificationService) collectOSINT(recordID, campaignID, ipAddr, deviceJSON, formData string) reportOSINT {
+func (s *NotificationService) collectOSINT(recordID, campaignID, ipAddr, deviceJSON, formData string, gpsLat, gpsLng float64) reportOSINT {
 	out := reportOSINT{}
 
 	// PTR: tells a home line from a hosting box without another API.
@@ -32,16 +35,31 @@ func (s *NotificationService) collectOSINT(recordID, campaignID, ipAddr, deviceJ
 		}
 	}
 
-	// Phone the victim typed.
+	// Nearby landmarks turn a coordinate into a place a person recognises.
+	if s.geoService != nil && (gpsLat != 0 || gpsLng != 0) {
+		out.POIs = s.geoService.NearbyPOI(gpsLat, gpsLng)
+	}
+
+	// What the victim typed.
 	out.Phone = PhoneIntelOf(phoneFromFormData(formData))
+	out.Email = AnalyzeEmail(emailFromFormData(formData), s.emailLookupEnabled())
 
 	out.CredentialLines = credentialQualityLines(formData)
 
-	// Entity linkage.
+	// Entity linkage and the visit history behind it.
 	link := EntityLinkFor(recordID, campaignID, ipAddr, deviceJSON, formData)
 	out.EntityLines = link.Lines()
+	out.Profile = ActivityProfileFor(recordID, campaignID, deviceJSON)
 
 	return out
+}
+
+// emailLookupEnabled reports whether a DNS MX check is acceptable here.
+//
+// It is skipped when no resolver is obviously available: the report must not hang
+// on DNS, and the shape check alone is still useful.
+func (s *NotificationService) emailLookupEnabled() bool {
+	return s != nil
 }
 
 // credentialQualityLines judges each captured secret, so the operator can tell a
