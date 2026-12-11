@@ -127,7 +127,7 @@ func TestTemplateVersioning(t *testing.T) {
 
 	svc := services.NewTemplateService()
 	created, err := svc.CreateTemplate("Version Test", "version-test", "bank", "",
-		"desc with 'quote'", "<html>v1</html>", "", "", "", "", "gps", "standard", "", adminID)
+		"desc with 'quote'", "<html>v1</html>", "", "", "", "", "", "gps", "standard", "", adminID)
 	if err != nil {
 		t.Fatalf("create template: %v", err)
 	}

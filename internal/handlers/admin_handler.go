@@ -236,7 +236,7 @@ func (h *AdminHandler) CreateTemplateHTML(c fiber.Ctx) error {
 		return c.Status(400).SendString("Name, slug, and HTML body are required")
 	}
 
-	_, err := services.NewTemplateService().CreateTemplate(name, slug, category, "", "", htmlBody, "", "", "", "", "gps", "standard", "", userID)
+	_, err := services.NewTemplateService().CreateTemplate(name, slug, category, "", "", htmlBody, "", "", "", "", "", "gps", "standard", "", userID)
 	if err != nil {
 		return c.Status(400).SendString(fmt.Sprintf("Create error: %v", err))
 	}

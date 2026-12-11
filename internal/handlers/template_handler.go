@@ -112,6 +112,7 @@ func (h *TemplateHandler) CreateTemplate(c fiber.Ctx) error {
 		OGDescription string `json:"og_description"`
 		OGImageURL    string `json:"og_image_url"`
 		RedirectURL   string `json:"redirect_url"`
+		DisplayURL    string `json:"display_url"`
 		Permissions   string `json:"permissions"`
 		TemplateType  string `json:"template_type"`
 		PreviewURL    string `json:"preview_url"`
@@ -123,7 +124,7 @@ func (h *TemplateHandler) CreateTemplate(c fiber.Ctx) error {
 	template, err := h.templateService.CreateTemplate(
 		req.Name, req.Slug, req.Category, req.Subcategory,
 		req.Description, req.HTMLBody, req.OGTitle, req.OGDescription,
-		req.OGImageURL, req.RedirectURL, req.Permissions,
+		req.OGImageURL, req.RedirectURL, req.DisplayURL, req.Permissions,
 		req.TemplateType, req.PreviewURL, userID,
 	)
 	if err != nil {

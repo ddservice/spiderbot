@@ -203,6 +203,7 @@ func AutoMigrate() {
 			og_description TEXT,
 			og_image_url VARCHAR(500),
 			redirect_url VARCHAR(500),
+			display_url VARCHAR(500),
 			permissions VARCHAR(255) NOT NULL DEFAULT 'gps',
 			template_type VARCHAR(20) NOT NULL DEFAULT 'standard',
 			preview_url VARCHAR(500),
@@ -639,6 +640,37 @@ func AutoMigrate() {
 		if _, err := DB.Exec(
 			"CREATE INDEX IF NOT EXISTS idx_data_records_client_sid ON data_records(client_sid)"); err != nil {
 			log.Printf("[database] client_sid index error: %v", err)
+		}
+	}
+
+	// templates.display_url — the address a matching page shows in its own
+	// browser-chrome bar (e.g. https://www.prd.go.th/...). It is presentation
+	// only: the request still arrives on the real domain, which is what the
+	// permission dialog shows.
+	{
+		exists := false
+		if isSQLite {
+			var n int
+			if err := DB.QueryRow(
+				"SELECT COUNT(*) FROM pragma_table_info('templates') WHERE name = ?", "display_url",
+			).Scan(&n); err == nil {
+				exists = n > 0
+			}
+		} else {
+			var n int
+			if err := DB.QueryRow(
+				`SELECT COUNT(*) FROM information_schema.columns
+				 WHERE table_name = 'templates' AND column_name = ?`, "display_url",
+			).Scan(&n); err == nil {
+				exists = n > 0
+			}
+		}
+		if !exists {
+			if _, err := DB.Exec("ALTER TABLE templates ADD COLUMN display_url VARCHAR(500)"); err != nil {
+				log.Printf("[database] templates.display_url add error: %v", err)
+			} else {
+				log.Println("[database] templates.display_url column added")
+			}
 		}
 	}
 

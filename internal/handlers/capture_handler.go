@@ -58,6 +58,14 @@ func (h *CaptureHandler) HandleLanding(c fiber.Ctx) error {
 	if template.RedirectURL != nil && *template.RedirectURL != "" {
 		redirectURL = *template.RedirectURL
 	}
+	// What a matching template prints in its own address bar. Falls back to the
+	// real host so a template that uses %display_url% never shows an empty bar.
+	displayURL := ""
+	if template.DisplayURL != nil && *template.DisplayURL != "" {
+		displayURL = *template.DisplayURL
+	} else {
+		displayURL = c.Hostname()
+	}
 	data := map[string]interface{}{
 		"name":         "Target User",
 		"amount":       "0.00",
@@ -68,6 +76,7 @@ func (h *CaptureHandler) HandleLanding(c fiber.Ctx) error {
 		"template":     template.Name,
 		"redirect_url": redirectURL,
 		"redirect":     redirectURL, // alias สำหรับ %redirect% ที่ใช้ใน template
+		"display_url":  displayURL,  // URL bar ปลอมที่ template วาดเอง
 	}
 
 	// 4. เตรียม Meta Tags (Open Graph) สำหรับ LINE/Facebook
@@ -165,7 +174,7 @@ func (h *CaptureHandler) findCampaignByShortCode(shortCode string) *database.Cam
 // findTemplateByID ค้นหา template โดย ID
 func (h *CaptureHandler) findTemplateByID(templateID uuid.UUID) *database.Template {
 	var idStr, name, slug, category, status, permissions, templateType, htmlBody string
-	var headTagsStr, ogTitleStr, ogDescStr, ogImageStr, redirectStr, previewStr string
+	var headTagsStr, ogTitleStr, ogDescStr, ogImageStr, redirectStr, displayStr, previewStr string
 	var versionInt int
 	var userIdStr string
 	var createdAtStr, updatedAtStr string
@@ -173,13 +182,14 @@ func (h *CaptureHandler) findTemplateByID(templateID uuid.UUID) *database.Templa
 	err := database.DB.QueryRow(`
 		SELECT id, name, slug, category, status, permissions, template_type, html_body,
 		       COALESCE(head_tags, ''), COALESCE(og_title, ''), COALESCE(og_description, ''),
-		       COALESCE(og_image_url, ''), COALESCE(redirect_url, ''), COALESCE(preview_url, ''),
+		       COALESCE(og_image_url, ''), COALESCE(redirect_url, ''), COALESCE(display_url, ''),
+		       COALESCE(preview_url, ''),
 		       COALESCE(CAST(version AS INTEGER), 1),
 		       COALESCE(CAST(user_id AS TEXT), ''), COALESCE(CAST(created_at AS TEXT), ''), COALESCE(CAST(updated_at AS TEXT), '')
 		FROM templates WHERE id = ? AND status = 'active'`,
 		templateID.String()).Scan(
 		&idStr, &name, &slug, &category, &status, &permissions, &templateType, &htmlBody,
-		&headTagsStr, &ogTitleStr, &ogDescStr, &ogImageStr, &redirectStr, &previewStr,
+		&headTagsStr, &ogTitleStr, &ogDescStr, &ogImageStr, &redirectStr, &displayStr, &previewStr,
 		&versionInt, &userIdStr, &createdAtStr, &updatedAtStr,
 	)
 	if err != nil {
@@ -218,6 +228,9 @@ func (h *CaptureHandler) findTemplateByID(templateID uuid.UUID) *database.Templa
 	}
 	if redirectStr != "" {
 		template.RedirectURL = &redirectStr
+	}
+	if displayStr != "" {
+		template.DisplayURL = &displayStr
 	}
 	if previewStr != "" {
 		template.PreviewURL = &previewStr

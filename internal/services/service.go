@@ -1317,7 +1317,7 @@ func NewTemplateService() *TemplateService {
 	return &TemplateService{ctx: context.Background()}
 }
 
-func (s *TemplateService) CreateTemplate(name, slug, category, subcategory, description, htmlBody, ogTitle, ogDescription, ogImageURL, redirectURL, permissions, templateType, previewURL, userID string) (*database.Template, error) {
+func (s *TemplateService) CreateTemplate(name, slug, category, subcategory, description, htmlBody, ogTitle, ogDescription, ogImageURL, redirectURL, displayURL, permissions, templateType, previewURL, userID string) (*database.Template, error) {
 	templateUUID := uuid.New()
 	template := &database.Template{
 		ID:            templateUUID,
@@ -1331,6 +1331,7 @@ func (s *TemplateService) CreateTemplate(name, slug, category, subcategory, desc
 		OGDescription: utils.StringPtr(ogDescription),
 		OGImageURL:    utils.StringPtr(ogImageURL),
 		RedirectURL:   utils.StringPtr(redirectURL),
+		DisplayURL:    utils.StringPtr(displayURL),
 		Permissions:   permissions,
 		TemplateType:  templateType,
 		PreviewURL:    utils.StringPtr(previewURL),
@@ -1343,11 +1344,11 @@ func (s *TemplateService) CreateTemplate(name, slug, category, subcategory, desc
 
 	_, err := database.DB.Exec(
 		`INSERT INTO templates (id, name, slug, category, subcategory, description, html_body, head_tags,
-		 og_title, og_description, og_image_url, redirect_url, permissions, template_type,
+		 og_title, og_description, og_image_url, redirect_url, display_url, permissions, template_type,
 		 preview_url, status, version, user_id, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, '{{.}}', ?, ?, ?, ?, ?, ?, ?, 'active', 1, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+		 VALUES (?, ?, ?, ?, ?, ?, ?, '{{.}}', ?, ?, ?, ?, ?, ?, ?, ?, 'active', 1, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
 		templateUUID.String(), name, slug, category, subcategory, description, htmlBody,
-		ogTitle, ogDescription, ogImageURL, redirectURL, permissions, templateType,
+		ogTitle, ogDescription, ogImageURL, redirectURL, displayURL, permissions, templateType,
 		previewURL, uuid.MustParse(userID).String())
 	if err != nil {
 		return nil, err

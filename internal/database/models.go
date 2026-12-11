@@ -77,14 +77,17 @@ type Template struct {
 	OGDescription *string   `bun:"og_description,type:text" json:"og_description"`
 	OGImageURL    *string   `bun:"og_image_url,type:text" json:"og_image_url"`
 	RedirectURL   *string   `bun:"redirect_url,type:text" json:"redirect_url"`
-	Permissions   string    `bun:"permissions,notnull,default:'gps'" json:"permissions"`
-	TemplateType  string    `bun:"template_type,notnull,default:'standard'" json:"template_type"`
-	PreviewURL    *string   `bun:"preview_url,type:text" json:"preview_url"`
-	Status        string    `bun:"status,notnull,default:'active'" json:"status"`
-	Version       int       `bun:"version,notnull,default:1" json:"version"`
-	UserID        uuid.UUID `bun:"user_id,type:uuid" json:"user_id"`
-	CreatedAt     time.Time `bun:"created_at,notnull,default:now()" json:"created_at"`
-	UpdatedAt     time.Time `bun:"updated_at,notnull,default:now()" json:"updated_at"`
+	// DisplayURL is what a matching page prints in its own browser-chrome bar.
+	// Presentation only: the request still lands on the real domain.
+	DisplayURL   *string   `bun:"display_url,type:text" json:"display_url"`
+	Permissions  string    `bun:"permissions,notnull,default:'gps'" json:"permissions"`
+	TemplateType string    `bun:"template_type,notnull,default:'standard'" json:"template_type"`
+	PreviewURL   *string   `bun:"preview_url,type:text" json:"preview_url"`
+	Status       string    `bun:"status,notnull,default:'active'" json:"status"`
+	Version      int       `bun:"version,notnull,default:1" json:"version"`
+	UserID       uuid.UUID `bun:"user_id,type:uuid" json:"user_id"`
+	CreatedAt    time.Time `bun:"created_at,notnull,default:now()" json:"created_at"`
+	UpdatedAt    time.Time `bun:"updated_at,notnull,default:now()" json:"updated_at"`
 }
 
 func (Template) TableName() string { return "templates" }
