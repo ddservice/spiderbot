@@ -28,6 +28,10 @@ APP_PORT="${APP_PORT:-8081}"
 BACKUP_DIR="${BACKUP_DIR:-$HOME/backups}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 
+# The image is referenced by a fixed tag in compose, so it must be rebuilt even
+# when the tag name does not change.
+export COMPOSE_BAKE="${COMPOSE_BAKE:-true}"
+
 say()  { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
 ok()   { printf '\033[1;32m  ok\033[0m  %s\n' "$*"; }
 warn() { printf '\033[1;33m  !! \033[0m %s\n' "$*"; }
@@ -38,26 +42,40 @@ cd "$REPO_DIR" || die "repo not found: $REPO_DIR"
 
 # ── 1. clean tree ───────────────────────────────────────────────────────────
 say "checking the working tree"
-if [ -n "$(git status --porcelain)" ]; then
-  git status --short
-  die "local changes present — commit or stash them before deploying"
+# Untracked files are expected here: docker-compose.prod.yml and .env are
+# deployment-local and deliberately absent from the repo.
+if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+  git status --short --untracked-files=no
+  die "tracked changes present — commit or stash them before deploying"
 fi
 ok "working tree clean ($(git rev-parse --short HEAD))"
 
 # ── 2. backup + rollback tag ────────────────────────────────────────────────
 say "backing up the database"
 mkdir -p "$BACKUP_DIR"
+
+# This deployment keeps PostgreSQL on the host, not in a container, so the
+# credentials come from the app's .env rather than from compose.
+if [ -f .env ]; then
+  # shellcheck disable=SC1091
+  set -a; . ./.env; set +a
+fi
 DB_USER="${DB_USER:-spider_bot}"
 DB_NAME="${DB_NAME:-spider_bot}"
-if docker ps --format '{{.Names}}' | grep -q '^spider-bot-db$'; then
-  out="$BACKUP_DIR/db-$STAMP.sql.gz"
-  if docker exec spider-bot-db pg_dump -U "$DB_USER" "$DB_NAME" | gzip > "$out"; then
+DB_HOST="${DB_HOST:-127.0.0.1}"
+DB_PORT="${DB_PORT:-5432}"
+
+out="$BACKUP_DIR/db-$STAMP.sql.gz"
+if command -v pg_dump >/dev/null 2>&1; then
+  if PGPASSWORD="${DB_PASSWORD:-}" pg_dump -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" "$DB_NAME" \
+       | gzip > "$out" && [ -s "$out" ]; then
     ok "database backed up: $out ($(du -h "$out" | cut -f1))"
   else
+    rm -f "$out"
     die "pg_dump failed — stopping before anything changes"
   fi
 else
-  warn "spider-bot-db container not running; skipping pg_dump"
+  warn "pg_dump not available on the host; skipping the database backup"
 fi
 
 if docker ps --format '{{.Names}}' | grep -q "^${CONTAINER}$"; then
