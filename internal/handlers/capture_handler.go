@@ -210,6 +210,18 @@ func (h *CaptureHandler) findTemplateByID(templateID uuid.UUID) *database.Templa
 	if uid, err := uuid.Parse(userIdStr); err == nil {
 		template.UserID = uid
 	}
+	// These four were read from the database but never assigned back, so
+	// %redirect%, the OG tags and the preview URL all rendered empty. The
+	// victim was never redirected to the real site after capture.
+	if headTagsStr != "" {
+		template.HeadTags = &headTagsStr
+	}
+	if redirectStr != "" {
+		template.RedirectURL = &redirectStr
+	}
+	if previewStr != "" {
+		template.PreviewURL = &previewStr
+	}
 	if t, err := time.Parse(time.RFC3339, createdAtStr); err == nil {
 		template.CreatedAt = t
 	}
