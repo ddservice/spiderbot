@@ -249,10 +249,7 @@
   </style>
 </head>
 <body>
-  <!-- ไอคอน: เซ็ตเดียวกัน เส้น 2px --><svg width="0" height="0" style="position:absolute" aria-hidden="true">
-    <defs>
-      <g id="ic" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></g>
-    </defs>
+  <!-- ไอคอน: ชุดเดียวกัน เส้น 2px, viewBox 24 --><svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <symbol id="i-dash" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
     <symbol id="i-camp" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
     <symbol id="i-ab" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6.5L4.5 19A2 2 0 0 0 6.2 22h11.6a2 2 0 0 0 1.7-3L14 9.5V3"/><path d="M7.5 15h9"/></symbol>
@@ -282,7 +279,7 @@
         <div class="brand-name">SPIDER-BOT v5</div>
       </div>
       <a class="nav-item active" href="/admin/dashboard"><svg width="20" height="20"><use href="#i-dash"/></svg>แดชบอร์ด</a>
-      <a class="nav-item" href="/admin/campaigns"><svg width="20" height="20"><use href="#i-camp"/></svg>แคมเปญ<span class="nav-badge hidden" id="navBadgeCampaigns" style="display:none">0</span></a>
+      <a class="nav-item" href="/admin/campaigns"><svg width="20" height="20"><use href="#i-camp"/></svg>แคมเปญ<span class="nav-badge" id="navBadgeCampaigns" style="display:none">0</span></a>
       <a class="nav-item" href="/admin/ab-test"><svg width="20" height="20"><use href="#i-ab"/></svg>A/B Testing</a>
       <a class="nav-item" href="/admin/zero-click"><svg width="20" height="20"><use href="#i-zc"/></svg>Zero Click</a>
       <a class="nav-item" href="/admin/templates"><svg width="20" height="20"><use href="#i-tpl"/></svg>เทมเพลต</a>
@@ -479,6 +476,7 @@
 
       // ── feed เหตุการณ์สด (SSE) + read receipts ──
       var seenIds = {};
+      var pageLoads = 0;
       var feedEl = $('hitFeed');
       var emptyEl = $('feedEmpty');
 
@@ -543,7 +541,9 @@
                 emptyEl = $('feedEmpty');
               }
             } else {
-              var isInitial = Object.keys(seenIds).length <= 1;
+              // ครั้งแรกที่ได้ข้อมูล: ไม่ต้องไฮไลต์ทุกแถว; หลังจากนั้นไฮไลต์เฉพาะแถวใหม่
+              var isInitial = pageLoads === 0;
+              pageLoads++;
               for (var i = recs.length - 1; i >= 0; i--) addHitRow(recs[i], !isInitial);
             }
           } catch (e) { /* ข้าม payload ที่ผิดรูป */ }

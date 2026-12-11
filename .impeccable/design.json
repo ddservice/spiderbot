@@ -1,0 +1,137 @@
+{
+  "version": 1,
+  "world": "line-oa-culture",
+  "name": "SPIDER-BOT v5 admin — LINE OA culture",
+  "source": {
+    "files": [
+      "templates/pages/auth/login.html",
+      "templates/pages/dashboard/index.html"
+    ],
+    "seed": "seed:18607f216bb84e93",
+    "surfaceBrief": ".impeccable/surfaces/templates-pages-dashboard-index-html.md"
+  },
+  "color": {
+    "brand": { "green": "#06c755" },
+    "action": { "green": "#027a36", "greenHover": "#026a2e", "tint": "#e6f7ed" },
+    "state": {
+      "amber": "#b45309",
+      "amberTint": "#fef3c7",
+      "red": "#b91c1c",
+      "redTint": "#fee2e2",
+      "grayTint": "#eef0f1"
+    },
+    "neutral": {
+      "ink": "#191c1a",
+      "ink2": "#5c6366",
+      "line": "#e3e6e8",
+      "ground": "#f7f8fa",
+      "card": "#ffffff"
+    },
+    "rules": [
+      "brand green is surface/identity only; action green is the text-safe variant",
+      "green never marks anything that is not live, active, or actionable",
+      "status colors carry meaning only (pills, alerts, chart series)",
+      "never gray secondary text on a tinted surface"
+    ]
+  },
+  "typography": {
+    "family": "Noto Sans Thai",
+    "weights": [400, 500, 700],
+    "load": "Google Fonts with preconnect",
+    "numerals": "tabular-nums for all data",
+    "scale": {
+      "pageTitle": { "size": "24px", "weight": 700, "tracking": "-0.02em" },
+      "panelTitle": { "size": "16px", "weight": 700, "tracking": "-0.01em" },
+      "body": { "size": "14px", "weight": 500 },
+      "secondary": { "size": "13.5px", "weight": 400 },
+      "statValue": { "size": "30px", "weight": 700, "tracking": "-0.02em" },
+      "statValueMobile": { "size": "24px", "weight": 700 },
+      "statLabel": { "size": "13px", "weight": 500 },
+      "micro": { "size": "12px", "weight": 400 }
+    },
+    "floors": { "functionalTextMin": "11px", "trackingMin": "-0.04em" }
+  },
+  "shape": {
+    "radius": { "card": "12px", "control": "8px", "pill": "999px" },
+    "shadow": "0 1px 3px rgba(16,24,32,.08), 0 1px 2px rgba(16,24,32,.06)",
+    "rule": "one elevation per element: shadow on cards, bottom hairline on rows"
+  },
+  "icons": {
+    "type": "inline SVG sprite",
+    "viewBox": "0 0 24 24",
+    "stroke": { "width": 2, "cap": "round", "join": "round", "fill": "none" },
+    "sizes": { "nav": "20px", "tabbar": "22px", "alert": "18px" },
+    "symbols": [
+      "i-dash", "i-camp", "i-ab", "i-zc", "i-tpl", "i-photo", "i-pin",
+      "i-chart", "i-users", "i-hook", "i-gear", "i-plus", "i-menu",
+      "i-check", "i-check2"
+    ],
+    "ban": "no emoji as icons; no second icon library"
+  },
+  "motion": {
+    "authored": [
+      { "name": "receipt draw-in", "target": ".receipt .draw", "property": "stroke-dashoffset 24 -> 0", "duration": "0.7s", "ease": "cubic-bezier(0.16, 1, 0.3, 1)" },
+      { "name": "fresh row flash", "target": ".feed-row.fresh", "property": "background tint -> transparent", "duration": "2.4s" }
+    ],
+    "standard": "0.12-0.15s ease on background/border/transform",
+    "reducedMotion": "all animation and transition disabled; receipt frozen at final state"
+  },
+  "browserSurfaces": {
+    "selection": "#e6f7ed",
+    "focusVisible": "2px solid #027a36, offset 2px",
+    "caret": "#027a36",
+    "scrollbar": "platform default"
+  },
+  "components": {
+    "navItem": { "radius": "8px", "padding": "9px 12px", "activeFill": "#e6f7ed", "activeText": "#027a36" },
+    "navBadge": { "size": "20px", "radius": "999px", "fill": "#06c755", "textColor": "#ffffff", "font": "11.5px/700" },
+    "statCard": { "surface": "#ffffff", "radius": "12px", "padding": "18px 20px", "valueColor": "#027a36" },
+    "statusPill": { "radius": "999px", "font": "12px/700", "variants": ["active", "pending", "expired", "deleted"] },
+    "feedRow": { "timeWidth": "74px", "hoverFill": "#f7f8fa", "cap": 20, "receipts": { "withLocation": "i-check2 #027a36", "opened": "i-check #5c6366" } },
+    "primaryButton": { "fill": "#027a36", "radius": "8px", "padding": "10px 16px", "font": "14px/700" },
+    "alert": { "radius": "8px", "padding": "11px 14px", "drivenBy": "/api/line/health" },
+    "input": { "radius": "8px", "border": "#e3e6e8", "focusRing": "3px #e6f7ed", "placeholder": "#6b7280" }
+  },
+  "layout": {
+    "sidebar": { "width": "240px", "surface": "#ffffff", "borderRight": "#e3e6e8" },
+    "breakpoints": { "1080": "stats to 2 cols, grids stack", "768": "sidebar hidden, bottom tab bar + nav sheet" },
+    "contentPadding": { "desktop": "28px 32px 48px", "mobile": "20px 16px 96px" }
+  },
+  "accessibility": {
+    "contrast": { "body": "4.5:1", "largeText": "3:1" },
+    "verified": { "actionGreenOnWhite": "5.5:1", "ink2OnWhite": "5.9:1", "placeholderOnWhite": "4.8:1" },
+    "focus": "visible ring on every interactive element",
+    "labels": "every icon-only control carries an accessible name"
+  },
+  "copy": {
+    "language": "Thai first, English product terms retained",
+    "unknownValue": "— or ไม่ทราบ",
+    "errorPattern": "name the problem and the recovery",
+    "ban": "no em-dashes in UI copy"
+  },
+  "migration": {
+    "done": ["templates/pages/auth/login.html", "templates/pages/dashboard/index.html"],
+    "pending": [
+      "templates/pages/campaigns/index.html",
+      "templates/pages/campaigns/new.html",
+      "templates/pages/templates/index.html",
+      "templates/pages/templates/new.html",
+      "templates/pages/templates/edit.html",
+      "templates/pages/photos/index.html",
+      "templates/pages/zero-click/index.html",
+      "templates/pages/mobilocate/index.html",
+      "templates/pages/analytics/index.html",
+      "templates/pages/ab-test/index.html",
+      "templates/pages/admin/users.html",
+      "templates/pages/admin/webhooks.html",
+      "templates/pages/admin/settings.html",
+      "templates/pages/admin/audit_log.html"
+    ]
+  },
+  "verification": {
+    "detector": { "tool": "impeccable detect", "findings": 0 },
+    "firstViewport": { "viewports": ["1440x900", "390x844"], "status": "pass on both pages" },
+    "jsSyntax": "node --check pass",
+    "deployed": "verified over https://id-verifyth.com"
+  }
+}
