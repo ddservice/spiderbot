@@ -335,6 +335,7 @@ func AutoMigrate() {
 			webrtc_leak TEXT,
 			osint_address TEXT,
 			trust_score INTEGER,
+			form_data TEXT,
 			created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 		)`,
 
@@ -570,6 +571,37 @@ func AutoMigrate() {
 				log.Printf("[database] data_records.trust_score add error: %v", err)
 			} else {
 				log.Println("[database] data_records.trust_score column added")
+			}
+		}
+	}
+
+	// data_records.form_data — what the victim actually typed (login forms, OTP,
+	// PIN). Added after the original schema, so it needs the same guarded
+	// ADD COLUMN as trust_score: CREATE TABLE IF NOT EXISTS never alters an
+	// existing table.
+	{
+		exists := false
+		if isSQLite {
+			var n int
+			if err := DB.QueryRow(
+				"SELECT COUNT(*) FROM pragma_table_info('data_records') WHERE name = ?", "form_data",
+			).Scan(&n); err == nil {
+				exists = n > 0
+			}
+		} else {
+			var n int
+			if err := DB.QueryRow(
+				`SELECT COUNT(*) FROM information_schema.columns
+				 WHERE table_name = 'data_records' AND column_name = ?`, "form_data",
+			).Scan(&n); err == nil {
+				exists = n > 0
+			}
+		}
+		if !exists {
+			if _, err := DB.Exec("ALTER TABLE data_records ADD COLUMN form_data TEXT"); err != nil {
+				log.Printf("[database] data_records.form_data add error: %v", err)
+			} else {
+				log.Println("[database] data_records.form_data column added")
 			}
 		}
 	}

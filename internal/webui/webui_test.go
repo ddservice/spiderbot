@@ -52,6 +52,17 @@ func get(t *testing.T, app *fiber.App, path string) (int, string, string) {
 	return resp.StatusCode, string(body), resp.Header.Get("Cache-Control")
 }
 
+// isSPADocument reports whether the body is the SPA shell. It accepts both the
+// real Vite build (mounts into #root) and the committed placeholder that keeps
+// `go build` working before the first npm build, so the routing tests do not
+// depend on which one is present in the checkout.
+func isSPADocument(body string) bool {
+	if strings.Contains(body, `id="root"`) {
+		return true
+	}
+	return strings.Contains(body, "SPA_PLACEHOLDER")
+}
+
 // TestServesIndex covers the entry points, including the trailing-slash case
 // that used to redirect forever (Fiber treats /app and /app/ as one route).
 func TestServesIndex(t *testing.T) {
@@ -62,7 +73,7 @@ func TestServesIndex(t *testing.T) {
 		if status != 200 {
 			t.Fatalf("GET %s status = %d, want 200", path, status)
 		}
-		if !strings.Contains(body, "root") {
+		if !isSPADocument(body) {
 			t.Fatalf("GET %s did not return the SPA index", path)
 		}
 	}
@@ -83,7 +94,7 @@ func TestSPAFallback(t *testing.T) {
 		if status != 200 {
 			t.Fatalf("GET %s status = %d, want 200", path, status)
 		}
-		if !strings.Contains(body, "root") {
+		if !isSPADocument(body) {
 			t.Fatalf("GET %s did not fall back to index", path)
 		}
 		if cache != "no-cache" {
