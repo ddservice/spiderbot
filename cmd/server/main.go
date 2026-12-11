@@ -527,9 +527,14 @@ func main() {
 	})
 
 	// ========== LINE Bot Routes ==========
-	// Public webhook endpoint (no auth required)
+	// The webhook is mounted unconditionally. LINE's console verification demands a
+	// 200, and answering 404/503 there makes a correct URL look wrong — which is a
+	// chicken-and-egg trap while the channel is still being set up. Both spellings
+	// are accepted because /api/line/webhook is the obvious guess.
+	app.Post("/line/webhook", lineBotHandler.Webhook)
+	app.Post("/api/line/webhook", lineBotHandler.Webhook)
+
 	if lineBotHandler != nil {
-		app.Post("/line/webhook", lineBotHandler.Webhook)
 		api.Get("/line/health", lineBotHandler.Health)
 		api.Post("/line/reply", lineBotHandler.ReplyText)
 		api.Post("/line/push", lineBotHandler.PushText)

@@ -23,7 +23,8 @@ func NewLineBotHandler(lineBotService *services.LineBotService) *LineBotHandler 
 	return &LineBotHandler{lineBotService: lineBotService}
 }
 
-// configured reports whether a LINE service was wired up.
+// configured reports whether a LINE service was wired up. Used by the endpoints
+// that must refuse to pretend they worked (reply, push), not by the webhook.
 func (h *LineBotHandler) configured(c fiber.Ctx) bool {
 	if h == nil || h.lineBotService == nil {
 		c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"success": false, "error": errLineNotConfigured.Error()})
@@ -32,10 +33,26 @@ func (h *LineBotHandler) configured(c fiber.Ctx) bool {
 	return true
 }
 
-// Webhook receives LINE Bot webhook events
+// Webhook receives LINE Bot webhook events.
+//
+// This endpoint always answers 200, including when the channel is not configured
+// yet. LINE's console "Verify" button demands exactly that: a non-200 makes the
+// URL look broken and blocks setup, which is a chicken-and-egg problem — you
+// cannot verify the webhook until the channel is configured, and it is hard to
+// confirm the URL is right before that.
+//
+// An unconfigured server has no channel secret, so it cannot verify a signature;
+// it acknowledges and does nothing. Once LINE_CHANNEL_ID and LINE_CHANNEL_SECRET
+// are set, signatures are enforced for real.
 func (h *LineBotHandler) Webhook(c fiber.Ctx) error {
-	if !h.configured(c) {
-		return nil
+	if h == nil || h.lineBotService == nil {
+		log.Warn().
+			Str("ip", middleware.ClientIP(c)).
+			Msg("LINE webhook acknowledged but LINE is not configured (set LINE_CHANNEL_ID, LINE_CHANNEL_SECRET, LINE_ACCESS_TOKEN)")
+		return c.JSON(fiber.Map{
+			"success": false,
+			"message": "LINE integration is not configured on this server",
+		})
 	}
 
 	body := c.Body()
