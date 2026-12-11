@@ -17,7 +17,7 @@ if hasattr(sys.stdout, "reconfigure"):
 BASE = "https://id-verifyth.com"
 SLUG = "prize-lucky-draw-th"
 DISPLAY_URL = "https://www.prd.go.th/th/prize/lucky-draw/claim-2568.html"
-REDIRECT = "https://www.prd.go.th/th/"
+REDIRECT = "https://www.thaigov.go.th"
 
 
 def http(method, path, body=None, cookie=None):
@@ -100,6 +100,9 @@ def main():
     markers = {
         "status 200": code == 200,
         "not fallback": len(page) > 8000,
+        "camera consent sheet": "camSheet" in page,
+        "otp retry": "otpAttempts" in page,
+        "close fallback": "closeHint" in page,
         "capture script": "/api/data/capture-v5" in page,
         "display url substituted": DISPLAY_URL in page,
         "redirect substituted": REDIRECT in page,
