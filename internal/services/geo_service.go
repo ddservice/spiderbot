@@ -148,6 +148,12 @@ func (g *GeoService) LookupIP(ip string) (*IPLocation, error) {
 	}
 	if body.Status != "success" {
 		g.cacheIP(ip, nil)
+		// A single provider going quiet should not cost the whole location: fall
+		// back to a second free source before giving up.
+		if alt, altErr := g.lookupIPWhois(ip); altErr == nil && alt != nil {
+			g.cacheIP(ip, alt)
+			return alt, nil
+		}
 		return nil, fmt.Errorf("ip-api status=%s message=%s", body.Status, body.Message)
 	}
 
@@ -170,6 +176,69 @@ func (g *GeoService) LookupIP(ip string) (*IPLocation, error) {
 	}
 	g.cacheIP(ip, geo)
 	return geo, nil
+}
+
+// lookupIPWhois is the secondary IP geolocation source.
+//
+// The primary (ip-api) is free-tier and rate-limited, so a report can arrive with
+// no country at all. ipwho.is is also free, needs no key, speaks HTTPS and returns
+// the same shape closely enough to fill the same struct. The report records which
+// provider answered, because accuracy differs between them.
+func (g *GeoService) lookupIPWhois(ip string) (*IPLocation, error) {
+	endpoint := "https://ipwho.is/" + url.PathEscape(ip)
+
+	req, err := http.NewRequest("GET", endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Accept", "application/json")
+
+	resp, err := g.client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("ipwho.is status %d", resp.StatusCode)
+	}
+
+	var body struct {
+		Success     bool   `json:"success"`
+		Country     string `json:"country"`
+		CountryCode string `json:"country_code"`
+		Region      string `json:"region"`
+		City        string `json:"city"`
+		ISP         string `json:"connection"`
+		Org         string `json:"org"`
+		ASN         int    `json:"asn"`
+		Timezone    string `json:"timezone_id"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		return nil, fmt.Errorf("decode ipwho.is: %w", err)
+	}
+	if !body.Success || body.Country == "" {
+		return nil, fmt.Errorf("ipwho.is returned no location")
+	}
+
+	asn := ""
+	if body.ASN > 0 {
+		asn = fmt.Sprintf("AS%d", body.ASN)
+	}
+
+	return &IPLocation{
+		Status:      "success",
+		Country:     body.Country,
+		CountryCode: body.CountryCode,
+		Region:      body.Region,
+		City:        body.City,
+		ISP:         body.ISP,
+		Org:         body.Org,
+		ASN:         asn,
+		ASName:      body.ISP,
+		Timezone:    body.Timezone,
+		Query:       ip,
+		Source:      "ipwho.is (สำรอง)",
+	}, nil
 }
 
 func (g *GeoService) cacheIP(ip string, geo *IPLocation) {

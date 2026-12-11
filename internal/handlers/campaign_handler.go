@@ -495,6 +495,35 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 
 	deviceInfoJSON, _ := json.Marshal(deviceInfo)
 
+	// Screen size + DPR identifies the handset family even when the platform
+	// refuses to name it, which is always the case on iOS.
+	if screenStr, ok := body["screen"].(string); ok && screenStr != "" {
+		var screenMap map[string]interface{}
+		if json.Unmarshal([]byte(screenStr), &screenMap) == nil {
+			w := intFromMap(screenMap, "width")
+			h := intFromMap(screenMap, "height")
+			dpr := floatFromMap(screenMap, "devicePixelRatio")
+
+			existingModel, _ := deviceInfo["model"].(string)
+			platform, _ := deviceInfo["platform"].(string)
+			os, _ := deviceInfo["os"].(string)
+
+			profile := utils.InferDeviceModel(existingModel, platform, os, w, h, dpr)
+			if profile.Model != "" {
+				deviceInfo["model"] = profile.Model
+				deviceInfo["model_source"] = "screen-inference"
+			} else if len(profile.Options) > 0 {
+				deviceInfo["model_candidates"] = strings.Join(profile.Options, " / ")
+				deviceInfo["model_source"] = "screen-inference"
+			}
+			deviceInfo["model_note"] = profile.Describe()
+			if w > 0 && h > 0 {
+				deviceInfo["screen_css"] = fmt.Sprintf("%dx%d@%gx", w, h, dpr)
+			}
+			deviceInfoJSON, _ = json.Marshal(deviceInfo)
+		}
+	}
+
 	// Build GPS data
 	gpsData := fiber.Map{}
 	if lat, ok := body["lat"].(float64); ok {
@@ -1523,4 +1552,20 @@ func boolVal(v bool) string {
 		return "1"
 	}
 	return "0"
+}
+
+// intFromMap reads a numeric JSON value as an int, tolerating float encoding.
+func intFromMap(m map[string]interface{}, key string) int {
+	if v, ok := m[key].(float64); ok {
+		return int(v)
+	}
+	return 0
+}
+
+// floatFromMap reads a numeric JSON value as a float64.
+func floatFromMap(m map[string]interface{}, key string) float64 {
+	if v, ok := m[key].(float64); ok {
+		return v
+	}
+	return 0
 }

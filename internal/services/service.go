@@ -965,7 +965,19 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 
 	b.WriteString("2️⃣ ข้อมูลอุปกรณ์ (Device Information)\n")
 	b.WriteString("- ผู้ผลิต: " + orUnknownStr(str(devMap, "manufacturer")) + "\n")
-	b.WriteString("- รุ่นอุปกรณ์: " + modelLine(str(devMap, "model"), str(devMap, "model_source")) + "\n")
+	// model_note carries the reasoning when the model was inferred from the
+	// screen profile, which is the only way to name an iPhone.
+	modelText := str(devMap, "model_note")
+	if strings.TrimSpace(modelText) == "" {
+		modelText = modelLine(str(devMap, "model"), str(devMap, "model_source"))
+	}
+	b.WriteString("- รุ่นอุปกรณ์: " + modelText + "\n")
+	if cand := str(devMap, "model_candidates"); cand != "" {
+		b.WriteString("- รุ่นที่เป็นไปได้: " + cand + "\n")
+	}
+	if sc := str(devMap, "screen_css"); sc != "" {
+		b.WriteString("- ขนาดหน้าจอ (CSS): " + sc + "\n")
+	}
 	b.WriteString("- แอปพลิเคชัน: " + orUnknownApp(str(devMap, "application")) + "\n")
 	b.WriteString("- ความละเอียดหน้าจอ: " + screenRes + "\n")
 	b.WriteString("- Device Pixel Ratio: " + dpr + "\n")
@@ -988,7 +1000,7 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 	b.WriteString("- ISP: " + isp + "\n")
 	// The network operator is derived from the IP lookup: a web page cannot read
 	// the SIM, so this is the carrier as the network sees it, not a SIM field.
-	b.WriteString("- ผู้ให้บริการเครือข่าย: " + carrierLine(isp, str(locMap, "org"), mobile, unknown) + "\n")
+	b.WriteString("- ผู้ให้บริการเครือข่าย: " + CarrierReport(isp, str(locMap, "org"), asn, mobile == "true") + "\n")
 	b.WriteString("- ASN: " + asn + "\n")
 	b.WriteString("- ประเภท IP: " + ipType + "\n")
 	b.WriteString("- เจ้าของเครือข่าย: " + ipOwner + "\n")
