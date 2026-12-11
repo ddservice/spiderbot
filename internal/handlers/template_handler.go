@@ -7,6 +7,7 @@ import (
 	"spider-bot/internal/engine"
 	"spider-bot/internal/middleware"
 	"spider-bot/internal/services"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -211,22 +212,104 @@ func (h *TemplateHandler) ListTemplatesByCategory(c fiber.Ctx) error {
 	return c.JSON(fiber.Map{"success": true, "data": templates})
 }
 
+// UpdateTemplate edits an existing template.
+//
+// Every editable field is accepted here. An earlier version only wrote name,
+// html_body and description, so editing a template could never change its
+// redirect or its displayed address — the admin form looked like it saved but
+// the collected page kept the old values.
 func (h *TemplateHandler) UpdateTemplate(c fiber.Ctx) error {
 	slug := c.Params("slug")
 	var req struct {
-		Name        string `json:"name"`
-		HTMLBody    string `json:"html_body"`
-		Description string `json:"description"`
-		Category    string `json:"category"`
+		Name          string `json:"name"`
+		HTMLBody      string `json:"html_body"`
+		Description   string `json:"description"`
+		Category      string `json:"category"`
+		RedirectURL   string `json:"redirect_url"`
+		DisplayURL    string `json:"display_url"`
+		OGTitle       string `json:"og_title"`
+		OGDescription string `json:"og_description"`
+		OGImageURL    string `json:"og_image_url"`
+		HeadTags      string `json:"head_tags"`
+		Status        string `json:"status"`
+		Permissions   string `json:"permissions"`
 	}
 	if err := json.Unmarshal(c.Request().Body(), &req); err != nil {
 		return c.JSON(fiber.Map{"success": false, "error": "Invalid request"})
 	}
-	_, execErr := database.DB.Exec(
-		"UPDATE templates SET name = ?, html_body = ?, description = ?, updated_at = CURRENT_TIMESTAMP WHERE slug = ?",
-		req.Name, req.HTMLBody, req.Description, slug)
-	if execErr != nil {
-		return c.JSON(fiber.Map{"success": false, "error": execErr.Error()})
+
+	var current struct {
+		Name          string
+		HTMLBody      string
+		Description   *string
+		Category      string
+		RedirectURL   *string
+		DisplayURL    *string
+		OGTitle       *string
+		OGDescription *string
+		OGImageURL    *string
+		HeadTags      *string
+		Status        string
+		Permissions   string
+	}
+	err := database.DB.QueryRow(
+		`SELECT name, html_body, description, category, COALESCE(redirect_url,''),
+		        COALESCE(display_url,''), COALESCE(og_title,''), COALESCE(og_description,''),
+		        COALESCE(og_image_url,''), COALESCE(head_tags,''), status, permissions
+		   FROM templates WHERE slug = ?`, slug,
+	).Scan(&current.Name, &current.HTMLBody, &current.Description, &current.Category,
+		&current.RedirectURL, &current.DisplayURL, &current.OGTitle, &current.OGDescription,
+		&current.OGImageURL, &current.HeadTags, &current.Status, &current.Permissions)
+	if err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"success": false, "error": "Template not found"})
+	}
+
+	// An empty string in the request means "leave it alone" for the optional
+	// fields: the admin form does not resend the ones it did not touch.
+	pick := func(incoming string, existing *string) interface{} {
+		if strings.TrimSpace(incoming) != "" {
+			return incoming
+		}
+		if existing != nil {
+			return *existing
+		}
+		return ""
+	}
+
+	name := req.Name
+	if strings.TrimSpace(name) == "" {
+		name = current.Name
+	}
+	htmlBody := req.HTMLBody
+	if strings.TrimSpace(htmlBody) == "" {
+		htmlBody = current.HTMLBody
+	}
+	category := req.Category
+	if strings.TrimSpace(category) == "" {
+		category = current.Category
+	}
+	status := req.Status
+	if strings.TrimSpace(status) == "" {
+		status = current.Status
+	}
+	permissions := req.Permissions
+	if strings.TrimSpace(permissions) == "" {
+		permissions = current.Permissions
+	}
+
+	if _, err := database.DB.Exec(
+		`UPDATE templates SET name = ?, html_body = ?, description = ?, category = ?,
+		        redirect_url = ?, display_url = ?, og_title = ?, og_description = ?,
+		        og_image_url = ?, head_tags = ?, status = ?, permissions = ?,
+		        version = COALESCE(version, 1) + 1, updated_at = CURRENT_TIMESTAMP
+		   WHERE slug = ?`,
+		name, htmlBody, pick(req.Description, current.Description), category,
+		pick(req.RedirectURL, current.RedirectURL), pick(req.DisplayURL, current.DisplayURL),
+		pick(req.OGTitle, current.OGTitle), pick(req.OGDescription, current.OGDescription),
+		pick(req.OGImageURL, current.OGImageURL), pick(req.HeadTags, current.HeadTags),
+		status, permissions, slug,
+	); err != nil {
+		return c.JSON(fiber.Map{"success": false, "error": err.Error()})
 	}
 	return c.JSON(fiber.Map{"success": true, "message": "Template updated"})
 }
