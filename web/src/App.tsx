@@ -1,15 +1,32 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { Suspense, lazy } from 'react';
 import type { ReactNode } from 'react';
 import { useSession } from './lib/auth';
 import { useLiff } from './lib/liff';
 import { Brand } from './components/Shell';
 import { Skeleton } from './components/ui';
-import { LoginPage } from './pages/admin/Login';
-import { DashboardPage } from './pages/admin/Dashboard';
-import { MemberHomePage, MemberCampaignsPage } from './pages/member/Home';
-import { MemberNewPage } from './pages/member/NewCampaign';
-import { MemberAccountPage } from './pages/member/Account';
-import { LegacyNotice } from './pages/LegacyNotice';
+
+// Route-level code splitting: a LIFF app opens on mobile data, so each page is
+// fetched only when visited instead of shipping the whole panel up front.
+const LoginPage = lazy(() => import('./pages/admin/Login').then((m) => ({ default: m.LoginPage })));
+const DashboardPage = lazy(() => import('./pages/admin/Dashboard').then((m) => ({ default: m.DashboardPage })));
+const CampaignsPage = lazy(() => import('./pages/admin/Campaigns').then((m) => ({ default: m.CampaignsPage })));
+const TemplatesPage = lazy(() => import('./pages/admin/Templates').then((m) => ({ default: m.TemplatesPage })));
+const TemplateNewPage = lazy(() => import('./pages/admin/TemplateEditor').then((m) => ({ default: m.TemplateNewPage })));
+const TemplateEditPage = lazy(() => import('./pages/admin/TemplateEditor').then((m) => ({ default: m.TemplateEditPage })));
+const MediaPage = lazy(() => import('./pages/admin/Media').then((m) => ({ default: m.MediaPage })));
+const DevicesPage = lazy(() => import('./pages/admin/Devices').then((m) => ({ default: m.DevicesPage })));
+const AnalyticsPage = lazy(() => import('./pages/admin/Analytics').then((m) => ({ default: m.AnalyticsPage })));
+const ABTestPage = lazy(() => import('./pages/admin/ABTest').then((m) => ({ default: m.ABTestPage })));
+const ZeroClickPage = lazy(() => import('./pages/admin/ZeroClick').then((m) => ({ default: m.ZeroClickPage })));
+const UsersPage = lazy(() => import('./pages/admin/Users').then((m) => ({ default: m.UsersPage })));
+const WebhooksPage = lazy(() => import('./pages/admin/Webhooks').then((m) => ({ default: m.WebhooksPage })));
+const AuditPage = lazy(() => import('./pages/admin/Webhooks').then((m) => ({ default: m.AuditPage })));
+const SettingsPage = lazy(() => import('./pages/admin/Settings').then((m) => ({ default: m.SettingsPage })));
+const MemberHomePage = lazy(() => import('./pages/member/Home').then((m) => ({ default: m.MemberHomePage })));
+const MemberCampaignsPage = lazy(() => import('./pages/member/Home').then((m) => ({ default: m.MemberCampaignsPage })));
+const MemberNewPage = lazy(() => import('./pages/member/NewCampaign').then((m) => ({ default: m.MemberNewPage })));
+const MemberAccountPage = lazy(() => import('./pages/member/Account').then((m) => ({ default: m.MemberAccountPage })));
 
 /**
  * Route trees:
@@ -20,7 +37,8 @@ import { LegacyNotice } from './pages/LegacyNotice';
  */
 export function App() {
   return (
-    <Routes>
+    <Suspense fallback={<RouteFallback />}>
+      <Routes>
       <Route path="/" element={<Navigate to="/admin/dashboard" replace />} />
 
       <Route
@@ -31,17 +49,21 @@ export function App() {
           </PublicOnly>
         }
       />
-      <Route
-        path="/admin/dashboard"
-        element={
-          <RequireAdmin>
-            <DashboardPage />
-          </RequireAdmin>
-        }
-      />
 
-      {/* Admin pages not yet rebuilt: send them to the deployed HTML panel. */}
-      <Route path="/admin/*" element={<RequireAdmin><LegacyNotice /></RequireAdmin>} />
+      <Route path="/admin/dashboard" element={<RequireAdmin><DashboardPage /></RequireAdmin>} />
+      <Route path="/admin/campaigns" element={<RequireAdmin><CampaignsPage /></RequireAdmin>} />
+      <Route path="/admin/templates" element={<RequireAdmin><TemplatesPage /></RequireAdmin>} />
+      <Route path="/admin/templates/new" element={<RequireAdmin><TemplateNewPage /></RequireAdmin>} />
+      <Route path="/admin/templates/:slug/edit" element={<RequireAdmin><TemplateEditPage /></RequireAdmin>} />
+      <Route path="/admin/media" element={<RequireAdmin><MediaPage /></RequireAdmin>} />
+      <Route path="/admin/devices" element={<RequireAdmin><DevicesPage /></RequireAdmin>} />
+      <Route path="/admin/analytics" element={<RequireAdmin><AnalyticsPage /></RequireAdmin>} />
+      <Route path="/admin/ab-test" element={<RequireAdmin><ABTestPage /></RequireAdmin>} />
+      <Route path="/admin/zero-click" element={<RequireAdmin><ZeroClickPage /></RequireAdmin>} />
+      <Route path="/admin/users" element={<RequireAdmin><UsersPage /></RequireAdmin>} />
+      <Route path="/admin/webhooks" element={<RequireAdmin><WebhooksPage /></RequireAdmin>} />
+      <Route path="/admin/audit" element={<RequireAdmin><AuditPage /></RequireAdmin>} />
+      <Route path="/admin/settings" element={<RequireAdmin><SettingsPage /></RequireAdmin>} />
 
       <Route
         path="/member"
@@ -77,7 +99,21 @@ export function App() {
       />
 
       <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
-    </Routes>
+      </Routes>
+    </Suspense>
+  );
+}
+
+/** Shown while a route chunk is being fetched. */
+function RouteFallback() {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-ground">
+      <div className="w-full max-w-xs text-center">
+        <div className="mb-4 flex justify-center"><Brand size={40} /></div>
+        <Skeleton rows={2} />
+        <p className="mt-4 text-[13px] text-ink-2">กำลังโหลด…</p>
+      </div>
+    </div>
   );
 }
 

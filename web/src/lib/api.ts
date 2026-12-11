@@ -99,6 +99,8 @@ export interface User {
   role: string;
   status: string;
   line_id?: string;
+  email?: string;
+  phone?: string;
   created_at?: string;
 }
 

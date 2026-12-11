@@ -392,9 +392,40 @@ func main() {
 	// WebSocket
 	app.Get("/ws/realtime", middleware.Auth(), wsHandler.HandleWebSocket)
 
-	// ========== Admin Dashboard Routes (HTMX) ==========
+	// ========== SPA (React) is the admin panel ==========
+	// /admin/* now redirects to the SPA at /app/admin/*. The HTML routes below
+	// stay registered (they are the fallback if the SPA build is missing) but
+	// GETs are intercepted first by this redirect.
 
-	// Dashboard (auth required)
+	// Path map that keeps old bookmarks and the legacy panel's own links working.
+	adminToApp := func(c fiber.Ctx) error {
+		p := c.Path()
+		switch p {
+		case "/admin", "/admin/", "/admin/dashboard":
+			p = "/admin/dashboard"
+		case "/admin/photos":
+			p = "/admin/media"
+		case "/admin/mobilocate":
+			p = "/admin/devices"
+		case "/admin/audit-log":
+			p = "/admin/audit"
+		}
+		return c.Redirect().To(webui.BasePath + p)
+	}
+
+	if webui.Built() {
+		for _, p := range []string{
+			"/admin", "/admin/", "/admin/dashboard", "/admin/campaigns",
+			"/admin/campaigns/new", "/admin/templates", "/admin/templates/new",
+			"/admin/templates/:slug/edit", "/admin/photos", "/admin/mobilocate",
+			"/admin/analytics", "/admin/zero-click", "/admin/settings",
+			"/admin/audit-log", "/admin/ab-test", "/admin/users", "/admin/webhooks",
+		} {
+			app.Get(p, adminToApp)
+		}
+	}
+
+	// Legacy HTML panel (kept as a fallback and for direct POSTs).
 	dashboard := app.Group("/admin", middleware.Auth())
 
 	// Auth pages (after group — these override group auth)

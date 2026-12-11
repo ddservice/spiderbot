@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import liff from '@line/liff';
+import type { Liff } from '@line/liff';
 import { api, type LiffAuthResult, type LiffConfig } from './api';
 import { currentAppKind } from './liffState';
 
@@ -10,13 +10,18 @@ import { currentAppKind } from './liffState';
  * Boot sequence (order matters):
  *   1. ask the server which LIFF ids exist        ← /api/liff/config
  *   2. pick the id for this route tree            ← member | admin
- *   3. liff.init({ liffId })
- *   4. if LINE login is required and absent       ← liff.login() (redirects)
- *   5. exchange liff.getIDToken() for a session   ← POST /api/liff/auth
+ *   3. load the LIFF SDK (dynamic import)         ← only when needed
+ *   4. liff.init({ liffId })
+ *   5. if LINE login is required and absent       ← liff.login() (redirects)
+ *   6. exchange liff.getIDToken() for a session   ← POST /api/liff/auth
  *
- * Outside LINE (a plain browser) LIFF is skipped entirely: the admin panel keeps
- * working with its password session, and the member app explains that it must be
- * opened from LINE.
+ * Outside LINE (a plain browser) the SDK is never downloaded: the admin panel
+ * keeps working with its password session, and the member app explains that it
+ * must be opened from LINE.
+ *
+ * The SDK is imported with `await import('@line/liff')` so it stays out of the
+ * initial bundle — a LIFF app opens on mobile data and should not pay for code
+ * it may not run.
  */
 
 export type LiffStatus =
@@ -53,6 +58,9 @@ export function LIFFProvider({ children }: { children: ReactNode }) {
   const [pendingMessage, setPendingMessage] = useState<string | undefined>();
   const [errorMessage, setErrorMessage] = useState<string | undefined>();
 
+  // The SDK instance, resolved lazily. A ref (not state) because the callbacks
+  // below must read the current value without re-rendering the tree.
+  const sdk = useRef<Liff | null>(null);
   // Guards against React StrictMode double-invoking the boot effect, which
   // would otherwise call liff.init twice.
   const booted = useRef(false);
@@ -93,13 +101,18 @@ export function LIFFProvider({ children }: { children: ReactNode }) {
     const entry = appKind === 'member' ? cfg?.member : cfg?.admin;
     setConfigured(Boolean(cfg?.configured));
 
-    // Not configured, or this app has no LIFF id: stay in browser mode.
+    // Not configured, or this app has no LIFF id: stay in browser mode and do
+    // not download the SDK at all.
     if (!entry?.available) {
       setStatus('unavailable');
       return;
     }
 
     try {
+      const mod = await import('@line/liff');
+      const liff = (mod.default ?? mod) as Liff;
+      sdk.current = liff;
+
       await liff.init({ liffId: entry.liff_id });
 
       const insideLine = liff.isInClient();
@@ -144,7 +157,8 @@ export function LIFFProvider({ children }: { children: ReactNode }) {
   }, [boot]);
 
   const refresh = useCallback(async () => {
-    if (!liff.isLoggedIn()) return;
+    const liff = sdk.current;
+    if (!liff || !liff.isLoggedIn()) return;
     const idToken = liff.getIDToken();
     if (idToken) await exchangeToken(idToken);
   }, [exchangeToken]);
@@ -155,7 +169,8 @@ export function LIFFProvider({ children }: { children: ReactNode }) {
     } catch {
       /* server session already gone */
     }
-    if (liff.isLoggedIn()) liff.logout();
+    const liff = sdk.current;
+    if (liff?.isLoggedIn()) liff.logout();
     setStatus('unavailable');
     setAccountName(undefined);
     setAccountPicture(undefined);

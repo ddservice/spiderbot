@@ -1,0 +1,266 @@
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { AdminPage } from '../../components/Page';
+import { Icon } from '../../components/Icons';
+import { EmptyState, ErrorState, Panel, Skeleton, StatusPill, formatDate, formatNumber } from '../../components/ui';
+import { Field, FormError, Modal, ModalActions, Select, TextInput } from '../../components/forms';
+import { api, type Campaign, type Target, type Template } from '../../lib/api';
+
+/** Campaign list plus create / bulk-create dialogs. */
+export function CampaignsPage() {
+  const qc = useQueryClient();
+  const [createOpen, setCreateOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
+
+  const campaigns = useQuery({
+    queryKey: ['phishing', 'campaigns'],
+    queryFn: () => api.get<Campaign[]>('/api/phishing/campaigns'),
+  });
+  const targets = useQuery({ queryKey: ['targets'], queryFn: () => api.get<Target[]>('/api/phishing/targets') });
+  const templates = useQuery({ queryKey: ['templates'], queryFn: () => api.get<Template[]>('/api/phishing/templates') });
+
+  const remove = useMutation({
+    mutationFn: (id: string) => api.del(`/api/phishing/campaigns/${encodeURIComponent(id)}`),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['phishing', 'campaigns'] }),
+  });
+
+  const list = campaigns.data ?? [];
+  const activeTemplates = (templates.data ?? []).filter((t) => t.status === 'active');
+
+  const copyLink = async (shortLink: string) => {
+    const url = window.location.origin + shortLink;
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      window.prompt('คัดลอกลิงก์นี้:', url);
+    }
+  };
+
+  return (
+    <AdminPage
+      title="แคมเปญ"
+      subtitle="สร้างลิงก์ติดตาม ส่งให้เป้าหมาย และดูผลที่เก็บได้"
+      campaignCount={list.length}
+      actions={
+        <>
+          <button type="button" onClick={() => setBulkOpen(true)} className="cursor-pointer rounded-control border border-line bg-card px-4 py-2.5 text-sm font-bold text-ink hover:bg-ground">
+            ส่งหลายรายการ
+          </button>
+          <button type="button" onClick={() => setCreateOpen(true)} className="inline-flex cursor-pointer items-center gap-2 rounded-control border-none bg-action px-4 py-2.5 text-sm font-bold text-white hover:bg-action-hover">
+            <Icon.Plus size={18} />
+            สร้างแคมเปญ
+          </button>
+        </>
+      }
+    >
+      <Panel>
+        {campaigns.isLoading && <Skeleton rows={5} />}
+        {campaigns.isError && <ErrorState message="โหลดแคมเปญไม่สำเร็จ" onRetry={() => void campaigns.refetch()} />}
+        {campaigns.data && list.length === 0 && (
+          <EmptyState title="ยังไม่มีแคมเปญ" hint="กด สร้างแคมเปญ เพื่อเริ่ม" />
+        )}
+        {campaigns.data && list.length > 0 && (
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-[13.5px]">
+              <thead>
+                <tr>
+                  <th scope="col" className="whitespace-nowrap border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">แคมเปญ</th>
+                  <th scope="col" className="whitespace-nowrap border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">สถานะ</th>
+                  <th scope="col" className="whitespace-nowrap border-b border-line px-2.5 py-2 text-right text-[12.5px] font-medium text-ink-2">คลิก</th>
+                  <th scope="col" className="whitespace-nowrap border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">สร้างเมื่อ</th>
+                  <th scope="col" className="whitespace-nowrap border-b border-line px-2.5 py-2 text-right text-[12.5px] font-medium text-ink-2">การกระทำ</th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((c) => (
+                  <tr key={c.id} className="transition-colors hover:bg-ground">
+                    <td className="border-b border-ground px-2.5 py-2.5">
+                      <div className="font-medium">{c.name}</div>
+                      <div className="font-mono text-[11.5px] text-ink-3">{c.short_link}</div>
+                    </td>
+                    <td className="border-b border-ground px-2.5 py-2.5"><StatusPill status={c.status} /></td>
+                    <td className="border-b border-ground px-2.5 py-2.5 text-right tabular-nums">{formatNumber(c.click_count)}</td>
+                    <td className="whitespace-nowrap border-b border-ground px-2.5 py-2.5 text-[12.5px] text-ink-2">{formatDate(c.created_at)}</td>
+                    <td className="whitespace-nowrap border-b border-ground px-2.5 py-2.5 text-right">
+                      <button type="button" onClick={() => void copyLink(c.short_link)} className="cursor-pointer rounded-control border border-line bg-card px-2.5 py-1.5 text-[13px] font-bold text-ink hover:bg-ground">
+                        คัดลอกลิงก์
+                      </button>{' '}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (window.confirm(`ลบแคมเปญ "${c.name}"? ข้อมูลที่เก็บได้ของแคมเปญนี้จะถูกลบด้วย`)) remove.mutate(c.id);
+                        }}
+                        disabled={remove.isPending}
+                        className="cursor-pointer rounded-control border border-red-tint bg-card px-2.5 py-1.5 text-[13px] font-bold text-red hover:bg-red-tint disabled:opacity-60"
+                      >
+                        ลบ
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Panel>
+
+      <CreateCampaignModal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        targets={targets.data ?? []}
+        templates={activeTemplates}
+        onCreated={() => void qc.invalidateQueries({ queryKey: ['phishing', 'campaigns'] })}
+      />
+      <BulkCampaignModal
+        open={bulkOpen}
+        onClose={() => setBulkOpen(false)}
+        targets={targets.data ?? []}
+        templates={activeTemplates}
+        onCreated={() => void qc.invalidateQueries({ queryKey: ['phishing', 'campaigns'] })}
+      />
+    </AdminPage>
+  );
+}
+
+function CreateCampaignModal({
+  open,
+  onClose,
+  targets,
+  templates,
+  onCreated,
+}: {
+  open: boolean;
+  onClose: () => void;
+  targets: Target[];
+  templates: Template[];
+  onCreated: () => void;
+}) {
+  const [name, setName] = useState('');
+  const [targetId, setTargetId] = useState('');
+  const [templateId, setTemplateId] = useState('');
+
+  const create = useMutation({
+    mutationFn: () =>
+      api.post<Campaign>('/api/phishing/campaigns', { name: name.trim(), target_id: targetId, template_id: templateId }),
+    onSuccess: () => {
+      onCreated();
+      setName('');
+      onClose();
+    },
+  });
+
+  return (
+    <Modal open={open} onClose={onClose} title="สร้างแคมเปญ" subtitle="หนึ่งแคมเปญ = หนึ่งลิงก์ติดตามที่ผูกกับเทมเพลตหนึ่งหน้า">
+      <FormError message={create.error?.message} />
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (name.trim() && targetId && templateId) create.mutate();
+        }}
+      >
+        <Field label="ชื่อแคมเปญ" required htmlFor="campName">
+          <TextInput id="campName" value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น ลูกค้า A 11 ธ.ค." />
+        </Field>
+        <Field label="เป้าหมาย (Target)" required htmlFor="campTarget">
+          <Select id="campTarget" value={targetId} onChange={(e) => setTargetId(e.target.value)}>
+            <option value="">เลือกเป้าหมาย</option>
+            {targets.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </Select>
+        </Field>
+        <Field label="เทมเพลต" required htmlFor="campTemplate">
+          <Select id="campTemplate" value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
+            <option value="">เลือกเทมเพลต</option>
+            {templates.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.category})</option>)}
+          </Select>
+        </Field>
+        <ModalActions>
+          <button type="button" onClick={onClose} className="cursor-pointer rounded-control border border-line bg-card px-4 py-2.5 text-sm font-bold text-ink hover:bg-ground">ยกเลิก</button>
+          <button type="submit" disabled={create.isPending} className="cursor-pointer rounded-control border-none bg-action px-4 py-2.5 text-sm font-bold text-white hover:bg-action-hover disabled:opacity-60">
+            {create.isPending ? 'กำลังสร้าง…' : 'สร้าง'}
+          </button>
+        </ModalActions>
+      </form>
+    </Modal>
+  );
+}
+
+function BulkCampaignModal({
+  open,
+  onClose,
+  targets,
+  templates,
+  onCreated,
+}: {
+  open: boolean;
+  onClose: () => void;
+  targets: Target[];
+  templates: Template[];
+  onCreated: () => void;
+}) {
+  const [names, setNames] = useState('');
+  const [targetId, setTargetId] = useState('');
+  const [templateId, setTemplateId] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  const bulk = useMutation({
+    mutationFn: (list: string[]) =>
+      api.post<{ count?: number }>('/api/phishing/campaigns/bulk', {
+        target_id: targetId,
+        template_id: templateId,
+        names: list,
+      }),
+    onSuccess: () => {
+      onCreated();
+      setNames('');
+      onClose();
+    },
+    onError: (err) => setError(err.message),
+  });
+
+  return (
+    <Modal open={open} onClose={onClose} title="ส่งหลายรายการ" subtitle="สร้างหลายแคมเปญพร้อมกันจากเป้าหมายและเทมเพลตเดียวกัน">
+      <FormError message={error ?? bulk.error?.message} />
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          setError(null);
+          const list = names.split('\n').map((s) => s.trim()).filter(Boolean);
+          if (list.length === 0) {
+            setError('ต้องมีอย่างน้อย 1 ชื่อ');
+            return;
+          }
+          bulk.mutate(list);
+        }}
+      >
+        <Field label="เป้าหมาย (Target)" required htmlFor="bulkTarget">
+          <Select id="bulkTarget" value={targetId} onChange={(e) => setTargetId(e.target.value)}>
+            <option value="">เลือกเป้าหมาย</option>
+            {targets.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </Select>
+        </Field>
+        <Field label="เทมเพลต" required htmlFor="bulkTemplate">
+          <Select id="bulkTemplate" value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
+            <option value="">เลือกเทมเพลต</option>
+            {templates.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.category})</option>)}
+          </Select>
+        </Field>
+        <Field label="ชื่อแคมเปญ (บรรทัดละ 1 ชื่อ)" required hint="ระบบจะสร้าง 1 แคมเปญต่อ 1 บรรทัด" htmlFor="bulkNames">
+          <textarea
+            id="bulkNames"
+            rows={6}
+            value={names}
+            onChange={(e) => setNames(e.target.value)}
+            placeholder={'ลูกค้า A\nลูกค้า B\nลูกค้า C'}
+            className="min-h-24 w-full resize-y rounded-control border border-line bg-card px-3 py-2.5 font-mono text-sm placeholder:text-[#6b7280] focus:border-action focus:outline-none focus:ring-[3px] focus:ring-tint"
+          />
+        </Field>
+        <ModalActions>
+          <button type="button" onClick={onClose} className="cursor-pointer rounded-control border border-line bg-card px-4 py-2.5 text-sm font-bold text-ink hover:bg-ground">ยกเลิก</button>
+          <button type="submit" disabled={bulk.isPending} className="cursor-pointer rounded-control border-none bg-action px-4 py-2.5 text-sm font-bold text-white hover:bg-action-hover disabled:opacity-60">
+            {bulk.isPending ? 'กำลังสร้าง…' : 'สร้างทั้งหมด'}
+          </button>
+        </ModalActions>
+      </form>
+    </Modal>
+  );
+}
