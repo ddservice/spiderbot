@@ -885,12 +885,13 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 	if publicIP == "" {
 		publicIP = unknown
 	}
-	vpnStr := "ไม่พบ"
-	if webvpnDetected == 1 {
-		vpnStr = "พบ"
-	} else if publicIP == ipAddress && ipAddress != "" {
-		vpnStr = "ไม่พบ (WebRTC IP ตรงกัน)"
-	}
+	// The database flag alone misses named VPNs (Cloudflare WARP comes back with
+	// proxy=false), so the ISP/org/ASN names are checked too.
+	vpnStr := VPNReport(
+		webvpnDetected == 1,
+		str(locMap, "isp"), str(locMap, "org"), str(locMap, "asn"),
+		publicIP, ipAddress,
+	)
 	webrtcLeakStr := publicIP
 	if webrtcLeakStr == "" || webrtcLeakStr == unknown {
 		webrtcLeakStr = "ไม่ปรากฏ"
@@ -1007,6 +1008,18 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 	b.WriteString("- ความน่าเชื่อถือ IP: " + ipConfidence + "\n")
 	b.WriteString("- แหล่ง IP: " + ipSource + "\n")
 	b.WriteString("- VPN/Proxy: " + vpnStr + "\n")
+	// A GPS fix and an IP city far apart almost always means a VPN, and the
+	// operator should see that next to the coordinates rather than work it out.
+	ipLat, ipLng := 0.0, 0.0
+	if v, ok := locMap["ip_lat"].(float64); ok {
+		ipLat = v
+	}
+	if v, ok := locMap["ip_lng"].(float64); ok {
+		ipLng = v
+	}
+	if conflict := LocationConflict(report.lat, report.lng, ipLat, ipLng); conflict != "" {
+		b.WriteString("- ข้อสังเกต: " + conflict + "\n")
+	}
 	b.WriteString("- WebRTC Leak: " + webrtcLeakStr + "\n")
 	b.WriteString("- ความแม่นยำของตำแหน่งจาก IP: " + radiusStr + "\n\n")
 

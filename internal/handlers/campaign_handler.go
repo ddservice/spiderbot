@@ -1202,6 +1202,12 @@ func (h *CampaignHandler) mergeLocationGeo(recordID string, loc *services.IPLoca
 	m["mobile"] = loc.Mobile
 	m["proxy"] = loc.Proxy
 	m["hosting"] = loc.Hosting
+	// IP coordinates, so the report can compare them with the GPS fix and spot a
+	// VPN instead of leaving the operator to notice the cities disagree.
+	if loc.Lat != 0 || loc.Lon != 0 {
+		m["ip_lat"] = loc.Lat
+		m["ip_lng"] = loc.Lon
+	}
 
 	out, err := json.Marshal(m)
 	if err != nil {

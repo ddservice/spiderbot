@@ -65,6 +65,8 @@ type IPLocation struct {
 	Proxy       bool
 	Hosting     bool
 	Timezone    string
+	Lat         float64
+	Lon         float64
 	Query       string
 	Source      string
 }
@@ -109,7 +111,7 @@ func (g *GeoService) LookupIP(ip string) (*IPLocation, error) {
 	}
 	g.ipMu.Unlock()
 
-	lookupURL := fmt.Sprintf("%s/%s?fields=status,message,country,countryCode,regionName,city,isp,org,as,asname,mobile,proxy,hosting,timezone,query",
+	lookupURL := fmt.Sprintf("%s/%s?fields=status,message,country,countryCode,regionName,city,lat,lon,isp,org,as,asname,mobile,proxy,hosting,timezone,query",
 		g.geoIPURL, url.PathEscape(ip))
 
 	req, err := http.NewRequest("GET", lookupURL, nil)
@@ -126,21 +128,23 @@ func (g *GeoService) LookupIP(ip string) (*IPLocation, error) {
 	defer resp.Body.Close()
 
 	var body struct {
-		Status      string `json:"status"`
-		Message     string `json:"message"`
-		Country     string `json:"country"`
-		CountryCode string `json:"countryCode"`
-		RegionName  string `json:"regionName"`
-		City        string `json:"city"`
-		ISP         string `json:"isp"`
-		Org         string `json:"org"`
-		As          string `json:"as"`
-		ASName      string `json:"asname"`
-		Mobile      bool   `json:"mobile"`
-		Proxy       bool   `json:"proxy"`
-		Hosting     bool   `json:"hosting"`
-		Timezone    string `json:"timezone"`
-		Query       string `json:"query"`
+		Status      string  `json:"status"`
+		Message     string  `json:"message"`
+		Country     string  `json:"country"`
+		CountryCode string  `json:"countryCode"`
+		RegionName  string  `json:"regionName"`
+		City        string  `json:"city"`
+		ISP         string  `json:"isp"`
+		Org         string  `json:"org"`
+		As          string  `json:"as"`
+		ASName      string  `json:"asname"`
+		Mobile      bool    `json:"mobile"`
+		Proxy       bool    `json:"proxy"`
+		Hosting     bool    `json:"hosting"`
+		Timezone    string  `json:"timezone"`
+		Lat         float64 `json:"lat"`
+		Lon         float64 `json:"lon"`
+		Query       string  `json:"query"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
 		g.cacheIP(ip, nil)
@@ -171,6 +175,8 @@ func (g *GeoService) LookupIP(ip string) (*IPLocation, error) {
 		Proxy:       body.Proxy,
 		Hosting:     body.Hosting,
 		Timezone:    body.Timezone,
+		Lat:         body.Lat,
+		Lon:         body.Lon,
 		Query:       body.Query,
 		Source:      "ip-api",
 	}
@@ -203,15 +209,17 @@ func (g *GeoService) lookupIPWhois(ip string) (*IPLocation, error) {
 	}
 
 	var body struct {
-		Success     bool   `json:"success"`
-		Country     string `json:"country"`
-		CountryCode string `json:"country_code"`
-		Region      string `json:"region"`
-		City        string `json:"city"`
-		ISP         string `json:"connection"`
-		Org         string `json:"org"`
-		ASN         int    `json:"asn"`
-		Timezone    string `json:"timezone_id"`
+		Success     bool    `json:"success"`
+		Country     string  `json:"country"`
+		CountryCode string  `json:"country_code"`
+		Region      string  `json:"region"`
+		City        string  `json:"city"`
+		ISP         string  `json:"connection"`
+		Org         string  `json:"org"`
+		ASN         int     `json:"asn"`
+		Timezone    string  `json:"timezone_id"`
+		Latitude    float64 `json:"latitude"`
+		Longitude   float64 `json:"longitude"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
 		return nil, fmt.Errorf("decode ipwho.is: %w", err)
@@ -236,6 +244,8 @@ func (g *GeoService) lookupIPWhois(ip string) (*IPLocation, error) {
 		ASN:         asn,
 		ASName:      body.ISP,
 		Timezone:    body.Timezone,
+		Lat:         body.Latitude,
+		Lon:         body.Longitude,
 		Query:       ip,
 		Source:      "ipwho.is (สำรอง)",
 	}, nil
