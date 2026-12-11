@@ -1,0 +1,122 @@
+/* ==========================================================================
+   SPIDER-BOT — design tokens + base
+   Ported from the admin design system (see DESIGN.md at the repo root).
+   Tailwind 4 reads @theme, so utilities like bg-ground / text-ink-2 /
+   bg-brand exist without a JS config file.
+   ========================================================================== */
+
+@import "tailwindcss";
+
+@theme {
+  --color-ground: #f7f8fa;
+  --color-card: #ffffff;
+  --color-ink: #191c1a;
+  --color-ink-2: #5c6366;
+  --color-ink-3: #8a9194;
+
+  --color-brand: #06c755;
+  --color-action: #027a36;
+  --color-action-hover: #026a2e;
+  --color-tint: #e6f7ed;
+
+  --color-amber: #b45309;
+  --color-amber-tint: #fef3c7;
+  --color-red: #b91c1c;
+  --color-red-tint: #fee2e2;
+  --color-blue: #1d4ed8;
+  --color-blue-tint: #dbeafe;
+  --color-purple: #6d28d9;
+  --color-purple-tint: #ede9fe;
+  --color-gray-tint: #eef0f1;
+
+  --color-line: #e3e6e8;
+  --color-line-strong: #c9ced2;
+
+  --radius-card: 12px;
+  --radius-control: 8px;
+
+  --shadow-card: 0 1px 3px rgba(16, 24, 32, .08), 0 1px 2px rgba(16, 24, 32, .06);
+  --shadow-lift: 0 4px 12px rgba(16, 24, 32, .10), 0 2px 4px rgba(16, 24, 32, .06);
+
+  --font-sans: "Noto Sans Thai", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-ground text-ink font-sans antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::selection {
+    background: var(--color-tint);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-action);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  input,
+  textarea,
+  select {
+    caret-color: var(--color-action);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}
+
+/* Read-receipt draw-in: the one authored moment of this product. */
+@keyframes receipt-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes fresh-row {
+  0% {
+    background-color: var(--color-tint);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@utility receipt-draw {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: receipt-draw .7s cubic-bezier(.16, 1, .3, 1) forwards;
+}
+
+@utility row-fresh {
+  animation: fresh-row 2.4s ease-out;
+}
+
+@utility skeleton {
+  background: linear-gradient(90deg, var(--color-gray-tint) 25%, #f6f7f8 50%, var(--color-gray-tint) 75%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.4s infinite;
+  border-radius: 6px;
+}

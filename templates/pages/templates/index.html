@@ -1,98 +1,133 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="th">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#3B82F6">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="SPIDER-BOT">
+  <meta name="theme-color" content="#06c755">
   <link rel="manifest" href="/manifest.json">
   <link rel="apple-touch-icon" href="/static/img/icon-192.png">
-  <title>Templates - SPIDER-BOT v5</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <title>Templates · SPIDER-BOT v5</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/app.css">
 </head>
-<body class="bg-gray-100 text-gray-900">
-  <div class="flex min-h-screen">
-    <aside class="w-64 bg-gray-900 text-white fixed h-full overflow-y-auto">
-      <div class="p-6">
-        <h1 class="text-2xl font-bold text-blue-400">🕷️ SPIDER-BOT</h1>
-        <p class="text-xs text-gray-400 mt-1">v5.0 Admin Panel</p>
-      </div>
-      <nav class="mt-4">
-        <a href="/admin/dashboard" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📊</span> Dashboard</a>
-        <a href="/admin/campaigns" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🎣</span> Campaigns</a>
-        <a href="/admin/ab-test" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🔬</span> A/B Testing</a>
-        <a href="/admin/zero-click" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">👆</span> Zero Click</a>
-        <a href="/admin/templates" class="flex items-center px-6 py-3 bg-blue-600 text-white"><span class="mr-3">📄</span> Templates</a>
-        <a href="/admin/photos" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🖼️</span> Photos</a>
-        <a href="/admin/mobilocate" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📍</span> MobiLocate</a>
-        <a href="/admin/analytics" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📈</span> Analytics</a>
-        <a href="/admin/settings" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">⚙️</span> Settings</a>
-        <a href="/admin/users" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">👥</span> Users</a>
-        <a href="/admin/webhooks" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🔗</span> Webhooks</a>
-      </nav>
-    </aside>
+<body>
+  <script src="/static/js/shell.js"></script>
+  <script>SB.renderShell('templates');</script>
 
-    <main class="ml-64 flex-1 p-8">
-      <div class="mb-8 flex justify-between items-center">
-        <div>
-          <h2 class="text-3xl font-bold text-gray-800">Templates</h2>
-          <p class="text-gray-600 mt-1">จัดการเทมเพลต phishing</p>
-        </div>
-        <a href="/admin/templates/new" class="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium">+ New Template</a>
+  <main class="main">
+    <div class="page-head">
+      <div>
+        <h1>เทมเพลต</h1>
+        <p class="page-sub">หน้าเว็บที่เหยื่อเห็นเมื่อเปิดลิงก์ — แก้ไขและจัดการเวอร์ชัน</p>
       </div>
+      <div class="page-actions">
+        <a class="btn btn-primary" href="/admin/templates/new" id="newTemplateBtn">สร้างเทมเพลต</a>
+      </div>
+    </div>
 
-      <div id="templatesList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        <div class="col-span-full text-center py-8 text-gray-500">Loading templates...</div>
-      </div>
-    </main>
-  </div>
+    <div class="mb-4 flex gap-2 items-center">
+      <input class="input" id="searchBox" type="text" placeholder="ค้นหาชื่อหรือหมวด…" style="max-width:320px" autocomplete="off">
+      <select class="input" id="categoryFilter" style="max-width:200px">
+        <option value="">ทุกหมวด</option>
+      </select>
+      <span class="small muted" id="countLabel"></span>
+    </div>
+
+    <div id="templatesList" class="grid-cards">
+      <div class="card"><div class="skeleton" style="width:60%"></div><div class="skeleton" style="width:40%;margin-top:10px"></div></div>
+      <div class="card"><div class="skeleton" style="width:70%"></div><div class="skeleton" style="width:35%;margin-top:10px"></div></div>
+    </div>
+  </main>
 
   <script>
-let token = document.cookie.match(/jwt_token=([^;]+)/);
-token = token ? token[1] : '';
-const headers = token ? { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+    (function () {
+      'use strict';
+      var ALL = [];
 
-async function loadTemplates() {
-  try {
-    const res = await fetch('/api/phishing/templates', { headers });
-    const data = await res.json();
-    if (!data.success || !data.data) return;
-    const list = document.getElementById('templatesList');
-    if (data.data.length === 0) {
-      list.innerHTML = '<div class="col-span-full text-center py-8 text-gray-500">No templates yet. Create your first template!</div>';
-      return;
-    }
-    list.innerHTML = data.data.map(t => `
-      <div class="bg-white rounded-lg shadow hover:shadow-lg transition-shadow">
-        <div class="p-6">
-          <h3 class="font-semibold text-gray-800 mb-2">${t.name}</h3>
-          <p class="text-sm text-gray-500">Category: ${t.category}</p>
-          <p class="text-xs text-gray-400 mt-1">Version: ${t.version || 1}</p>
-          <div class="mt-4 flex gap-2">
-            <a href="/admin/templates/${t.slug}/edit" class="flex-1 text-center px-3 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 text-sm">Edit</a>
-            <button onclick="deleteTemplate('${t.slug}')" class="px-3 py-2 bg-red-600 text-white rounded hover:bg-red-700 text-sm">Delete</button>
-          </div>
-        </div>
-      </div>
-    `).join('');
-  } catch (e) { console.error(e); }
-}
+      function render() {
+        var q = (document.getElementById('searchBox').value || '').toLowerCase().trim();
+        var cat = document.getElementById('categoryFilter').value;
+        var list = ALL.filter(function (t) {
+          var okCat = !cat || t.category === cat;
+          var okQ = !q || (t.name || '').toLowerCase().indexOf(q) >= 0 ||
+                    (t.slug || '').toLowerCase().indexOf(q) >= 0 ||
+                    (t.category || '').toLowerCase().indexOf(q) >= 0;
+          return okCat && okQ;
+        });
 
-async function deleteTemplate(slug) {
-  if (!confirm('Delete template "' + slug + '"?')) return;
-  try {
-    await fetch('/api/phishing/templates/' + slug, { method: 'DELETE', headers });
-    loadTemplates();
-  } catch (e) { alert('Failed: ' + e.message); }
-}
+        var host = document.getElementById('templatesList');
+        document.getElementById('countLabel').textContent =
+          list.length + ' จาก ' + ALL.length + ' เทมเพลต';
 
-loadTemplates();
-</script>
+        if (list.length === 0) {
+          host.innerHTML = '<div class="card"><div class="empty">' +
+            (ALL.length === 0 ? 'ยังไม่มีเทมเพลต — <a href="/admin/templates/new">สร้างเทมเพลตแรก</a>' : 'ไม่พบเทมเพลตที่ตรงกับเงื่อนไข') +
+            '</div></div>';
+          return;
+        }
+
+        host.innerHTML = list.map(function (t) {
+          return '<article class="card">' +
+            '<h2 class="card-title truncate" title="' + SB.escapeHtml(t.name) + '">' + SB.escapeHtml(t.name) + '</h2>' +
+            '<p class="card-meta">' +
+              '<span class="pill pill-muted">' + SB.escapeHtml(t.category || 'ไม่ระบุ') + '</span> ' +
+              (t.status === 'active' ? '<span class="pill pill-active">ใช้งาน</span>' : SB.statusPill(t.status)) +
+            '</p>' +
+            '<p class="small muted">เวอร์ชัน ' + SB.fmtNum(t.version || 1) + '</p>' +
+            '<div class="card-actions">' +
+              '<a class="btn btn-secondary btn-sm" href="/admin/templates/' + encodeURIComponent(t.slug) + '/edit">แก้ไข</a>' +
+              '<button class="btn btn-danger btn-sm" data-slug="' + SB.escapeHtml(t.slug) + '">ลบ</button>' +
+            '</div></article>';
+        }).join('');
+
+        Array.prototype.forEach.call(host.querySelectorAll('[data-slug]'), function (btn) {
+          btn.addEventListener('click', function () { removeTemplate(btn.getAttribute('data-slug')); });
+        });
+      }
+
+      function fillCategories() {
+        var seen = {};
+        ALL.forEach(function (t) { if (t.category) seen[t.category] = 1; });
+        var sel = document.getElementById('categoryFilter');
+        Object.keys(seen).sort().forEach(function (c) {
+          var opt = document.createElement('option');
+          opt.value = c;
+          opt.textContent = c;
+          sel.appendChild(opt);
+        });
+      }
+
+      function load() {
+        SB.api('/api/phishing/templates').then(function (r) {
+          if (!r.ok || !r.body.success) throw new Error('โหลดไม่สำเร็จ');
+          ALL = r.body.data || [];
+          fillCategories();
+          render();
+        }).catch(function () {
+          document.getElementById('templatesList').innerHTML =
+            '<div class="card"><div class="empty">โหลดเทมเพลตไม่สำเร็จ ' +
+            '<button class="retry" id="retryBtn">ลองใหม่</button></div></div>';
+          var b = document.getElementById('retryBtn');
+          if (b) b.addEventListener('click', load);
+        });
+      }
+
+      function removeTemplate(slug) {
+        if (!window.confirm('ลบเทมเพลต "' + slug + '" ?\n\nแคมเปญที่ใช้เทมเพลตนี้อยู่จะแสดงหน้าเริ่มต้นแทน')) return;
+        SB.api('/api/phishing/templates/' + encodeURIComponent(slug), { method: 'DELETE' })
+          .then(function (r) {
+            if (!r.body.success) { window.alert(r.body.error || 'ลบไม่สำเร็จ'); return; }
+            load();
+          })
+          .catch(function () { window.alert('ลบไม่สำเร็จ — ลองใหม่อีกครั้ง'); });
+      }
+
+      document.getElementById('searchBox').addEventListener('input', render);
+      document.getElementById('categoryFilter').addEventListener('change', render);
+      load();
+    })();
+  </script>
 </body>
-<script>
-if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/static/js/service-worker.js').then(() => console.log('SW registered')).catch(err => console.log('SW failed:', err)); }
-if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
-</script>
 </html>

@@ -1,103 +1,147 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="th">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#3B82F6">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="SPIDER-BOT">
+  <meta name="theme-color" content="#06c755">
   <link rel="manifest" href="/manifest.json">
   <link rel="apple-touch-icon" href="/static/img/icon-192.png">
-  <title>Zero Click - SPIDER-BOT v5</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <title>Zero-Click · SPIDER-BOT v5</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/app.css">
 </head>
-<body class="bg-gray-100 text-gray-900">
-  <div class="flex min-h-screen">
-  <aside class="w-64 bg-gray-900 text-white fixed h-full overflow-y-auto">
-    <div class="p-6">
-      <h1 class="text-2xl font-bold text-blue-400">SPIDER-BOT</h1>
-      <p class="text-xs text-gray-400 mt-1">v5.0 Admin Panel</p>
+<body>
+  <script src="/static/js/shell.js"></script>
+  <script>SB.renderShell('zeroclick');</script>
+
+  <main class="main">
+    <div class="page-head">
+      <div>
+        <h1>Zero-Click</h1>
+        <p class="page-sub">ส่งภาพหรือลิงก์ผ่าน LINE, SMS, Telegram แล้ววัดผลด้วย pixel และคลิก</p>
+      </div>
+      <div class="page-actions">
+        <a class="btn btn-primary" href="/admin/campaigns/new">สร้าง Zero-Click</a>
+      </div>
     </div>
-    <nav class="mt-4">
-      <a href="/admin/dashboard" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📊</span> Dashboard</a>
-      <a href="/admin/campaigns" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🎣</span> Campaigns</a>
-      <a href="/admin/ab-test" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🔬</span> A/B Testing</a>
-      <a href="/admin/zero-click" class="flex items-center px-6 py-3 bg-blue-600 text-white"><span class="mr-3">👆</span> Zero Click</a>
-      <a href="/admin/templates" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📄</span> Templates</a>
-      <a href="/admin/photos" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🖼️</span> Photos</a>
-      <a href="/admin/mobilocate" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📍</span> MobiLocate</a>
-      <a href="/admin/analytics" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📈</span> Analytics</a>
-      <a href="/admin/settings" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">⚙️</span> Settings</a>
-      <a href="/admin/users" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">👥</span> Users</a>
-      <a href="/admin/webhooks" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🔗</span> Webhooks</a>
-    </nav>
-  </aside>
-    <main class="ml-64 flex-1 p-8">
-      <div class="mb-8">
-        <h2 class="text-3xl font-bold text-gray-800">Zero Click</h2>
-        <p class="text-gray-600 mt-1">สร้าง Zero Click campaigns (ส่งภาพผ่าน LINE/SMS/Telegram)</p>
-      </div>
-      <div class="flex gap-3 mb-6">
-        <button onclick="openNewZeroClickModal()" class="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium">+ New Zero Click</button>
-      </div>
-      <div class="bg-white rounded-lg shadow overflow-hidden">
-        <table class="min-w-full">
-          <thead class="bg-gray-50">
+
+    <div class="stats" aria-label="สรุป Zero-Click">
+      <div class="stat"><div class="stat-label">แคมเปญ</div><div class="stat-value loading" id="zCampaigns">—</div><div class="stat-note">ทั้งหมด</div></div>
+      <div class="stat"><div class="stat-label">Pixel ที่ถูกโหลด</div><div class="stat-value loading" id="zPixels">—</div><div class="stat-note">สัญญาณว่าแอปโหลดภาพ</div></div>
+      <div class="stat"><div class="stat-label">คลิก</div><div class="stat-value loading" id="zClicks">—</div><div class="stat-note">ผู้รับแตะภาพหรือลิงก์</div></div>
+      <div class="stat"><div class="stat-label">แชร์ต่อ</div><div class="stat-value loading" id="zShares">—</div><div class="stat-note">จำนวนครั้งที่ถูกส่งต่อ</div></div>
+    </div>
+
+    <section class="panel" style="padding:0;overflow:hidden">
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
             <tr>
-              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Name</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Channel</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Pixel/Click</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
+              <th scope="col">ชื่อ</th>
+              <th scope="col">ช่องทาง</th>
+              <th scope="col" class="num">Pixel</th>
+              <th scope="col" class="num">คลิก</th>
+              <th scope="col" class="num">แชร์</th>
+              <th scope="col">สถานะ</th>
+              <th scope="col" class="text-right">การกระทำ</th>
             </tr>
           </thead>
-          <tbody id="zeroClickTable" class="divide-y divide-gray-200">
-            <tr><td colspan="5" class="px-6 py-8 text-center text-gray-500">Loading...</td></tr>
+          <tbody id="zeroClickTable">
+            <tr><td colspan="7"><div class="skeleton" style="width:55%"></div></td></tr>
+            <tr><td colspan="7"><div class="skeleton" style="width:42%"></div></td></tr>
           </tbody>
         </table>
       </div>
-    </main>
-  </div>
-<script>
-let token = document.cookie.match(/jwt_token=([^;]+)/);
-token = token ? token[1] : '';
-const headers = token ? { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+    </section>
+  </main>
 
-async function loadZeroClicks() {
-  try {
-    const res = await fetch('/api/zero-click/campaigns', { headers });
-    const data = await res.json();
-    if (!data.success) return;
-    const tbody = document.getElementById('zeroClickTable');
-    if (data.data.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-8 text-center text-gray-500">No Zero Click campaigns yet.</td></tr>';
-      return;
-    }
-    tbody.innerHTML = data.data.map(c => 
-      `<tr class="hover:bg-gray-50">
-        <td class="px-6 py-4 font-medium">${c.name}</td>
-        <td class="px-6 py-4"><span class="px-2 py-1 rounded-full text-xs font-medium ${c.channel === 'line' ? 'bg-green-100 text-green-800' : c.channel === 'sms' ? 'bg-blue-100 text-blue-800' : 'bg-purple-100 text-purple-800'}">${c.channel}</span></td>
-        <td class="px-6 py-4">${c.pixel_count || 0} / ${c.click_count || 0}</td>
-        <td class="px-6 py-4"><span class="px-2 py-1 rounded-full text-xs font-medium ${c.status === 'active' ? 'bg-green-100 text-green-800' : c.status === 'expired' ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-800'}">${c.status}</span></td>
-        <td class="px-6 py-4"><button onclick="deleteZeroClick('${c.id}')" class="text-red-600 hover:underline">Delete</button></td>
-      </tr>`
-    ).join('');
-  } catch (e) { console.error(e); }
-}
+  <script>
+    (function () {
+      'use strict';
 
-async function deleteZeroClick(id) {
-  if (!confirm('Delete?')) return;
-  try { await fetch('/api/zero-click/campaigns/' + id, { method: 'DELETE', headers }); loadZeroClicks(); } catch (e) { alert('Failed: ' + e.message); }
-}
+      var CHANNEL = {
+        line: ['pill-line', 'LINE'],
+        sms: ['pill-sms', 'SMS'],
+        telegram: ['pill-telegram', 'Telegram']
+      };
 
-function openNewZeroClickModal() { document.location.href = '/admin/campaigns/new'; }
-loadZeroClicks();
-</script>
+      function channelPill(ch) {
+        var v = CHANNEL[String(ch || '').toLowerCase()] || ['pill-muted', ch || 'ไม่ทราบ'];
+        return '<span class="pill ' + v[0] + '">' + SB.escapeHtml(v[1]) + '</span>';
+      }
 
-<script>
-if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/static/js/service-worker.js').then(() => console.log('SW registered')).catch(err => console.log('SW failed:', err)); }
-if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
-</script>
+      function setStat(id, val) {
+        var el = document.getElementById(id);
+        el.textContent = SB.fmtNum(val || 0);
+        el.classList.remove('loading');
+      }
+
+      function load() {
+        var tbody = document.getElementById('zeroClickTable');
+        SB.api('/api/zero-click/campaigns').then(function (r) {
+          if (!r.ok || !r.body.success) throw new Error('load');
+          var list = r.body.data || [];
+
+          var pixels = 0, clicks = 0, shares = 0;
+          list.forEach(function (c) {
+            pixels += c.pixel_count || 0;
+            clicks += c.click_count || 0;
+            shares += c.share_count || 0;
+          });
+          setStat('zCampaigns', list.length);
+          setStat('zPixels', pixels);
+          setStat('zClicks', clicks);
+          setStat('zShares', shares);
+
+          if (list.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7"><div class="empty">ยังไม่มีแคมเปญ Zero-Click ' +
+              '<a href="/admin/campaigns/new">สร้างแคมเปญแรก</a></div></td></tr>';
+            return;
+          }
+
+          tbody.innerHTML = list.map(function (c) {
+            return '<tr>' +
+              '<td><strong>' + SB.escapeHtml(c.name) + '</strong></td>' +
+              '<td>' + channelPill(c.channel) + '</td>' +
+              '<td class="num">' + SB.fmtNum(c.pixel_count || 0) + '</td>' +
+              '<td class="num">' + SB.fmtNum(c.click_count || 0) + '</td>' +
+              '<td class="num">' + SB.fmtNum(c.share_count || 0) + '</td>' +
+              '<td>' + SB.statusPill(c.status) + '</td>' +
+              '<td class="text-right">' +
+                '<button type="button" class="btn btn-danger btn-sm" data-del="' + SB.escapeHtml(c.id) + '">ลบ</button>' +
+              '</td></tr>';
+          }).join('');
+
+          Array.prototype.forEach.call(tbody.querySelectorAll('[data-del]'), function (b) {
+            b.addEventListener('click', function () { remove(b.getAttribute('data-del')); });
+          });
+        }).catch(function () {
+          tbody.innerHTML = '<tr><td colspan="7"><div class="empty">โหลดแคมเปญไม่สำเร็จ ' +
+            '<button class="retry" id="retryBtn">ลองใหม่</button></div></td></tr>';
+          var b = document.getElementById('retryBtn');
+          if (b) b.addEventListener('click', load);
+          ['zCampaigns', 'zPixels', 'zClicks', 'zShares'].forEach(function (id) {
+            var el = document.getElementById(id);
+            el.textContent = '—';
+            el.classList.remove('loading');
+          });
+        });
+      }
+
+      function remove(id) {
+        if (!window.confirm('ลบแคมเปญ Zero-Click นี้? การวัดผลของแคมเปญนี้จะหยุดลง')) return;
+        SB.api('/api/zero-click/campaigns/' + encodeURIComponent(id), { method: 'DELETE' })
+          .then(function (r) {
+            if (!r.ok || !r.body.success) { window.alert('ลบไม่สำเร็จ: ' + (r.body.error || '')); return; }
+            load();
+          })
+          .catch(function () { window.alert('ลบไม่สำเร็จ เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'); });
+      }
+
+      load();
+    })();
+  </script>
 </body>
 </html>

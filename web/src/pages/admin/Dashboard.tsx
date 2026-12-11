@@ -1,0 +1,323 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { Shell } from '../../components/Shell';
+import { ADMIN_NAV, ADMIN_TABS } from '../../components/nav';
+import { Icon } from '../../components/Icons';
+import {
+  Alert,
+  EmptyState,
+  ErrorState,
+  Panel,
+  ReadReceipt,
+  Skeleton,
+  StatusPill,
+  formatDate,
+  formatNumber,
+  formatTime,
+} from '../../components/ui';
+import { api, type Campaign, type DashboardStats, type LineHealth, type RealtimeRecord } from '../../lib/api';
+import { useLogout } from '../../lib/auth';
+import { useLiff } from '../../lib/liff';
+
+/**
+ * Admin dashboard: campaign status and the latest hits at a glance.
+ *
+ * Live hits arrive over SSE (/api/analytics/realtime). EventSource authenticates
+ * with the cookie automatically, so no header juggling is needed. Rows that
+ * arrive after the first payload flash once; the first payload does not, or a
+ * fresh page would light up entirely.
+ */
+export function DashboardPage() {
+  const logout = useLogout();
+  const liff = useLiff();
+  const [records, setRecords] = useState<RealtimeRecord[]>([]);
+  const [feedState, setFeedState] = useState<'connecting' | 'live' | 'down'>('connecting');
+  const [feedCount, setFeedCount] = useState(0);
+  const [freshIds, setFreshIds] = useState<Set<string>>(new Set());
+  const seen = useRef<Set<string>>(new Set());
+  const firstPayload = useRef(true);
+  const campaignNames = useRef<Record<string, string>>({});
+
+  const stats = useQuery({
+    queryKey: ['admin', 'dashboard'],
+    queryFn: () => api.get<DashboardStats>('/api/admin/dashboard'),
+  });
+
+  const overview = useQuery({
+    queryKey: ['analytics', 'campaigns'],
+    queryFn: () => api.get<DashboardStats>('/api/analytics/campaigns'),
+  });
+
+  const campaigns = useQuery({
+    queryKey: ['phishing', 'campaigns'],
+    queryFn: () => api.get<Campaign[]>('/api/phishing/campaigns'),
+  });
+
+  const lineHealth = useQuery({
+    queryKey: ['line', 'health'],
+    queryFn: () => api.get<LineHealth>('/api/line/health'),
+    retry: false,
+  });
+
+  // Latest hits: SSE with automatic reconnect.
+  useEffect(() => {
+    if (typeof EventSource === 'undefined') {
+      setFeedState('down');
+      return;
+    }
+
+    let es: EventSource | null = new EventSource('/api/analytics/realtime');
+
+    const handle = (event: MessageEvent) => {
+      try {
+        const payload = JSON.parse(event.data) as { count?: number; records?: RealtimeRecord[] };
+        const incoming = payload.records ?? [];
+        setFeedCount(payload.count ?? incoming.length);
+        setFeedState('live');
+
+        const isFirst = firstPayload.current;
+        firstPayload.current = false;
+
+        const added: RealtimeRecord[] = [];
+        for (const rec of incoming) {
+          if (seen.current.has(rec.id)) continue;
+          seen.current.add(rec.id);
+          added.push(rec);
+        }
+        if (added.length === 0) return;
+
+        setRecords((prev) => [...added.reverse(), ...prev].slice(0, 20));
+        if (!isFirst) {
+          setFreshIds(new Set(added.map((r) => r.id)));
+          window.setTimeout(() => setFreshIds(new Set()), 2500);
+        }
+      } catch {
+        /* malformed payload: ignore */
+      }
+    };
+
+    es.addEventListener('message', handle);
+    es.onerror = () => setFeedState('down');
+
+    return () => {
+      es?.removeEventListener('message', handle);
+      es?.close();
+      es = null;
+    };
+  }, []);
+
+  // Cache campaign names for the feed rows.
+  useEffect(() => {
+    if (!campaigns.data) return;
+    const map: Record<string, string> = {};
+    for (const c of campaigns.data) map[c.id] = c.name;
+    campaignNames.current = map;
+  }, [campaigns.data]);
+
+  const hasGps = (raw?: string) => Boolean(raw && raw !== '{}' && raw !== 'null');
+
+  return (
+    <Shell
+      groups={ADMIN_NAV}
+      tabs={ADMIN_TABS}
+      brandSub="แผงควบคุมผู้ดูแลระบบ"
+      campaignCount={overview.data?.total_campaigns}
+      accountName={liff.accountName}
+      onLogout={() => void logout()}
+    >
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="m-0 mb-1 text-[24px] font-bold tracking-[-0.02em]">แดชบอร์ด</h1>
+          <p className="m-0 text-[13.5px] text-ink-2">ภาพรวมระบบและเหตุการณ์ล่าสุด</p>
+        </div>
+        <div className="flex flex-wrap gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              void stats.refetch();
+              void overview.refetch();
+              void campaigns.refetch();
+            }}
+            className="inline-flex cursor-pointer items-center gap-2 rounded-control border border-line bg-card px-4 py-2.5 text-sm font-bold text-ink transition-colors hover:border-line-strong hover:bg-ground"
+          >
+            <Icon.Refresh size={18} />
+            รีเฟรช
+          </button>
+          <Link
+            to="/admin/campaigns"
+            className="inline-flex items-center gap-2 rounded-control bg-action px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-action-hover hover:no-underline"
+          >
+            <Icon.Plus size={18} />
+            สร้างแคมเปญ
+          </Link>
+        </div>
+      </div>
+
+      {lineHealth.data && !lineHealth.data.line_configured && (
+        <Alert>
+          LINE ยังไม่ได้ตั้งค่า การแจ้งเตือนจะยังทำงานไม่ครบ{' '}
+          <Link to="/admin/settings" className="font-bold text-amber underline">
+            ไปตั้งค่า
+          </Link>
+        </Alert>
+      )}
+
+      {/* Stats */}
+      <section aria-label="สถิติรวม" className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+        <StatCard label="แคมเปญทั้งหมด" note="แคมเปญที่สร้างในระบบ" q={overview} pick={(d) => formatNumber(d.total_campaigns)} />
+        <StatCard label="คลิกทั้งหมด" note="จำนวนครั้งที่เหยื่อเปิดลิงก์" q={overview} pick={(d) => formatNumber(d.total_clicks)} />
+        <StatCard label="เซสชันที่ใช้งาน" note="MobiLocate ที่เชื่อมต่ออยู่" q={stats} pick={(d) => formatNumber(d.active_sessions)} />
+        <StatCard
+          label="อัตราแปลงผล"
+          note="เฉลี่ยต่อแคมเปญ"
+          q={overview}
+          pick={(d) => `${(d.avg_conversion ?? 0).toFixed(1)}%`}
+        />
+      </section>
+
+      <div className="mb-6 grid grid-cols-1 gap-5 lg:grid-cols-[1.2fr_1fr]">
+        {/* Campaigns */}
+        <Panel
+          title="แคมเปญล่าสุด"
+          subtitle="5 รายการล่าสุด"
+          action={
+            <Link to="/admin/campaigns" className="text-[13px] font-bold text-action">
+              ดูทั้งหมด →
+            </Link>
+          }
+        >
+          {campaigns.isLoading && <Skeleton rows={4} />}
+          {campaigns.isError && (
+            <ErrorState message="โหลดแคมเปญไม่สำเร็จ" onRetry={() => void campaigns.refetch()} />
+          )}
+          {campaigns.data && campaigns.data.length === 0 && (
+            <EmptyState
+              title="ยังไม่มีแคมเปญ"
+              hint="สร้างแคมเปญแรกเพื่อเริ่มเก็บข้อมูล"
+              action={
+                <Link to="/admin/campaigns" className="font-bold text-action">
+                  สร้างแคมเปญ
+                </Link>
+              }
+            />
+          )}
+          {campaigns.data && campaigns.data.length > 0 && (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-[13.5px]">
+                <thead>
+                  <tr>
+                    <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">ชื่อ</th>
+                    <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">สถานะ</th>
+                    <th scope="col" className="border-b border-line px-2.5 py-2 text-right text-[12.5px] font-medium text-ink-2">คลิก</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {campaigns.data.slice(0, 5).map((c) => (
+                    <tr key={c.id} className="transition-colors hover:bg-ground">
+                      <td className="border-b border-ground px-2.5 py-2.5">
+                        <div className="font-medium">{c.name}</div>
+                        <div className="font-mono text-[11.5px] text-ink-3">{c.short_link}</div>
+                      </td>
+                      <td className="border-b border-ground px-2.5 py-2.5"><StatusPill status={c.status} /></td>
+                      <td className="border-b border-ground px-2.5 py-2.5 text-right tabular-nums">{formatNumber(c.click_count)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Panel>
+
+        {/* Live hits */}
+        <Panel title="เหตุการณ์สด" subtitle="hit ใน 5 นาทีที่ผ่านมา อัปเดตอัตโนมัติ">
+          <div className="flex max-h-[420px] flex-col gap-0.5 overflow-y-auto">
+            {records.length === 0 && (
+              <EmptyState
+                title={feedState === 'down' ? 'การเชื่อมต่อหลุด กำลังลองใหม่…' : 'ยังไม่มี hit ใน 5 นาทีที่ผ่านมา'}
+                hint={feedState === 'down' ? undefined : 'ลิงก์ที่ส่งแล้วยังรอผู้รับเปิด'}
+              />
+            )}
+            {records.map((r) => (
+              <div
+                key={r.id}
+                className={`flex items-center gap-2.5 rounded-control px-2.5 py-2 text-[13px] transition-colors hover:bg-ground ${freshIds.has(r.id) ? 'row-fresh' : ''}`}
+              >
+                <span className="w-[74px] shrink-0 text-[12.5px] tabular-nums text-ink-2">{formatTime(r.created_at)}</span>
+                <span className="min-w-0 flex-1 truncate font-medium">
+                  {campaignNames.current[r.campaign_id] ?? `แคมเปญ #${String(r.campaign_id).slice(0, 8)}`}
+                </span>
+                <span className="shrink-0 font-mono text-[12px] text-ink-2">{r.ip_address}</span>
+                <ReadReceipt withLocation={hasGps(r.gps)} animate={freshIds.has(r.id)} />
+              </div>
+            ))}
+          </div>
+          <div className="mt-2.5 flex items-center gap-1.5 text-xs text-ink-2">
+            <span className={`h-[7px] w-[7px] shrink-0 rounded-full ${feedState === 'live' ? 'bg-brand' : 'bg-[#c3c8cb]'}`} />
+            {feedState === 'live' && `เชื่อมต่อสด · ${feedCount} เหตุการณ์ใน 5 นาที`}
+            {feedState === 'connecting' && 'กำลังเชื่อมต่อ…'}
+            {feedState === 'down' && 'การเชื่อมต่อหลุด กำลังลองใหม่…'}
+          </div>
+          <div className="mt-2 flex items-center gap-2 text-[11.5px] text-ink-3">
+            <ReadReceipt withLocation />
+            เปิดแล้ว + ให้พิกัด
+            <ReadReceipt />
+            เปิดแล้ว
+          </div>
+        </Panel>
+      </div>
+
+      {/* Recent campaigns table is covered above; this keeps a compact list of
+          hits per campaign available for the next phase. */}
+      <Panel title="สรุปด่วน" subtitle="ตัวเลขที่ใช้บ่อย">
+        <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <QuickFact label="ข้อมูลที่เก็บได้" value={formatNumber(overview.data?.total_data_records)} />
+          <QuickFact label="คลิก" value={formatNumber(overview.data?.total_clicks)} />
+          <QuickFact label="แคมเปญ" value={formatNumber(overview.data?.total_campaigns)} />
+          <QuickFact label="อัปเดต" value={formatDate(new Date())} />
+        </dl>
+      </Panel>
+    </Shell>
+  );
+}
+
+function StatCard<T>({
+  label,
+  note,
+  q,
+  pick,
+}: {
+  label: string;
+  note: string;
+  q: { data?: T; isLoading: boolean; isError: boolean; refetch: () => void };
+  pick: (data: T) => string;
+}) {
+  return (
+    <div className="rounded-card bg-card px-5 py-[18px] shadow-card">
+      <div className="mb-2 text-[13px] font-medium text-ink-2">{label}</div>
+      {q.isLoading && <div className="skeleton h-7 w-20" />}
+      {q.isError && (
+        <button
+          type="button"
+          onClick={() => q.refetch()}
+          className="cursor-pointer border-none bg-transparent p-0 text-[13px] font-bold text-action"
+        >
+          โหลดไม่สำเร็จ ลองใหม่
+        </button>
+      )}
+      {q.data !== undefined && (
+        <div className="text-[30px] font-bold leading-none tracking-[-0.02em] text-action">{pick(q.data)}</div>
+      )}
+      <div className="mt-1.5 text-xs text-ink-2">{note}</div>
+    </div>
+  );
+}
+
+function QuickFact({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="text-xs text-ink-2">{label}</dt>
+      <dd className="m-0 mt-0.5 text-lg font-bold tabular-nums">{value}</dd>
+    </div>
+  );
+}

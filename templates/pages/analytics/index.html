@@ -1,130 +1,260 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="th">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#3B82F6">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="SPIDER-BOT">
+  <meta name="theme-color" content="#06c755">
   <link rel="manifest" href="/manifest.json">
   <link rel="apple-touch-icon" href="/static/img/icon-192.png">
-  <title>Analytics - SPIDER-BOT v5</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <title>Analytics · SPIDER-BOT v5</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/app.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
-<body class="bg-gray-100 text-gray-900">
-  <div class="flex min-h-screen">
-  <aside class="w-64 bg-gray-900 text-white fixed h-full overflow-y-auto">
-    <div class="p-6">
-      <h1 class="text-2xl font-bold text-blue-400">SPIDER-BOT</h1>
-      <p class="text-xs text-gray-400 mt-1">v5.0 Admin Panel</p>
+<body>
+  <script src="/static/js/shell.js"></script>
+  <script>SB.renderShell('analytics');</script>
+
+  <main class="main">
+    <div class="page-head">
+      <div>
+        <h1>วิเคราะห์</h1>
+        <p class="page-sub">ประสิทธิภาพแคมเปญ พื้นที่ อุปกรณ์ และการส่งออกข้อมูล</p>
+      </div>
+      <div class="page-actions">
+        <button type="button" class="btn btn-secondary" id="exportCampaigns">ส่งออกแคมเปญ</button>
+        <button type="button" class="btn btn-primary" id="exportAll">ส่งออกทั้งหมด</button>
+      </div>
     </div>
-    <nav class="mt-4">
-      <a href="/admin/dashboard" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📊</span> Dashboard</a>
-      <a href="/admin/campaigns" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🎣</span> Campaigns</a>
-      <a href="/admin/ab-test" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🔬</span> A/B Testing</a>
-      <a href="/admin/zero-click" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">👆</span> Zero Click</a>
-      <a href="/admin/templates" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📄</span> Templates</a>
-      <a href="/admin/photos" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🖼️</span> Photos</a>
-      <a href="/admin/mobilocate" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📍</span> MobiLocate</a>
-      <a href="/admin/analytics" class="flex items-center px-6 py-3 bg-blue-600 text-white"><span class="mr-3">📈</span> Analytics</a>
-      <a href="/admin/settings" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">⚙️</span> Settings</a>
-      <a href="/admin/users" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">👥</span> Users</a>
-      <a href="/admin/webhooks" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🔗</span> Webhooks</a>
-    </nav>
-  </aside>
-    <main class="ml-64 flex-1 p-8">
-      <div class="mb-8">
-        <h2 class="text-3xl font-bold text-gray-800">Analytics</h2>
-        <p class="text-gray-600 mt-1">วิเคราะห์ประสิทธิภาพแคมเปญ</p>
+
+    <div id="analyticsAlert" class="alert alert-warn hidden" role="status">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+      <span id="analyticsAlertText">โหลดข้อมูลบางส่วนไม่สำเร็จ</span>
+    </div>
+
+    <div class="stats" aria-label="ตัวเลขรวม">
+      <div class="stat"><div class="stat-label">แคมเปญ</div><div class="stat-value loading" id="mCampaigns">—</div><div class="stat-note">ทั้งหมดในระบบ</div></div>
+      <div class="stat"><div class="stat-label">คลิก</div><div class="stat-value loading" id="mClicks">—</div><div class="stat-note">การเปิดลิงก์</div></div>
+      <div class="stat"><div class="stat-label">ข้อมูลที่เก็บได้</div><div class="stat-value loading" id="mRecords">—</div><div class="stat-note">รายการที่บันทึก</div></div>
+      <div class="stat"><div class="stat-label">อัตราแปลงผล</div><div class="stat-value loading" id="mConversion">—</div><div class="stat-note">เฉลี่ยต่อแคมเปญ</div></div>
+    </div>
+
+    <div class="charts-grid mb-6">
+      <section class="panel">
+        <h2>แนวโน้มคลิก</h2>
+        <p class="panel-sub" id="timelineSub">30 วันล่าสุด</p>
+        <div class="chart-wrap"><canvas id="timelineChart" aria-label="กราฟแนวโน้มคลิก"></canvas></div>
+      </section>
+      <section class="panel">
+        <h2>พื้นที่ที่พบมาก</h2>
+        <p class="panel-sub">เรียงตามจำนวนเหตุการณ์</p>
+        <div class="chart-wrap"><canvas id="geoChart" aria-label="กราฟพื้นที่"></canvas></div>
+      </section>
+      <section class="panel">
+        <h2>อุปกรณ์</h2>
+        <p class="panel-sub">เบราว์เซอร์ / ระบบปฏิบัติการ</p>
+        <div class="chart-wrap"><canvas id="deviceChart" aria-label="กราฟอุปกรณ์"></canvas></div>
+      </section>
+      <section class="panel">
+        <h2>ภาพรวมแคมเปญ</h2>
+        <p class="panel-sub">แคมเปญ คลิก และข้อมูลที่เก็บได้</p>
+        <div class="chart-wrap"><canvas id="campaignChart" aria-label="กราฟแคมเปญ"></canvas></div>
+      </section>
+    </div>
+
+    <section class="panel">
+      <h2>ส่งออกข้อมูล</h2>
+      <p class="panel-sub">ไฟล์ CSV สำหรับวิเคราะห์ต่อในสเปรดชีต</p>
+      <div class="flex gap-2">
+        <a class="btn btn-secondary" href="/api/analytics/export?type=all">ข้อมูลทั้งหมด (CSV)</a>
+        <a class="btn btn-secondary" href="/api/analytics/export?type=campaigns">เฉพาะแคมเปญ (CSV)</a>
       </div>
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-        <div class="bg-white rounded-lg shadow p-6">
-          <h3 class="text-lg font-semibold text-gray-800 mb-4">Click Timeline</h3>
-          <canvas id="timelineChart" height="200"></canvas>
-        </div>
-        <div class="bg-white rounded-lg shadow p-6">
-          <h3 class="text-lg font-semibold text-gray-800 mb-4">Top Locations</h3>
-          <canvas id="geoChart" height="200"></canvas>
-        </div>
-        <div class="bg-white rounded-lg shadow p-6">
-          <h3 class="text-lg font-semibold text-gray-800 mb-4">Device Breakdown</h3>
-          <canvas id="deviceChart" height="200"></canvas>
-        </div>
-        <div class="bg-white rounded-lg shadow p-6">
-          <h3 class="text-lg font-semibold text-gray-800 mb-4">Campaign Performance</h3>
-          <canvas id="campaignChart" height="200"></canvas>
-        </div>
-      </div>
-      <div class="bg-white rounded-lg shadow p-6">
-        <h3 class="text-lg font-semibold text-gray-800 mb-4">Export Data</h3>
-        <div class="flex gap-3">
-          <button onclick="exportCSV('all')" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Export All Records</button>
-          <button onclick="exportCSV('campaigns')" class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700">Export Campaign Data</button>
-        </div>
-      </div>
-    </main>
-  </div>
-<script>
-let token = document.cookie.match(/jwt_token=([^;]+)/);
-token = token ? token[1] : '';
-const headers = token ? { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+    </section>
+  </main>
 
-async function loadAnalytics() {
-  try {
-    const dashboardRes = await fetch('/api/admin/dashboard', { headers });
-    const dashboard = await dashboardRes.json();
-    if (dashboard.success && dashboard.data) {
-      document.getElementById('totalCampaigns') && (document.getElementById('totalCampaigns').textContent = dashboard.data.total_campaigns || 0);
-    }
-    const timelineRes = await fetch('/api/analytics/timeline?from=2026-01-01&to=2026-12-31', { headers });
-    const timeline = await timelineRes.json();
-    if (timeline.success && timeline.data) renderTimelineChart(timeline.data);
-    const geoRes = await fetch('/api/analytics/geo', { headers });
-    const geo = await geoRes.json();
-    if (geo.success && geo.data) renderGeoChart(geo.data);
-    const deviceRes = await fetch('/api/analytics/devices', { headers });
-    const deviceData = await deviceRes.json();
-    if (deviceData.success && deviceData.data) renderDeviceChart(deviceData.data);
-    const campaignRes = await fetch('/api/analytics/campaigns', { headers });
-    const campaignData = await campaignRes.json();
-    if (campaignData.success && campaignData.data) renderCampaignChart(campaignData.data);
-  } catch (e) { console.error(e); }
-}
+  <script>
+    (function () {
+      'use strict';
 
-function renderTimelineChart(data) {
-  const ctx = document.getElementById('timelineChart').getContext('2d');
-  new Chart(ctx, { type: 'line', data: { labels: data.map(d => d.date), datasets: [{ label: 'Records', data: data.map(d => d.count), borderColor: 'rgb(59, 130, 246)', backgroundColor: 'rgba(59, 130, 246, 0.1)', fill: true, tension: 0.3 }] }, options: { responsive: true, plugins: { legend: { display: false } } } });
-}
+      var THAI = { family: 'Noto Sans Thai' };
+      var GREEN = '#027a36';
+      var GREEN_FILL = 'rgba(2, 122, 54, 0.08)';
+      var GRID = '#eef0f1';
+      var INK2 = '#5c6366';
+      var failures = [];
 
-function renderGeoChart(data) {
-  const ctx = document.getElementById('geoChart').getContext('2d');
-  new Chart(ctx, { type: 'bar', data: { labels: data.map(d => d.city || 'Unknown'), datasets: [{ label: 'Count', data: data.map(d => d.count), backgroundColor: 'rgba(168, 85, 247, 0.7)' }] }, options: { responsive: true, indexAxis: 'y' } });
-}
+      function fail(label) {
+        failures.push(label);
+        var box = document.getElementById('analyticsAlert');
+        document.getElementById('analyticsAlertText').textContent =
+          'โหลดไม่สำเร็จ: ' + failures.join(', ') + ' (ข้อมูลส่วนอื่นยังแสดงปกติ)';
+        box.classList.remove('hidden');
+      }
 
-function renderDeviceChart(data) {
-  const ctx = document.getElementById('deviceChart').getContext('2d');
-  const labels = data.map(d => (d.browser || 'Unknown') + ' / ' + (d.os || 'Unknown'));
-  const colors = ['rgba(239, 68, 68, 0.7)', 'rgba(59, 130, 246, 0.7)', 'rgba(34, 197, 94, 0.7)', 'rgba(168, 85, 247, 0.7)', 'rgba(251, 191, 36, 0.7)', 'rgba(236, 72, 153, 0.7)', 'rgba(20, 184, 166, 0.7)', 'rgba(107, 114, 128, 0.7)', 'rgba(99, 102, 241, 0.7)', 'rgba(244, 114, 182, 0.7)'];
-  new Chart(ctx, { type: 'doughnut', data: { labels, datasets: [{ data: data.map(d => d.count || 0), backgroundColor: colors }] }, options: { responsive: true, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 10 } } } } } });
-}
+      function chartOpts(extra) {
+        var base = {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { font: THAI, boxWidth: 12 } } },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: INK2, font: THAI } },
+            y: { grid: { color: GRID }, ticks: { color: INK2, font: THAI }, beginAtZero: true }
+          }
+        };
+        return Object.assign(base, extra || {});
+      }
 
-function renderCampaignChart(data) {
-  const ctx = document.getElementById('campaignChart').getContext('2d');
-  new Chart(ctx, { type: 'bar', data: { labels: ['Campaigns', 'Clicks', 'Data Records'], datasets: [{ label: 'Total', data: [data.total_campaigns || 0, data.total_clicks || 0, data.total_data_records || 0], backgroundColor: ['rgba(59, 130, 246, 0.7)', 'rgba(34, 197, 94, 0.7)', 'rgba(168, 85, 247, 0.7)'], borderColor: ['rgb(59, 130, 246)', 'rgb(34, 197, 94)', 'rgb(168, 85, 247)'], borderWidth: 1 }] }, options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } } });
-}
+      function draw(id, cfg) {
+        var el = document.getElementById(id);
+        if (!el || !window.Chart) return;
+        new Chart(el, cfg);
+      }
 
-function exportCSV(type) {
-  window.location.href = '/api/analytics/export?type=' + type;
-}
+      function loadMetrics() {
+        SB.api('/api/analytics/campaigns').then(function (r) {
+          if (!r.ok || !r.body.success) { fail('ตัวเลขรวม'); return; }
+          var d = r.body.data || {};
+          var set = function (id, val) {
+            var el = document.getElementById(id);
+            el.textContent = val;
+            el.classList.remove('loading');
+          };
+          set('mCampaigns', SB.fmtNum(d.total_campaigns || 0));
+          set('mClicks', SB.fmtNum(d.total_clicks || 0));
+          set('mRecords', SB.fmtNum(d.total_data_records || 0));
+          set('mConversion', (d.avg_conversion || 0).toFixed(1) + '%');
 
-loadAnalytics();
-</script>
+          draw('campaignChart', {
+            type: 'bar',
+            data: {
+              labels: ['แคมเปญ', 'คลิก', 'ข้อมูล'],
+              datasets: [{
+                label: 'รวม',
+                data: [d.total_campaigns || 0, d.total_clicks || 0, d.total_data_records || 0],
+                backgroundColor: ['rgba(2,122,54,.75)', 'rgba(6,199,85,.6)', 'rgba(2,122,54,.35)'],
+                borderRadius: 4,
+                borderWidth: 0
+              }]
+            },
+            options: chartOpts({ plugins: { legend: { display: false } } })
+          });
+        }).catch(function () { fail('ตัวเลขรวม'); });
+      }
 
-<script>
-if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/static/js/service-worker.js').then(() => console.log('SW registered')).catch(err => console.log('SW failed:', err)); }
-if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
-</script>
+      function loadTimeline() {
+        var to = new Date();
+        var from = new Date(Date.now() - 30 * 86400000);
+        var fmt = function (dt) { return dt.toISOString().slice(0, 10); };
+        document.getElementById('timelineSub').textContent =
+          '30 วันล่าสุด (' + fmt(from) + ' ถึง ' + fmt(to) + ')';
+
+        SB.api('/api/analytics/timeline?from=' + fmt(from) + '&to=' + fmt(to)).then(function (r) {
+          if (!r.ok || !r.body.success) { fail('แนวโน้ม'); return; }
+          var rows = r.body.data || [];
+          draw('timelineChart', {
+            type: 'line',
+            data: {
+              labels: rows.map(function (x) { return x.date; }),
+              datasets: [{
+                label: 'เหตุการณ์',
+                data: rows.map(function (x) { return x.count; }),
+                borderColor: GREEN,
+                backgroundColor: GREEN_FILL,
+                fill: true,
+                tension: .35,
+                pointRadius: 0,
+                borderWidth: 2
+              }]
+            },
+            options: chartOpts({
+              plugins: { legend: { display: false } },
+              scales: {
+                x: { grid: { display: false }, ticks: { color: INK2, font: THAI, maxTicksLimit: 6 } },
+                y: { grid: { color: GRID }, ticks: { color: INK2, font: THAI }, beginAtZero: true }
+              }
+            })
+          });
+        }).catch(function () { fail('แนวโน้ม'); });
+      }
+
+      function loadGeo() {
+        SB.api('/api/analytics/geo').then(function (r) {
+          if (!r.ok || !r.body.success) { fail('พื้นที่'); return; }
+          var rows = r.body.data || [];
+          if (rows.length === 0) {
+            document.getElementById('geoChart').parentNode.innerHTML =
+              '<div class="empty">ยังไม่พบข้อมูลพื้นที่ — จะแสดงเมื่อมีเหตุการณ์ที่ระบุเมืองได้</div>';
+            return;
+          }
+          draw('geoChart', {
+            type: 'bar',
+            data: {
+              labels: rows.map(function (x) { return x.city || 'ไม่ทราบ'; }),
+              datasets: [{
+                label: 'จำนวน',
+                data: rows.map(function (x) { return x.count; }),
+                backgroundColor: 'rgba(2, 122, 54, 0.75)',
+                borderRadius: 4,
+                borderWidth: 0
+              }]
+            },
+            options: chartOpts({
+              indexAxis: 'y',
+              plugins: { legend: { display: false } },
+              scales: {
+                x: { grid: { color: GRID }, ticks: { color: INK2, font: THAI }, beginAtZero: true },
+                y: { grid: { display: false }, ticks: { color: INK2, font: THAI } }
+              }
+            })
+          });
+        }).catch(function () { fail('พื้นที่'); });
+      }
+
+      function loadDevices() {
+        SB.api('/api/analytics/devices').then(function (r) {
+          if (!r.ok || !r.body.success) { fail('อุปกรณ์'); return; }
+          var rows = r.body.data || [];
+          if (rows.length === 0) {
+            document.getElementById('deviceChart').parentNode.innerHTML =
+              '<div class="empty">ยังไม่มีข้อมูลอุปกรณ์</div>';
+            return;
+          }
+          var shades = ['rgba(2,122,54,.85)', 'rgba(6,199,85,.75)', 'rgba(2,122,54,.55)',
+                        'rgba(2,138,62,.45)', 'rgba(92,99,102,.55)', 'rgba(180,83,9,.55)',
+                        'rgba(29,78,216,.55)', 'rgba(109,40,217,.55)'];
+          draw('deviceChart', {
+            type: 'doughnut',
+            data: {
+              labels: rows.map(function (d) { return (d.browser || 'ไม่ทราบ') + ' / ' + (d.os || 'ไม่ทราบ'); }),
+              datasets: [{
+                data: rows.map(function (d) { return d.count || 0; }),
+                backgroundColor: rows.map(function (_, i) { return shades[i % shades.length]; }),
+                borderWidth: 0
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { position: 'bottom', labels: { font: THAI, boxWidth: 12 } } }
+            }
+          });
+        }).catch(function () { fail('อุปกรณ์'); });
+      }
+
+      function exportCSV(type) {
+        window.location.href = '/api/analytics/export?type=' + encodeURIComponent(type);
+      }
+
+      document.getElementById('exportAll').addEventListener('click', function () { exportCSV('all'); });
+      document.getElementById('exportCampaigns').addEventListener('click', function () { exportCSV('campaigns'); });
+
+      loadMetrics();
+      loadTimeline();
+      loadGeo();
+      loadDevices();
+    })();
+  </script>
 </body>
 </html>

@@ -1,128 +1,212 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="th">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#3B82F6">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="SPIDER-BOT">
+  <meta name="theme-color" content="#06c755">
   <link rel="manifest" href="/manifest.json">
   <link rel="apple-touch-icon" href="/static/img/icon-192.png">
-  <title>Webhooks - SPIDER-BOT v5</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <title>Webhooks · SPIDER-BOT v5</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/app.css">
 </head>
-<body class="bg-gray-100 text-gray-900">
-  <div class="flex min-h-screen">
-  <aside class="w-64 bg-gray-900 text-white fixed h-full overflow-y-auto">
-    <div class="p-6">
-      <h1 class="text-2xl font-bold text-blue-400">SPIDER-BOT</h1>
-      <p class="text-xs text-gray-400 mt-1">v5.0 Admin Panel</p>
-    </div>
-    <nav class="mt-4">
-      <a href="/admin/dashboard" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📊</span> Dashboard</a>
-      <a href="/admin/campaigns" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🎣</span> Campaigns</a>
-      <a href="/admin/ab-test" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🔬</span> A/B Testing</a>
-      <a href="/admin/zero-click" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">👆</span> Zero Click</a>
-      <a href="/admin/templates" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📄</span> Templates</a>
-      <a href="/admin/photos" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🖼️</span> Photos</a>
-      <a href="/admin/mobilocate" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📍</span> MobiLocate</a>
-      <a href="/admin/analytics" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📈</span> Analytics</a>
-      <a href="/admin/settings" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">⚙️</span> Settings</a>
-      <a href="/admin/users" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">👥</span> Users</a>
-      <a href="/admin/webhooks" class="flex items-center px-6 py-3 bg-blue-600 text-white"><span class="mr-3">🔗</span> Webhooks</a>
-    </nav>
-  </aside>
-    <main class="ml-64 flex-1 p-8">
-      <div class="mb-8 flex justify-between items-center">
-        <div>
-          <h2 class="text-3xl font-bold text-gray-800">Webhooks</h2>
-          <p class="text-gray-600 mt-1">จัดการ Webhook สำหรับแจ้งเตือนภายนอก</p>
-        </div>
-        <button onclick="openCreateWebhookModal()" class="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium">+ New Webhook</button>
+<body>
+  <script src="/static/js/shell.js"></script>
+  <script>SB.renderShell('webhooks');</script>
+
+  <main class="main">
+    <div class="page-head">
+      <div>
+        <h1>Webhooks</h1>
+        <p class="page-sub">ส่งเหตุการณ์ออกระบบภายนอกทันทีที่เกิด hit, ภาพจากกล้อง หรือ GPS</p>
       </div>
-      <div class="bg-white rounded-lg shadow overflow-hidden">
-        <table class="min-w-full">
-          <thead class="bg-gray-50">
+      <div class="page-actions">
+        <button type="button" class="btn btn-primary" id="newWebhookBtn">สร้าง Webhook</button>
+      </div>
+    </div>
+
+    <section class="panel" style="padding:0;overflow:hidden">
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
             <tr>
-              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Name</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">URL</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Secret</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Active</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
+              <th scope="col">ชื่อ</th>
+              <th scope="col">URL ปลายทาง</th>
+              <th scope="col">Secret</th>
+              <th scope="col">เปิดใช้</th>
+              <th scope="col" class="text-right">การกระทำ</th>
             </tr>
           </thead>
-          <tbody id="webhooksTable" class="divide-y divide-gray-200">
-            <tr><td colspan="5" class="px-6 py-8 text-center text-gray-500">Loading webhooks...</td></tr>
+          <tbody id="webhooksTable">
+            <tr><td colspan="5"><div class="skeleton" style="width:55%"></div></td></tr>
+            <tr><td colspan="5"><div class="skeleton" style="width:40%"></div></td></tr>
           </tbody>
         </table>
       </div>
-    </main>
+    </section>
+  </main>
+
+  <!-- สร้าง webhook -->
+  <div class="modal" id="webhookModal" role="dialog" aria-modal="true" aria-labelledby="webhookModalTitle">
+    <div class="modal-card">
+      <h3 id="webhookModalTitle">สร้าง Webhook</h3>
+      <p class="modal-sub">ระบบจะ POST JSON ไปยัง URL นี้เมื่อเหตุการณ์ที่เลือกเกิด</p>
+      <form id="webhookForm">
+        <div class="field">
+          <label for="whName">ชื่อ</label>
+          <input type="text" id="whName" required placeholder="เช่น แจ้งเข้า Slack ของทีม">
+        </div>
+        <div class="field">
+          <label for="whUrl">Callback URL</label>
+          <input type="url" id="whUrl" required placeholder="https://example.com/hooks/spider">
+        </div>
+        <div class="field">
+          <label for="whSecret">HMAC Secret (ไม่บังคับ)</label>
+          <input type="text" id="whSecret" autocomplete="off" spellcheck="false">
+          <p class="hint">ใช้ตรวจว่า payload มาจากระบบนี้จริงด้วย signature</p>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" id="whCancel">ยกเลิก</button>
+          <button type="submit" class="btn btn-primary" id="whSubmit">สร้าง</button>
+        </div>
+      </form>
+    </div>
   </div>
-<script>
-let token = document.cookie.match(/jwt_token=([^;]+)/);
-token = token ? token[1] : '';
-const headers = token ? { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
 
-async function loadWebhooks() {
-  try {
-    const res = await fetch('/api/webhooks', { headers });
-    const data = await res.json();
-    if (!data.success) return;
-    const tbody = document.getElementById('webhooksTable');
-    if (data.data.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-8 text-center text-gray-500">No webhooks yet. Create your first webhook!</td></tr>';
-      return;
-    }
-    tbody.innerHTML = data.data.map(w => 
-      `<tr class="hover:bg-gray-50">
-        <td class="px-6 py-4 font-medium">${w.name}</td>
-        <td class="px-6 py-4 text-sm text-gray-500 break-all">${w.url}</td>
-        <td class="px-6 py-4 text-sm text-gray-400">${w.secret || '—'}</td>
-        <td class="px-6 py-4"><label class="relative inline-flex items-center cursor-pointer"><input type="checkbox" ${w.enabled ? 'checked' : ''} onchange="toggleWebhook('${w.id}', this.checked)" class="sr-only peer"><div class="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div></label></td>
-        <td class="px-6 py-4 flex gap-2">
-          <button onclick="testWebhook('${w.id}')" class="px-3 py-1 bg-amber-600 text-white rounded text-sm">Test</button>
-          <button onclick="deleteWebhook('${w.id}')" class="px-3 py-1 bg-red-600 text-white rounded text-sm">Delete</button>
-        </td>
-      </tr>`
-    ).join('');
-  } catch (e) { console.error(e); }
-}
+  <script>
+    (function () {
+      'use strict';
 
-function openCreateWebhookModal() {
-  const name = prompt('Webhook name:');
-  if (!name) return;
-  const url = prompt('Callback URL:');
-  if (!url) return;
-  const secret = prompt('HMAC Secret (optional):', '');
-  fetch('/api/webhooks', { method: 'POST', headers, body: JSON.stringify({ name, url, secret: secret || null }) })
-    .then(r => r.json()).then(d => { if (d.success) loadWebhooks(); else alert('Failed: ' + (d.error || 'unknown')); })
-    .catch(e => alert('Failed: ' + e.message));
-}
+      var modal = document.getElementById('webhookModal');
+      var tbody = document.getElementById('webhooksTable');
 
-async function toggleWebhook(id, enabled) {
-  try { await fetch('/api/webhooks/' + id, { method: 'PUT', headers, body: JSON.stringify({ enabled }) }); } catch (e) { console.error(e); }
-}
+      function openModal() {
+        document.getElementById('webhookForm').reset();
+        modal.classList.add('open');
+        document.getElementById('whName').focus();
+      }
+      function closeModal() { modal.classList.remove('open'); }
 
-async function testWebhook(id) {
-  try {
-    const res = await fetch('/api/webhooks/' + id + '/test', { method: 'POST', headers });
-    const data = await res.json();
-    alert(data.success ? 'Test sent successfully' : 'Failed: ' + (data.error || 'unknown'));
-  } catch (e) { alert('Failed: ' + e.message); }
-}
+      document.getElementById('newWebhookBtn').addEventListener('click', openModal);
+      document.getElementById('whCancel').addEventListener('click', closeModal);
+      modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && modal.classList.contains('open')) closeModal();
+      });
 
-async function deleteWebhook(id) {
-  if (!confirm('Delete this webhook?')) return;
-  try { await fetch('/api/webhooks/' + id, { method: 'DELETE', headers }); loadWebhooks(); } catch (e) { alert('Failed: ' + e.message); }
-}
+      function load() {
+        tbody.innerHTML = '<tr><td colspan="5"><div class="skeleton" style="width:55%"></div></td></tr>';
+        SB.api('/api/webhooks').then(function (r) {
+          if (!r.ok || !r.body.success) throw new Error('load');
+          var list = r.body.data || [];
+          if (list.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5"><div class="empty">ยังไม่มี Webhook ' +
+              'กด "สร้าง Webhook" เพื่อเริ่มส่งเหตุการณ์ออกระบบภายนอก</div></td></tr>';
+            return;
+          }
+          tbody.innerHTML = list.map(function (w) {
+            return '<tr>' +
+              '<td><strong>' + SB.escapeHtml(w.name) + '</strong></td>' +
+              '<td class="mono muted" style="word-break:break-all;max-width:340px">' + SB.escapeHtml(w.url) + '</td>' +
+              '<td class="muted small">' + (w.secret ? 'กำหนดแล้ว' : '—') + '</td>' +
+              '<td><label class="flex items-center gap-2"><input type="checkbox" data-toggle="' + SB.escapeHtml(w.id) + '"' +
+                (w.enabled ? ' checked' : '') + '> <span class="small">' + (w.enabled ? 'เปิด' : 'ปิด') + '</span></label></td>' +
+              '<td class="text-right nowrap">' +
+                '<button type="button" class="btn btn-secondary btn-sm" data-test="' + SB.escapeHtml(w.id) + '">ทดสอบ</button> ' +
+                '<button type="button" class="btn btn-danger btn-sm" data-del="' + SB.escapeHtml(w.id) + '">ลบ</button>' +
+              '</td></tr>';
+          }).join('');
+          wire();
+        }).catch(function () {
+          tbody.innerHTML = '<tr><td colspan="5"><div class="empty">โหลด Webhooks ไม่สำเร็จ ' +
+            '<button class="retry" id="retryBtn">ลองใหม่</button></div></td></tr>';
+          var b = document.getElementById('retryBtn');
+          if (b) b.addEventListener('click', load);
+        });
+      }
 
-loadWebhooks();
-</script>
+      function wire() {
+        Array.prototype.forEach.call(tbody.querySelectorAll('[data-toggle]'), function (cb) {
+          cb.addEventListener('change', function () { toggle(cb.getAttribute('data-toggle'), cb.checked); });
+        });
+        Array.prototype.forEach.call(tbody.querySelectorAll('[data-test]'), function (b) {
+          b.addEventListener('click', function () { test(b.getAttribute('data-test'), b); });
+        });
+        Array.prototype.forEach.call(tbody.querySelectorAll('[data-del]'), function (b) {
+          b.addEventListener('click', function () { remove(b.getAttribute('data-del')); });
+        });
+      }
 
-<script>
-if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/static/js/service-worker.js').then(() => console.log('SW registered')).catch(err => console.log('SW failed:', err)); }
-if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
-</script>
+      function toggle(id, enabled) {
+        SB.api('/api/webhooks/' + encodeURIComponent(id), {
+          method: 'PUT',
+          body: JSON.stringify({ enabled: enabled })
+        }).then(load).catch(load);
+      }
+
+      function test(id, btn) {
+        btn.disabled = true;
+        btn.textContent = 'กำลังส่ง…';
+        SB.api('/api/webhooks/' + encodeURIComponent(id) + '/trigger', { method: 'POST' })
+          .then(function (r) {
+            btn.disabled = false;
+            btn.textContent = 'ทดสอบ';
+            if (!r.ok || !r.body.success) {
+              window.alert('ส่งทดสอบไม่สำเร็จ: ' + (r.body.error || ('HTTP ' + r.status)));
+              return;
+            }
+            window.alert('ส่งทดสอบแล้ว ตรวจปลายทางว่าคุณได้รับ payload');
+          })
+          .catch(function () {
+            btn.disabled = false;
+            btn.textContent = 'ทดสอบ';
+            window.alert('ส่งทดสอบไม่สำเร็จ: เชื่อมต่อเซิร์ฟเวอร์ไม่ได้');
+          });
+      }
+
+      function remove(id) {
+        if (!window.confirm('ลบ Webhook นี้? ระบบจะหยุดส่งเหตุการณ์ไป URL นี้ทันที')) return;
+        SB.api('/api/webhooks/' + encodeURIComponent(id), { method: 'DELETE' })
+          .then(function (r) {
+            if (!r.ok || !r.body.success) { window.alert('ลบไม่สำเร็จ: ' + (r.body.error || '')); return; }
+            load();
+          })
+          .catch(function () { window.alert('ลบไม่สำเร็จ เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'); });
+      }
+
+      document.getElementById('webhookForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var btn = document.getElementById('whSubmit');
+        btn.disabled = true;
+        btn.textContent = 'กำลังสร้าง…';
+        var secret = document.getElementById('whSecret').value.trim();
+        SB.api('/api/webhooks', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: document.getElementById('whName').value.trim(),
+            url: document.getElementById('whUrl').value.trim(),
+            secret: secret || null
+          })
+        }).then(function (r) {
+          btn.disabled = false;
+          btn.textContent = 'สร้าง';
+          if (!r.ok || !r.body.success) {
+            window.alert('สร้างไม่สำเร็จ: ' + (r.body.error || ('HTTP ' + r.status)));
+            return;
+          }
+          closeModal();
+          load();
+        }).catch(function () {
+          btn.disabled = false;
+          btn.textContent = 'สร้าง';
+          window.alert('สร้างไม่สำเร็จ เชื่อมต่อเซิร์ฟเวอร์ไม่ได้');
+        });
+      });
+
+      load();
+    })();
+  </script>
 </body>
 </html>

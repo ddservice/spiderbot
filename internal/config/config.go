@@ -41,6 +41,7 @@ type Config struct {
 	LINEChannelSecret string
 	LINEAccessToken   string
 	LIFFID            string
+	LIFFAdminID       string
 
 	// Telegram
 	TelegramBotToken string
@@ -106,6 +107,7 @@ func Load() *Config {
 	viper.SetDefault("LINE_CHANNEL_SECRET", "")
 	viper.SetDefault("LINE_ACCESS_TOKEN", "")
 	viper.SetDefault("LIFF_ID", "")
+	viper.SetDefault("LIFF_ADMIN_ID", "")
 	viper.SetDefault("TELEGRAM_BOT_TOKEN", "")
 	viper.SetDefault("TELEGRAM_CHAT_ID", "")
 	viper.SetDefault("PHOTO_STORAGE_PATH", "./data/uploads")
@@ -158,6 +160,7 @@ func Load() *Config {
 		LINEChannelSecret:     viper.GetString("LINE_CHANNEL_SECRET"),
 		LINEAccessToken:       viper.GetString("LINE_ACCESS_TOKEN"),
 		LIFFID:                viper.GetString("LIFF_ID"),
+		LIFFAdminID:           viper.GetString("LIFF_ADMIN_ID"),
 		TelegramBotToken:      viper.GetString("TELEGRAM_BOT_TOKEN"),
 		TelegramChatID:        viper.GetString("TELEGRAM_CHAT_ID"),
 		SMSGatewayURL:         viper.GetString("SMS_GATEWAY_URL"),

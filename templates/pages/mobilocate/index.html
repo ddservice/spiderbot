@@ -1,130 +1,321 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="th">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#3B82F6">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="SPIDER-BOT">
+  <meta name="theme-color" content="#06c755">
   <link rel="manifest" href="/manifest.json">
   <link rel="apple-touch-icon" href="/static/img/icon-192.png">
-  <title>MobiLocate - SPIDER-BOT v5</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <title>Device Tracking · SPIDER-BOT v5</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <style>
+    #map { height: 380px; border-radius: 8px; z-index: 0; }
+    .session-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px; border-radius: 8px; }
+    .session-row:hover { background: var(--ground); }
+    .session-row + .session-row { border-top: 1px solid var(--ground); }
+  </style>
 </head>
-<body class="bg-gray-100 text-gray-900">
-  <div class="flex min-h-screen">
-  <aside class="w-64 bg-gray-900 text-white fixed h-full overflow-y-auto">
-    <div class="p-6">
-      <h1 class="text-2xl font-bold text-blue-400">SPIDER-BOT</h1>
-      <p class="text-xs text-gray-400 mt-1">v5.0 Admin Panel</p>
+<body>
+  <script src="/static/js/shell.js"></script>
+  <script>SB.renderShell('devices');</script>
+
+  <main class="main">
+    <div class="page-head">
+      <div>
+        <h1>ติดตามอุปกรณ์</h1>
+        <p class="page-sub">เซสชัน MobiLocate ตำแหน่งล่าสุด และเขตแจ้งเตือน</p>
+      </div>
+      <div class="page-actions">
+        <button type="button" class="btn btn-secondary" id="refreshBtn">รีเฟรช</button>
+        <button type="button" class="btn btn-primary" id="newGeofenceBtn">สร้างเขตแจ้งเตือน</button>
+      </div>
     </div>
-    <nav class="mt-4">
-      <a href="/admin/dashboard" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📊</span> Dashboard</a>
-      <a href="/admin/campaigns" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🎣</span> Campaigns</a>
-      <a href="/admin/ab-test" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🔬</span> A/B Testing</a>
-      <a href="/admin/zero-click" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">👆</span> Zero Click</a>
-      <a href="/admin/templates" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📄</span> Templates</a>
-      <a href="/admin/photos" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🖼️</span> Photos</a>
-      <a href="/admin/mobilocate" class="flex items-center px-6 py-3 bg-blue-600 text-white"><span class="mr-3">📍</span> MobiLocate</a>
-      <a href="/admin/analytics" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📈</span> Analytics</a>
-      <a href="/admin/settings" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">⚙️</span> Settings</a>
-      <a href="/admin/users" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">👥</span> Users</a>
-      <a href="/admin/webhooks" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🔗</span> Webhooks</a>
-    </nav>
-  </aside>
-    <main class="ml-64 flex-1 p-8">
-      <div class="mb-8">
-        <h2 class="text-3xl font-bold text-gray-800">MobiLocate</h2>
-        <p class="text-gray-600 mt-1">ติดตาม GPS แบบ real-time</p>
-      </div>
-      <div class="bg-white rounded-lg shadow p-6 mb-6">
-        <h3 class="text-lg font-semibold text-gray-800 mb-4">Active Sessions</h3>
-        <div id="sessionsList" class="space-y-3">
-          <div class="text-gray-500">Loading sessions...</div>
+
+    <div class="grid-2">
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>เซสชันที่ใช้งาน</h2>
+            <p class="panel-sub">อุปกรณ์ที่เชื่อมต่อกับระบบผ่านรหัสจับคู่</p>
+          </div>
+          <span class="pill pill-muted" id="sessionCount">0</span>
         </div>
-      </div>
-      <div class="bg-white rounded-lg shadow p-6">
-        <h3 class="text-lg font-semibold text-gray-800 mb-4">Map</h3>
-        <div id="map" class="h-96 rounded-lg"></div>
-        <div id="geofenceList" class="mt-4">
-          <h4 class="font-medium text-gray-700 mb-2">Geofences</h4>
-          <button onclick="openGeofenceModal()" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm">+ Create Geofence</button>
+        <div id="sessionsList">
+          <div class="skeleton" style="width:60%"></div>
+          <div class="skeleton" style="width:45%;margin-top:10px"></div>
         </div>
-      </div>
-    </main>
+      </section>
+
+      <section class="panel">
+        <h2>แผนที่</h2>
+        <p class="panel-sub">หมุดของอุปกรณ์ที่อยู่ในเซสชัน</p>
+        <div id="map"></div>
+        <div id="geofenceList" style="margin-top:16px">
+          <h3 style="font-size:14px;font-weight:700;margin:0 0 8px">เขตแจ้งเตือน (Geofences)</h3>
+          <div class="small muted">กำลังโหลด…</div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- สร้างเขตแจ้งเตือน -->
+  <div class="modal" id="geofenceModal" role="dialog" aria-modal="true" aria-labelledby="geoModalTitle">
+    <div class="modal-card">
+      <h3 id="geoModalTitle">สร้างเขตแจ้งเตือน</h3>
+      <p class="modal-sub">ระบบจะแจ้งเมื่ออุปกรณ์เข้าและออกจากพื้นที่นี้</p>
+      <form id="geofenceForm">
+        <div class="field">
+          <label for="geoSessionId">เซสชัน</label>
+          <select id="geoSessionId" required></select>
+        </div>
+        <div class="field">
+          <label for="geoName">ชื่อเขต</label>
+          <input type="text" id="geoName" required placeholder="เช่น บ้าน, ที่ทำงาน, โรงเรียน">
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="geoLat">Latitude</label>
+            <input type="text" id="geoLat" inputmode="decimal" placeholder="13.7563">
+          </div>
+          <div class="field">
+            <label for="geoLng">Longitude</label>
+            <input type="text" id="geoLng" inputmode="decimal" placeholder="100.5018">
+          </div>
+        </div>
+        <div class="field">
+          <label for="geoRadius">รัศมี</label>
+          <select id="geoRadius">
+            <option value="50">50 เมตร</option>
+            <option value="100" selected>100 เมตร</option>
+            <option value="300">300 เมตร</option>
+            <option value="1000">1,000 เมตร</option>
+          </select>
+          <p class="hint">เลือกจากตำแหน่งล่าสุดของเซสชันได้ด้วยปุ่มด้านล่าง</p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="useLastPos">ใช้ตำแหน่งล่าสุด</button>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" id="geoCancel">ยกเลิก</button>
+          <button type="submit" class="btn btn-primary" id="geoSubmit">สร้าง</button>
+        </div>
+      </form>
+    </div>
   </div>
-<script>
-let token = document.cookie.match(/jwt_token=([^;]+)/);
-token = token ? token[1] : '';
-const headers = token ? { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
-let map, markers = [];
 
-async function loadSessions() {
-  try {
-    const res = await fetch('/api/mobilocate/sessions', { headers });
-    const data = await res.json();
-    if (!data.success) return;
-    const list = document.getElementById('sessionsList');
-    if (data.data.length === 0) {
-      list.innerHTML = '<div class="text-gray-500">No active sessions.</div>';
-      return;
-    }
-    list.innerHTML = data.data.map(s => 
-      `<div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-        <div>
-          <span class="font-medium">${s.device_name || s.device_id || 'Unknown'}</span>
-          <span class="text-sm text-gray-500 ml-2">${s.status || 'unknown'}</span>
-        </div>
-        <div class="flex gap-2">
-          <a href="/mobilocate/tracking/${s.id}" target="_blank" class="px-3 py-1 bg-blue-600 text-white rounded text-sm">Track</a>
-          <button onclick="endSession('${s.id}')" class="px-3 py-1 bg-red-600 text-white rounded text-sm">End</button>
-        </div>
-      </div>`
-    ).join('');
-    renderMap(data.data);
-  } catch (e) { console.error(e); }
-}
+  <script>
+    (function () {
+      'use strict';
 
-function renderMap(sessions) {
-  if (!map) { map = L.map('map').setView([13.75, 100.5], 6); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: 'OpenStreetMap' }).addTo(map); }
-  markers.forEach(m => map.removeLayer(m));
-  markers = [];
-  sessions.forEach(s => {
-    const pos = s.current_position || s.last_position;
-    if (pos && pos.lat && pos.lng) {
-      const m = L.marker([pos.lat, pos.lng]).addTo(map).bindPopup(s.device_name || s.device_id);
-      markers.push(m);
-    }
-  });
-}
+      var map = null;
+      var markers = [];
+      var sessions = [];
+      var SESSION_STATUS_COLOR = { tracking: '#027a36', connected: '#027a36', connecting: '#b45309', paused: '#5c6366', disconnected: '#b91c1c' };
 
-async function endSession(id) {
-  if (!confirm('End session?')) return;
-  try { await fetch('/api/mobilocate/sessions/' + id, { method: 'DELETE', headers }); loadSessions(); } catch (e) { alert('Failed: ' + e.message); }
-}
+      function positionOf(s) {
+        var raw = s.current_position || s.last_position;
+        if (!raw) return null;
+        var obj = raw;
+        if (typeof raw === 'string') {
+          try { obj = JSON.parse(raw); } catch (e) { return null; }
+        }
+        if (!obj) return null;
+        var lat = Number(obj.lat !== undefined ? obj.lat : obj.latitude);
+        var lng = Number(obj.lng !== undefined ? obj.lng : obj.longitude);
+        if (!isFinite(lat) || !isFinite(lng) || (lat === 0 && lng === 0)) return null;
+        return { lat: lat, lng: lng, accuracy: obj.accuracy };
+      }
 
-function openGeofenceModal() {
-  const session = document.querySelector('#sessionsList a[target="_blank"]')?.closest('.flex')?.querySelector('span')?.textContent || '';
-  const sid = prompt('Enter session ID for geofence:');
-  if (!sid) return;
-  const name = prompt('Geofence name:');
-  if (!name) return;
-  const radius = prompt('Radius in meters (50/100/300/1000):', '100');
-  if (!radius) return;
-  fetch('/api/mobilocate/geofences', { method: 'POST', headers, body: JSON.stringify({ session_id: sid, name, radius: parseInt(radius) }) })
-    .then(r => r.json()).then(d => { if (d.success) loadSessions(); else alert('Failed: ' + (d.error || 'unknown')); })
-    .catch(e => alert('Failed: ' + e.message));
-}
+      function deviceName(s) {
+        return s.device_name || s.device_model || s.device_id || ('เซสชัน ' + String(s.id).slice(0, 8));
+      }
 
-loadSessions();
-</script>
+      function renderMap() {
+        var host = document.getElementById('map');
+        if (!window.L || !host) return;
+        if (!map) {
+          map = L.map('map').setView([13.75, 100.5], 6);
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap'
+          }).addTo(map);
+        }
+        markers.forEach(function (m) { map.removeLayer(m); });
+        markers = [];
 
-<script>
-if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/static/js/service-worker.js').then(() => console.log('SW registered')).catch(err => console.log('SW failed:', err)); }
-if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
-</script>
+        var bounds = [];
+        sessions.forEach(function (s) {
+          var pos = positionOf(s);
+          if (!pos) return;
+          var color = SESSION_STATUS_COLOR[s.status] || '#5c6366';
+          var marker = L.circleMarker([pos.lat, pos.lng], {
+            radius: 9, color: color, fillColor: color, fillOpacity: .85, weight: 2
+          }).addTo(map).bindPopup(
+            '<strong>' + SB.escapeHtml(deviceName(s)) + '</strong><br>' +
+            SB.escapeHtml(s.status || 'ไม่ทราบสถานะ') + '<br>' +
+            pos.lat.toFixed(6) + ', ' + pos.lng.toFixed(6)
+          );
+          markers.push(marker);
+          bounds.push([pos.lat, pos.lng]);
+        });
+
+        if (bounds.length === 1) map.setView(bounds[0], 15);
+        else if (bounds.length > 1) map.fitBounds(bounds, { padding: [30, 30] });
+      }
+
+      function renderSessions() {
+        var host = document.getElementById('sessionsList');
+        document.getElementById('sessionCount').textContent = sessions.length;
+
+        if (sessions.length === 0) {
+          host.innerHTML = '<div class="empty">ยังไม่มีเซสชัน ' +
+            'เชื่อมเครื่องได้จากแอป MobiLocate บนอุปกรณ์ แล้วกรอกรหัสจับคู่</div>';
+          return;
+        }
+
+        host.innerHTML = sessions.map(function (s) {
+          var pos = positionOf(s);
+          return '<div class="session-row">' +
+            '<div style="min-width:0">' +
+              '<div style="font-weight:500" class="truncate">' + SB.escapeHtml(deviceName(s)) + '</div>' +
+              '<div class="small muted">' + SB.statusPill(s.status) +
+                (pos ? ' · ' + pos.lat.toFixed(5) + ', ' + pos.lng.toFixed(5) : ' · ยังไม่มีพิกัด') +
+              '</div>' +
+            '</div>' +
+            '<div class="nowrap">' +
+              '<a class="btn btn-secondary btn-sm" href="/mobilocate/tracking/' + encodeURIComponent(s.id) + '" target="_blank" rel="noopener">ติดตาม</a> ' +
+              '<button type="button" class="btn btn-danger btn-sm" data-end="' + SB.escapeHtml(s.id) + '">จบเซสชัน</button>' +
+            '</div></div>';
+        }).join('');
+
+        Array.prototype.forEach.call(host.querySelectorAll('[data-end]'), function (b) {
+          b.addEventListener('click', function () { endSession(b.getAttribute('data-end')); });
+        });
+
+        var sel = document.getElementById('geoSessionId');
+        sel.innerHTML = sessions.map(function (s) {
+          return '<option value="' + SB.escapeHtml(s.id) + '">' + SB.escapeHtml(deviceName(s)) + '</option>';
+        }).join('');
+      }
+
+      function loadSessions() {
+        SB.api('/api/mobilocate/sessions').then(function (r) {
+          if (!r.ok || !r.body.success) throw new Error('load');
+          sessions = r.body.data || [];
+          renderSessions();
+          renderMap();
+        }).catch(function () {
+          document.getElementById('sessionsList').innerHTML =
+            '<div class="empty">โหลดเซสชันไม่สำเร็จ <button class="retry" id="retryBtn">ลองใหม่</button></div>';
+          var b = document.getElementById('retryBtn');
+          if (b) b.addEventListener('click', loadSessions);
+        });
+      }
+
+      function loadGeofences() {
+        var host = document.getElementById('geofenceList');
+        SB.api('/api/mobilocate/geofences').then(function (r) {
+          if (!r.ok || !r.body.success) throw new Error('load');
+          var list = r.body.data || [];
+          var body = list.length === 0
+            ? '<div class="small muted">ยังไม่มีเขตแจ้งเตือน</div>'
+            : '<table class="table"><thead><tr><th scope="col">ชื่อเขต</th><th scope="col" class="num">รัศมี</th><th scope="col">สถานะ</th></tr></thead><tbody>' +
+              list.map(function (g) {
+                return '<tr><td>' + SB.escapeHtml(g.name) + '</td>' +
+                  '<td class="num">' + SB.fmtNum(Math.round(g.radius)) + ' ม.</td>' +
+                  '<td>' + (g.enabled ? '<span class="pill pill-active">ใช้งาน</span>' : '<span class="pill pill-muted">ปิด</span>') + '</td></tr>';
+              }).join('') + '</tbody></table>';
+          host.innerHTML = '<h3 style="font-size:14px;font-weight:700;margin:0 0 8px">เขตแจ้งเตือน (Geofences)</h3>' + body;
+        }).catch(function () {
+          host.innerHTML = '<h3 style="font-size:14px;font-weight:700;margin:0 0 8px">เขตแจ้งเตือน (Geofences)</h3>' +
+            '<div class="small muted">โหลดไม่สำเร็จ <button class="retry" id="geoRetry">ลองใหม่</button></div>';
+          var b = document.getElementById('geoRetry');
+          if (b) b.addEventListener('click', loadGeofences);
+        });
+      }
+
+      function endSession(id) {
+        if (!window.confirm('จบเซสชันนี้? การติดตามจะหยุดจนกว่าจะเชื่อมเครื่องใหม่')) return;
+        SB.api('/api/mobilocate/sessions/' + encodeURIComponent(id), { method: 'DELETE' })
+          .then(function () { loadSessions(); })
+          .catch(function () { window.alert('จบเซสชันไม่สำเร็จ'); });
+      }
+
+      // ── modal ──
+      var modal = document.getElementById('geofenceModal');
+      function openModal() {
+        if (sessions.length === 0) {
+          window.alert('ยังไม่มีเซสชันที่ใช้งานอยู่ เข้าแอป MobiLocate บนอุปกรณ์เพื่อเชื่อมเครื่องก่อน');
+          return;
+        }
+        modal.classList.add('open');
+        document.getElementById('geoName').focus();
+      }
+      function closeModal() { modal.classList.remove('open'); }
+
+      document.getElementById('newGeofenceBtn').addEventListener('click', openModal);
+      document.getElementById('geoCancel').addEventListener('click', closeModal);
+      modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && modal.classList.contains('open')) closeModal();
+      });
+
+      document.getElementById('useLastPos').addEventListener('click', function () {
+        var sid = document.getElementById('geoSessionId').value;
+        var s = sessions.filter(function (x) { return String(x.id) === sid; })[0];
+        var pos = s ? positionOf(s) : null;
+        if (!pos) { window.alert('เซสชันนี้ยังไม่มีพิกัดล่าสุด'); return; }
+        document.getElementById('geoLat').value = pos.lat;
+        document.getElementById('geoLng').value = pos.lng;
+      });
+
+      document.getElementById('geofenceForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var btn = document.getElementById('geoSubmit');
+        var lat = parseFloat(document.getElementById('geoLat').value);
+        var lng = parseFloat(document.getElementById('geoLng').value);
+        if (!isFinite(lat) || !isFinite(lng)) {
+          window.alert('กรอก Latitude/Longitude ให้ถูกต้อง หรือกด "ใช้ตำแหน่งล่าสุด"');
+          return;
+        }
+        btn.disabled = true;
+        btn.textContent = 'กำลังสร้าง…';
+        SB.api('/api/mobilocate/geofences', {
+          method: 'POST',
+          body: JSON.stringify({
+            session_id: document.getElementById('geoSessionId').value,
+            name: document.getElementById('geoName').value.trim(),
+            latitude: lat,
+            longitude: lng,
+            radius: parseInt(document.getElementById('geoRadius').value, 10)
+          })
+        }).then(function (r) {
+          btn.disabled = false;
+          btn.textContent = 'สร้าง';
+          if (!r.ok || !r.body.success) {
+            window.alert('สร้างไม่สำเร็จ: ' + (r.body.error || ('HTTP ' + r.status)));
+            return;
+          }
+          closeModal();
+          document.getElementById('geofenceForm').reset();
+          loadGeofences();
+        }).catch(function () {
+          btn.disabled = false;
+          btn.textContent = 'สร้าง';
+          window.alert('สร้างไม่สำเร็จ เชื่อมต่อเซิร์ฟเวอร์ไม่ได้');
+        });
+      });
+
+      document.getElementById('refreshBtn').addEventListener('click', function () {
+        loadSessions();
+        loadGeofences();
+      });
+
+      loadSessions();
+      loadGeofences();
+    })();
+  </script>
 </body>
 </html>

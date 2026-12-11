@@ -3,231 +3,218 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#3B82F6">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="SPIDER-BOT">
+  <meta name="theme-color" content="#06c755">
   <link rel="manifest" href="/manifest.json">
   <link rel="apple-touch-icon" href="/static/img/icon-192.png">
-  <title>Photos - SPIDER-BOT v5</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <title>Media Library · SPIDER-BOT v5</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/app.css">
 </head>
-<body class="bg-gray-100 text-gray-900">
-  <div class="flex min-h-screen">
-  <aside class="w-64 bg-gray-900 text-white fixed h-full overflow-y-auto">
-    <div class="p-6">
-      <h1 class="text-2xl font-bold text-blue-400">SPIDER-BOT</h1>
-      <p class="text-xs text-gray-400 mt-1">v5.0 Admin Panel</p>
+<body>
+  <script src="/static/js/shell.js"></script>
+  <script>SB.renderShell('media');</script>
+
+  <main class="main">
+    <div class="page-head">
+      <div>
+        <h1>คลังภาพ</h1>
+        <p class="page-sub">ภาพสำหรับแคมเปญ Zero-Click <span class="muted" id="photoCount">0 รูป</span></p>
+      </div>
+      <form class="page-actions" action="/admin/photos/upload" method="POST" enctype="multipart/form-data">
+        <input type="text" name="name_th" placeholder="ชื่อภาพ" required class="input" style="width:170px">
+        <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required class="input" style="width:220px;padding:8px">
+        <button type="submit" class="btn btn-primary">อัปโหลด</button>
+      </form>
     </div>
-    <nav class="mt-4">
-      <a href="/admin/dashboard" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📊</span> Dashboard</a>
-      <a href="/admin/campaigns" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🎣</span> Campaigns</a>
-      <a href="/admin/ab-test" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🔬</span> A/B Testing</a>
-      <a href="/admin/zero-click" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">👆</span> Zero Click</a>
-      <a href="/admin/templates" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📄</span> Templates</a>
-      <a href="/admin/photos" class="flex items-center px-6 py-3 bg-blue-600 text-white"><span class="mr-3">🖼️</span> Photos</a>
-      <a href="/admin/mobilocate" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📍</span> MobiLocate</a>
-      <a href="/admin/analytics" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📈</span> Analytics</a>
-      <a href="/admin/settings" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">⚙️</span> Settings</a>
-      <a href="/admin/users" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">👥</span> Users</a>
-      <a href="/admin/webhooks" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🔗</span> Webhooks</a>
-    </nav>
-  </aside>
-    <main class="ml-64 flex-1 p-8">
-      <div class="mb-6 flex flex-wrap justify-between items-center gap-4">
-        <div>
-          <h2 class="text-3xl font-bold text-gray-800">Photos</h2>
-          <p class="text-gray-600 mt-1">คลังภาพ Zero Click — <span id="photoCount">0</span> รูป</p>
-        </div>
-        <form action="/admin/photos/upload" method="POST" enctype="multipart/form-data" class="flex items-center gap-2">
-          <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required
-                 class="text-sm text-gray-700 file:mr-3 file:px-4 file:py-2 file:rounded-lg file:border-0 file:bg-gray-200 file:text-gray-800">
-          <input type="text" name="name_th" placeholder="ชื่อภาพ" required
-                 class="px-3 py-2 border border-gray-300 rounded-lg text-sm w-40">
-          <button type="submit" class="px-5 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium">+ Upload</button>
-        </form>
-      </div>
 
-      <div id="filters" class="mb-6 flex flex-wrap gap-2"></div>
+    <div id="filters" class="mb-6 flex flex-wrap gap-2"></div>
 
-      <div id="photosGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-        <div class="col-span-full text-center py-8 text-gray-500">Loading photos…</div>
-      </div>
-    </main>
-  </div>
-
-<script>
-const CATEGORY_META = {
-  character: { label: 'ตัวละคร', emoji: '🤖', color: 'bg-blue-500' },
-  person:    { label: 'บุคคล',   emoji: '👤', color: 'bg-pink-500' },
-  animal:    { label: 'สัตว์',    emoji: '🐾', color: 'bg-green-500' },
-  meme:      { label: 'มีม',      emoji: '😂', color: 'bg-yellow-500' },
-  news:      { label: 'ข่าว',     emoji: '📰', color: 'bg-red-500' },
-  nature:    { label: 'ธรรมชาติ', emoji: '🌿', color: 'bg-emerald-500' },
-  info:      { label: 'ข้อมูล',   emoji: 'ℹ️', color: 'bg-cyan-500' },
-  illusion:  { label: 'ภาพลวง',   emoji: '🎭', color: 'bg-purple-500' },
-  game:      { label: 'เกม',      emoji: '🎮', color: 'bg-indigo-500' },
-  celebrity: { label: 'ดารา',     emoji: '⭐', color: 'bg-pink-400' },
-  scenery:   { label: 'ทิวทัศน์', emoji: '🏞️', color: 'bg-teal-500' },
-  food:      { label: 'อาหาร',    emoji: '🍔', color: 'bg-orange-500' },
-  baby:      { label: 'เด็ก',     emoji: '👶', color: 'bg-rose-400' },
-  couple:    { label: 'คู่รัก',   emoji: '💑', color: 'bg-red-400' },
-  abstract:  { label: 'นามธรรม',  emoji: '🎨', color: 'bg-gray-500' }
-};
-
-let ALL_PHOTOS = [];
-let activeFilter = '';
-
-function card(p) {
-  const meta = CATEGORY_META[p.primary_category] || { label: p.primary_category || 'ทั่วไป', emoji: '🖼️', color: 'bg-gray-400' };
-  const name = p.name_th || p.name_en || 'ไม่มีชื่อ';
-  const tags = (p.emotion_tags || []).map(t => `<span class="px-2 py-0.5 bg-gray-100 text-gray-600 rounded text-xs">${t}</span>`).join(' ');
-  const thumb = p.thumb ? `
-      <img src="${p.thumb}" alt="${name}" loading="lazy"
-           class="w-full h-48 object-cover rounded-t-lg bg-gray-200"
-           onerror="this.replaceWith(makeFallback('${meta.color}','${meta.emoji}'))">`
-    : makeFallbackHTML(meta.color, meta.emoji);
-
-  return `<div class="bg-white rounded-lg shadow hover:shadow-lg transition-shadow overflow-hidden">
-    ${thumb}
-    <div class="p-4">
-      <div class="flex items-start justify-between gap-2">
-        <h3 class="font-semibold text-gray-800 truncate">${name}</h3>
-        <span class="shrink-0 px-2 py-0.5 bg-blue-50 text-blue-700 rounded text-xs font-medium">${p.viral_score || 0}</span>
-      </div>
-      <p class="text-sm text-gray-500 mt-1">${meta.emoji} ${meta.label}${p.sub_type ? ' · ' + p.sub_type : ''}</p>
-      <div class="mt-2 flex flex-wrap gap-1">${tags}</div>
-      <div class="mt-3 flex gap-2">
-        <button onclick="copyUrl('${p.thumb || ''}')" class="flex-1 px-3 py-2 bg-gray-100 text-gray-700 rounded hover:bg-gray-200 text-sm">คัดลอก URL</button>
-        <button onclick="removePhoto('${p.id}')" class="px-3 py-2 bg-red-600 text-white rounded hover:bg-red-700 text-sm">ลบ</button>
-      </div>
+    <div id="photosGrid" class="grid-cards">
+      <div class="card"><div class="skeleton" style="width:65%"></div><div class="skeleton" style="width:40%;margin-top:10px"></div></div>
+      <div class="card"><div class="skeleton" style="width:55%"></div><div class="skeleton" style="width:35%;margin-top:10px"></div></div>
+      <div class="card"><div class="skeleton" style="width:70%"></div><div class="skeleton" style="width:45%;margin-top:10px"></div></div>
     </div>
-  </div>`;
-}
+  </main>
 
-function makeFallbackHTML(color, emoji) {
-  return `<div class="w-full h-48 ${color} flex items-center justify-center"><span class="text-6xl">${emoji}</span></div>`;
-}
+  <script>
+    (function () {
+      'use strict';
 
-function makeFallback(color, emoji) {
-  const div = document.createElement('div');
-  div.className = 'w-full h-48 ' + color + ' flex items-center justify-center';
-  div.innerHTML = `<span class="text-6xl">${emoji}</span>`;
-  return div;
-}
+      // หมวดภาพ: ป้ายภาษาไทยล้วน ไม่มีอีโมจิ สีมาจากเฉดที่ระบบมีอยู่
+      var CATEGORY = {
+        character: 'ตัวละคร', person: 'บุคคล', animal: 'สัตว์', meme: 'มีม',
+        news: 'ข่าว', nature: 'ธรรมชาติ', info: 'ข้อมูล', illusion: 'ภาพลวง',
+        game: 'เกม', celebrity: 'ดารา', scenery: 'ทิวทัศน์', food: 'อาหาร',
+        baby: 'เด็ก', couple: 'คู่รัก', abstract: 'นามธรรม'
+      };
 
-function renderFilters() {
-  const cats = [...new Set(ALL_PHOTOS.map(p => p.primary_category).filter(Boolean))];
-  const box = document.getElementById('filters');
-  const chip = (key, label, active) => `
-    <button onclick="setFilter('${key}')"
-      class="px-4 py-2 rounded-full text-sm font-medium ${active ? 'bg-blue-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-200'}">
-      ${label}
-    </button>`;
-  box.innerHTML = chip('', 'ทั้งหมด', activeFilter === '') +
-    cats.map(c => chip(c, (CATEGORY_META[c]?.emoji || '') + ' ' + (CATEGORY_META[c]?.label || c), activeFilter === c)).join('');
-}
+      var ALL = [];
+      var activeFilter = '';
 
-function setFilter(cat) {
-  activeFilter = cat;
-  render();
-}
+      function label(cat) { return CATEGORY[cat] || cat || 'ทั่วไป'; }
 
-function render() {
-  const grid = document.getElementById('photosGrid');
-  const list = activeFilter ? ALL_PHOTOS.filter(p => p.primary_category === activeFilter) : ALL_PHOTOS;
-  document.getElementById('photoCount').textContent = list.length;
-  if (list.length === 0) {
-    grid.innerHTML = '<div class="col-span-full text-center py-8 text-gray-500">ยังไม่มีภาพ — อัปโหลดภาพแรกได้เลย</div>';
-    return;
-  }
-  grid.innerHTML = list.map(card).join('');
-}
+      function placeholder(title) {
+        return '<div style="height:150px;background:var(--gray-tint);display:flex;align-items:center;' +
+          'justify-content:center;border-radius:8px;color:var(--ink-2);font-size:13px">' +
+          SB.escapeHtml(title) + '</div>';
+      }
 
-async function loadPhotos() {
-  const grid = document.getElementById('photosGrid');
-  try {
-    const res = await fetch('/api/zero-click/photos', { credentials: 'same-origin' });
-    const data = await res.json();
-    if (!data.success) {
-      grid.innerHTML = '<div class="col-span-full text-center py-8 text-red-600">โหลดไม่สำเร็จ: ' + (data.error || res.status) + '</div>';
-      return;
-    }
-    ALL_PHOTOS = data.data || [];
-    renderFilters();
-    render();
-  } catch (e) {
-    grid.innerHTML = '<div class="col-span-full text-center py-8 text-red-600">โหลดไม่สำเร็จ: ' + e.message + '</div>';
-  }
-}
+      function card(p) {
+        var name = p.name_th || p.name_en || 'ไม่มีชื่อ';
+        var tags = (p.emotion_tags || []).slice(0, 4).map(function (t) {
+          return '<span class="pill pill-muted" style="font-weight:500">' + SB.escapeHtml(t) + '</span>';
+        }).join(' ');
 
-async function removePhoto(id) {
-  if (!confirm('ลบภาพนี้?')) return;
-  await fetch('/api/zero-click/photos/' + id, { method: 'DELETE', credentials: 'same-origin' });
-  loadPhotos();
-}
+        var thumb = p.thumb
+          ? '<img src="' + SB.escapeHtml(p.thumb) + '" alt="' + SB.escapeHtml(name) + '" loading="lazy" ' +
+            'style="width:100%;height:150px;object-fit:cover;border-radius:8px;background:var(--gray-tint)" ' +
+            'onerror="this.outerHTML=SB_placeholder()">'
+          : placeholder(label(p.primary_category));
 
+        return '<article class="card">' +
+          thumb +
+          '<div class="card-head" style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-top:12px">' +
+            '<h2 class="card-title truncate" title="' + SB.escapeHtml(name) + '">' + SB.escapeHtml(name) + '</h2>' +
+            '<span class="pill pill-info" title="Viral score">' + SB.fmtNum(p.viral_score || 0) + '</span>' +
+          '</div>' +
+          '<p class="card-meta">' + SB.escapeHtml(label(p.primary_category)) +
+            (p.sub_type ? ' · ' + SB.escapeHtml(p.sub_type) : '') + '</p>' +
+          (tags ? '<div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px">' + tags + '</div>' : '') +
+          '<div class="card-actions">' +
+            '<button type="button" class="btn btn-secondary btn-sm" data-copy="' + SB.escapeHtml(p.thumb || '') + '">คัดลอก URL</button>' +
+            '<button type="button" class="btn btn-danger btn-sm" data-del="' + SB.escapeHtml(p.id) + '">ลบ</button>' +
+          '</div></article>';
+      }
 
-// navigator.clipboard only exists in a secure context and can also reject when
-// the permission is denied, so keep an execCommand fallback and a prompt as the
-// last resort.
-async function copyText(text) {
-  try {
-    if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch (_) { /* fall through to the legacy path */ }
+      window.SB_placeholder = function () { return placeholder('ไม่มีภาพตัวอย่าง'); };
 
-  try {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.setAttribute('readonly', '');
-    ta.style.position = 'fixed';
-    ta.style.top = '-1000px';
-    document.body.appendChild(ta);
-    ta.select();
-    ta.setSelectionRange(0, text.length);
-    const ok = document.execCommand('copy');
-    document.body.removeChild(ta);
-    return ok;
-  } catch (_) {
-    return false;
-  }
-}
+      function chip(key, labelText, active) {
+        return '<button type="button" class="btn ' + (active ? 'btn-primary' : 'btn-secondary') +
+          ' btn-sm" data-filter="' + SB.escapeHtml(key) + '">' + SB.escapeHtml(labelText) + '</button>';
+      }
 
-function toast(message) {
-  let el = document.getElementById('copyToast');
-  if (!el) {
-    el = document.createElement('div');
-    el.id = 'copyToast';
-    el.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);' +
-      'background:#111827;color:#fff;padding:12px 20px;border-radius:10px;' +
-      'font-size:14px;z-index:9999;box-shadow:0 8px 24px rgba(0,0,0,.25)';
-    document.body.appendChild(el);
-  }
-  el.textContent = message;
-  el.style.opacity = '1';
-  clearTimeout(el._timer);
-  el._timer = setTimeout(() => { el.style.opacity = '0'; }, 2500);
-}
+      function renderFilters() {
+        var cats = [];
+        ALL.forEach(function (p) {
+          if (p.primary_category && cats.indexOf(p.primary_category) < 0) cats.push(p.primary_category);
+        });
+        var box = document.getElementById('filters');
+        box.innerHTML = chip('', 'ทั้งหมด', activeFilter === '') +
+          cats.sort().map(function (c) { return chip(c, label(c), activeFilter === c); }).join('');
+        Array.prototype.forEach.call(box.querySelectorAll('[data-filter]'), function (b) {
+          b.addEventListener('click', function () {
+            activeFilter = b.getAttribute('data-filter');
+            renderFilters();
+            render();
+          });
+        });
+      }
 
-async function copyUrl(url) {
-  if (!url) return toast('ภาพนี้ยังไม่มีไฟล์');
-  const absolute = location.origin + url;
-  if (await copyText(absolute)) {
-    toast('คัดลอกแล้ว: ' + absolute);
-  } else {
-    window.prompt('คัดลอก URL นี้:', absolute);
-  }
-}
+      function render() {
+        var grid = document.getElementById('photosGrid');
+        var list = activeFilter
+          ? ALL.filter(function (p) { return p.primary_category === activeFilter; })
+          : ALL;
+        document.getElementById('photoCount').textContent = list.length + ' รูป';
 
-loadPhotos();
-</script>
+        if (list.length === 0) {
+          grid.innerHTML = '<div class="card"><div class="empty">' +
+            (ALL.length === 0 ? 'ยังไม่มีภาพ อัปโหลดภาพแรกเพื่อใช้กับ Zero-Click' : 'ไม่พบภาพในหมวดนี้') +
+            '</div></div>';
+          return;
+        }
 
-<script>
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/static/js/service-worker.js').then(() => console.log('SW registered')).catch(err => console.log('SW failed:', err));
-}
-</script>
+        grid.innerHTML = list.map(card).join('');
+
+        Array.prototype.forEach.call(grid.querySelectorAll('[data-copy]'), function (b) {
+          b.addEventListener('click', function () { copyUrl(b.getAttribute('data-copy')); });
+        });
+        Array.prototype.forEach.call(grid.querySelectorAll('[data-del]'), function (b) {
+          b.addEventListener('click', function () { removePhoto(b.getAttribute('data-del')); });
+        });
+      }
+
+      function load() {
+        SB.api('/api/zero-click/photos').then(function (r) {
+          if (!r.ok || !r.body.success) throw new Error(r.body.error || ('HTTP ' + r.status));
+          ALL = r.body.data || [];
+          renderFilters();
+          render();
+        }).catch(function (e) {
+          document.getElementById('photosGrid').innerHTML =
+            '<div class="card"><div class="empty">โหลดภาพไม่สำเร็จ: ' + SB.escapeHtml(e.message) +
+            ' <button class="retry" id="retryBtn">ลองใหม่</button></div></div>';
+          var b = document.getElementById('retryBtn');
+          if (b) b.addEventListener('click', load);
+        });
+      }
+
+      function removePhoto(id) {
+        if (!window.confirm('ลบภาพนี้? แคมเปญที่ใช้ภาพนี้จะแสดงภาพว่าง')) return;
+        SB.api('/api/zero-click/photos/' + encodeURIComponent(id), { method: 'DELETE' })
+          .then(function (r) {
+            if (!r.ok) { window.alert('ลบไม่สำเร็จ'); return; }
+            load();
+          })
+          .catch(function () { window.alert('ลบไม่สำเร็จ เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'); });
+      }
+
+      // navigator.clipboard ต้องเป็น secure context และอาจถูกปฏิเสธ
+      // จึงมี execCommand สำรอง และ prompt เป็นทางสุดท้าย
+      function copyText(text) {
+        if (navigator.clipboard && window.isSecureContext) {
+          return navigator.clipboard.writeText(text)
+            .then(function () { return true; })
+            .catch(function () { return legacyCopy(text); });
+        }
+        return Promise.resolve(legacyCopy(text));
+      }
+
+      function legacyCopy(text) {
+        try {
+          var ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.top = '-1000px';
+          document.body.appendChild(ta);
+          ta.select();
+          ta.setSelectionRange(0, text.length);
+          var ok = document.execCommand('copy');
+          document.body.removeChild(ta);
+          return ok;
+        } catch (e) { return false; }
+      }
+
+      function toast(message) {
+        var el = document.getElementById('copyToast');
+        if (!el) {
+          el = document.createElement('div');
+          el.id = 'copyToast';
+          el.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);' +
+            'background:#191c1a;color:#fff;padding:12px 20px;border-radius:8px;' +
+            'font-size:14px;z-index:9999;box-shadow:0 8px 24px rgba(0,0,0,.25);transition:opacity .2s';
+          document.body.appendChild(el);
+        }
+        el.textContent = message;
+        el.style.opacity = '1';
+        clearTimeout(el._timer);
+        el._timer = setTimeout(function () { el.style.opacity = '0'; }, 2500);
+      }
+
+      function copyUrl(url) {
+        if (!url) { toast('ภาพนี้ยังไม่มีไฟล์'); return; }
+        var absolute = location.origin + url;
+        copyText(absolute).then(function (ok) {
+          if (ok) { toast('คัดลอกแล้ว: ' + absolute); }
+          else { window.prompt('คัดลอก URL นี้:', absolute); }
+        });
+      }
+
+      load();
+    })();
+  </script>
 </body>
 </html>

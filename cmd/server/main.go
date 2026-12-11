@@ -10,6 +10,7 @@ import (
 	"spider-bot/internal/handlers"
 	"spider-bot/internal/middleware"
 	"spider-bot/internal/services"
+	"spider-bot/internal/webui"
 	"spider-bot/internal/ws"
 	"strings"
 	"time"
@@ -165,6 +166,11 @@ func main() {
 		lineBotService = services.NewLineBotService(cfg.LINEChannelID, cfg.LINEChannelSecret, cfg.LINEAccessToken, cfg.LIFFID)
 	}
 
+	// LIFF identity service — verifies LINE ID tokens for the member app and
+	// the admin panel opened inside LINE. Nil-safe: without LINE_CHANNEL_ID the
+	// endpoints answer 503 and the SPA falls back to the password login.
+	liffService := services.NewLIFFService(cfg.LINEChannelID, cfg.LIFFID, cfg.LIFFAdminID)
+
 	// Start the campaign scheduler
 	schedulerService.Start()
 
@@ -189,6 +195,7 @@ func main() {
 	bulkSendHandler := handlers.NewBulkSendHandler(bulkSendService)
 	channelDeliveryHandler := handlers.NewChannelDeliveryHandler(channelDeliveryService)
 	lineBotHandler := handlers.NewLineBotHandler(lineBotService)
+	liffHandler := handlers.NewLIFFHandler(cfg, liffService)
 
 	// ========== Template Renderer Engine ==========
 	// Initialize the dynamic template renderer for phishing pages
@@ -221,6 +228,11 @@ func main() {
 	api.Post("/auth/2fa/setup", authHandler.Setup2FA)
 	api.Post("/auth/2fa/verify", authHandler.Verify2FA)
 	api.Get("/auth/me", middleware.Auth(), authHandler.Me)
+
+	// LIFF / LINE identity (public bootstrap + token exchange)
+	api.Get("/liff/config", liffHandler.Config)
+	api.Post("/liff/auth", liffHandler.Auth)
+	api.Post("/liff/logout", liffHandler.Logout)
 
 	// Phishing Module
 	phishing := api.Group("/phishing")
@@ -424,6 +436,11 @@ func main() {
 	// ========== Phishing Pages (tracking) ==========
 	app.Get("/s/:code", captureHandler.HandleLanding)
 	app.Get("/track.gif", campaignHandler.TrackingPixel)
+
+	// ========== SPA (admin + member LIFF apps) ==========
+	// Embedded at build time from internal/webui/dist; unknown /app/* paths
+	// fall back to index.html so LIFF deep links and refreshes work.
+	webui.Serve(app)
 	// Serve camera photos from disk
 	app.Get("/data/photos/:campaignID/:filename", func(c fiber.Ctx) error {
 		campaignID := c.Params("campaignID")

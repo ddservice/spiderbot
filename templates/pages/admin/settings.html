@@ -1,104 +1,186 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="th">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#3B82F6">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="SPIDER-BOT">
+  <meta name="theme-color" content="#06c755">
   <link rel="manifest" href="/manifest.json">
   <link rel="apple-touch-icon" href="/static/img/icon-192.png">
-  <title>Settings - SPIDER-BOT v5</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <title>Settings · SPIDER-BOT v5</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/app.css">
 </head>
-<body class="bg-gray-100 text-gray-900">
-  <div class="flex min-h-screen">
-  <aside class="w-64 bg-gray-900 text-white fixed h-full overflow-y-auto">
-    <div class="p-6">
-      <h1 class="text-2xl font-bold text-blue-400">SPIDER-BOT</h1>
-      <p class="text-xs text-gray-400 mt-1">v5.0 Admin Panel</p>
+<body>
+  <script src="/static/js/shell.js"></script>
+  <script>SB.renderShell('settings');</script>
+
+  <main class="main">
+    <div class="page-head">
+      <div>
+        <h1>ตั้งค่า</h1>
+        <p class="page-sub">การตั้งค่าระบบ การเชื่อมต่อ LINE และฐานข้อมูล</p>
+      </div>
     </div>
-    <nav class="mt-4">
-      <a href="/admin/dashboard" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📊</span> Dashboard</a>
-      <a href="/admin/campaigns" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🎣</span> Campaigns</a>
-      <a href="/admin/ab-test" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🔬</span> A/B Testing</a>
-      <a href="/admin/zero-click" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">👆</span> Zero Click</a>
-      <a href="/admin/templates" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📄</span> Templates</a>
-      <a href="/admin/photos" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🖼️</span> Photos</a>
-      <a href="/admin/mobilocate" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📍</span> MobiLocate</a>
-      <a href="/admin/analytics" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📈</span> Analytics</a>
-      <a href="/admin/settings" class="flex items-center px-6 py-3 bg-blue-600 text-white"><span class="mr-3">⚙️</span> Settings</a>
-      <a href="/admin/users" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">👥</span> Users</a>
-      <a href="/admin/webhooks" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🔗</span> Webhooks</a>
-    </nav>
-  </aside>
-    <main class="ml-64 flex-1 p-8">
-      <div class="mb-8">
-        <h2 class="text-3xl font-bold text-gray-800">Settings</h2>
-        <p class="text-gray-600 mt-1">ตั้งค่าระบบ SPIDER-BOT</p>
-      </div>
-      <div class="space-y-6">
-        <div class="bg-white rounded-lg shadow p-6">
-          <h3 class="text-lg font-semibold text-gray-800 mb-4">Server Configuration</h3>
-          <div class="space-y-4">
-            <div><label class="block text-sm font-medium text-gray-700 mb-1">Port</label><input type="number" id="port" value="8080" class="w-full px-4 py-2 border rounded-lg"></div>
-            <div><label class="block text-sm font-medium text-gray-700 mb-1">Environment</label><select id="env" class="w-full px-4 py-2 border rounded-lg"><option>development</option><option>production</option></select></div>
-          </div>
-          <button onclick="saveSettings()" class="mt-4 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Save</button>
-        </div>
-        <div class="bg-white rounded-lg shadow p-6">
-          <h3 class="text-lg font-semibold text-gray-800 mb-4">LINE Bot</h3>
-          <div class="space-y-4">
-            <div><label class="block text-sm font-medium text-gray-700 mb-1">Channel ID</label><input type="text" id="lineChannelId" class="w-full px-4 py-2 border rounded-lg"></div>
-            <div><label class="block text-sm font-medium text-gray-700 mb-1">Channel Secret</label><input type="password" id="lineChannelSecret" class="w-full px-4 py-2 border rounded-lg"></div>
-            <div><label class="block text-sm font-medium text-gray-700 mb-1">Access Token</label><input type="password" id="lineAccessToken" class="w-full px-4 py-2 border rounded-lg"></div>
-          </div>
-          <button onclick="saveLineSettings()" class="mt-4 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700">Save LINE Settings</button>
-        </div>
-        <div class="bg-white rounded-lg shadow p-6">
-          <h3 class="text-lg font-semibold text-gray-800 mb-4">Database</h3>
-          <div class="space-y-4">
-            <div><label class="block text-sm font-medium text-gray-700 mb-1">DB Host</label><input type="text" id="dbHost" value="localhost" class="w-full px-4 py-2 border rounded-lg"></div>
-            <div><label class="block text-sm font-medium text-gray-700 mb-1">DB Name</label><input type="text" id="dbName" value="spider_bot" class="w-full px-4 py-2 border rounded-lg"></div>
-            <div><label class="block text-sm font-medium text-gray-700 mb-1">DB User</label><input type="text" id="dbUser" value="spider_bot" class="w-full px-4 py-2 border rounded-lg"></div>
-          </div>
-          <button onclick="saveDbSettings()" class="mt-4 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Save DB Settings</button>
-        </div>
-      </div>
-    </main>
-  </div>
-<script>
-let token = document.cookie.match(/jwt_token=([^;]+)/);
-token = token ? token[1] : '';
-const headers = token ? { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
 
-async function saveSettings() {
-  try {
-    const res = await fetch('/api/admin/settings', { method: 'PUT', headers, body: JSON.stringify({ port: document.getElementById('port').value, env: document.getElementById('env').value }) });
-    const data = await res.json();
-    alert(data.success ? 'Settings saved' : 'Failed: ' + (data.error || 'unknown'));
-  } catch (e) { alert('Failed: ' + e.message); }
-}
-async function saveLineSettings() {
-  try {
-    const res = await fetch('/api/admin/settings', { method: 'PUT', headers, body: JSON.stringify({ line_channel_id: document.getElementById('lineChannelId').value, line_channel_secret: document.getElementById('lineChannelSecret').value, line_access_token: document.getElementById('lineAccessToken').value }) });
-    const data = await res.json();
-    alert(data.success ? 'LINE settings saved' : 'Failed: ' + (data.error || 'unknown'));
-  } catch (e) { alert('Failed: ' + e.message); }
-}
-async function saveDbSettings() {
-  try {
-    const res = await fetch('/api/admin/settings', { method: 'PUT', headers, body: JSON.stringify({ db_host: document.getElementById('dbHost').value, db_name: document.getElementById('dbName').value, db_user: document.getElementById('dbUser').value }) });
-    const data = await res.json();
-    alert(data.success ? 'DB settings saved' : 'Failed: ' + (data.error || 'unknown'));
-  } catch (e) { alert('Failed: ' + e.message); }
-}
-</script>
+    <div id="statusMsg" class="msg" role="status"></div>
 
-<script>
-if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/static/js/service-worker.js').then(() => console.log('SW registered')).catch(err => console.log('SW failed:', err)); }
-if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
-</script>
+    <div class="grid-2">
+      <section class="panel">
+        <h2>การเชื่อมต่อ LINE</h2>
+        <p class="panel-sub">ใช้สำหรับแจ้งเตือนเหตุการณ์และ Rich Menu สถานะปัจจุบันตรวจจากเซิร์ฟเวอร์</p>
+
+        <div class="mb-4">
+          <span class="pill pill-muted" id="lineStatusPill">กำลังตรวจ…</span>
+        </div>
+
+        <form id="lineForm">
+          <div class="field">
+            <label for="lineChannelId">Channel ID</label>
+            <input type="text" id="lineChannelId" autocomplete="off" spellcheck="false" placeholder="2000000000">
+          </div>
+          <div class="field">
+            <label for="lineChannelSecret">Channel Secret</label>
+            <input type="password" id="lineChannelSecret" autocomplete="new-password">
+            <p class="hint">เก็บเฉพาะฝั่งเซิร์ฟเวอร์ ไม่แสดงกลับมาที่หน้านี้</p>
+          </div>
+          <div class="field">
+            <label for="lineAccessToken">Access Token</label>
+            <input type="password" id="lineAccessToken" autocomplete="new-password">
+            <p class="hint">ต้องเป็น token ของ Messaging API ช่องเดียวกับ Channel ID</p>
+          </div>
+          <button type="submit" class="btn btn-primary" id="lineSaveBtn">บันทึก LINE</button>
+        </form>
+      </section>
+
+      <div>
+        <section class="panel mb-6">
+          <h2>เซิร์ฟเวอร์</h2>
+          <p class="panel-sub">ค่าพื้นฐานของแอปพลิเคชัน</p>
+          <form id="serverForm">
+            <div class="form-grid">
+              <div class="field">
+                <label for="port">Port</label>
+                <input type="number" id="port" value="8080" min="1" max="65535">
+              </div>
+              <div class="field">
+                <label for="env">Environment</label>
+                <select id="env">
+                  <option value="development">development</option>
+                  <option value="production">production</option>
+                </select>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary" id="serverSaveBtn">บันทึก</button>
+          </form>
+        </section>
+
+        <section class="panel">
+          <h2>ฐานข้อมูล</h2>
+          <p class="panel-sub">PostgreSQL ที่แอปเชื่อมต่ออยู่ในปัจจุบัน</p>
+          <form id="dbForm">
+            <div class="field">
+              <label for="dbHost">DB Host</label>
+              <input type="text" id="dbHost" value="localhost" autocomplete="off" spellcheck="false">
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="dbName">DB Name</label>
+                <input type="text" id="dbName" value="spider_bot" autocomplete="off" spellcheck="false">
+              </div>
+              <div class="field">
+                <label for="dbUser">DB User</label>
+                <input type="text" id="dbUser" value="spider_bot" autocomplete="off" spellcheck="false">
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary" id="dbSaveBtn">บันทึก</button>
+          </form>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var msg = document.getElementById('statusMsg');
+
+      function say(text, kind) {
+        msg.textContent = text;
+        msg.className = 'msg ' + (kind === 'error' ? 'error' : 'success');
+        setTimeout(function () { msg.className = 'msg'; }, 4000);
+      }
+
+      function busy(btn, on, label) {
+        btn.disabled = on;
+        if (on) {
+          btn.dataset.label = btn.textContent;
+          btn.textContent = 'กำลังบันทึก…';
+        } else if (btn.dataset.label) {
+          btn.textContent = btn.dataset.label;
+        }
+        if (label) btn.textContent = label;
+      }
+
+      function put(payload, btn, successText) {
+        busy(btn, true);
+        SB.api('/api/admin/settings', { method: 'PUT', body: JSON.stringify(payload) })
+          .then(function (r) {
+            busy(btn, false);
+            if (!r.ok || !r.body.success) {
+              say('บันทึกไม่สำเร็จ: ' + (r.body.error || ('HTTP ' + r.status)), 'error');
+              return;
+            }
+            say(successText);
+          })
+          .catch(function () {
+            busy(btn, false);
+            say('บันทึกไม่สำเร็จ: เชื่อมต่อเซิร์ฟเวอร์ไม่ได้', 'error');
+          });
+      }
+
+      function loadLineStatus() {
+        var pill = document.getElementById('lineStatusPill');
+        SB.api('/api/line/health').then(function (r) {
+          var configured = r.body && r.body.data && r.body.data.line_configured;
+          pill.className = 'pill ' + (configured ? 'pill-active' : 'pill-pending');
+          pill.textContent = configured ? 'เชื่อมต่อแล้ว' : 'ยังไม่ได้ตั้งค่า';
+        }).catch(function () {
+          pill.className = 'pill pill-muted';
+          pill.textContent = 'ตรวจสถานะไม่ได้';
+        });
+      }
+
+      document.getElementById('lineForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        put({
+          line_channel_id: document.getElementById('lineChannelId').value.trim(),
+          line_channel_secret: document.getElementById('lineChannelSecret').value,
+          line_access_token: document.getElementById('lineAccessToken').value
+        }, document.getElementById('lineSaveBtn'), 'บันทึกการเชื่อมต่อ LINE แล้ว');
+      });
+
+      document.getElementById('serverForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        put({
+          port: document.getElementById('port').value,
+          env: document.getElementById('env').value
+        }, document.getElementById('serverSaveBtn'), 'บันทึกการตั้งค่าเซิร์ฟเวอร์แล้ว');
+      });
+
+      document.getElementById('dbForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        put({
+          db_host: document.getElementById('dbHost').value.trim(),
+          db_name: document.getElementById('dbName').value.trim(),
+          db_user: document.getElementById('dbUser').value.trim()
+        }, document.getElementById('dbSaveBtn'), 'บันทึกการตั้งค่าฐานข้อมูลแล้ว');
+      });
+
+      loadLineStatus();
+    })();
+  </script>
 </body>
 </html>

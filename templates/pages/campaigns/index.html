@@ -1,314 +1,377 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="th">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#3B82F6">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="SPIDER-BOT">
+  <meta name="theme-color" content="#06c755">
   <link rel="manifest" href="/manifest.json">
   <link rel="apple-touch-icon" href="/static/img/icon-192.png">
-  <title>Campaigns - SPIDER-BOT v5</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <title>Campaigns · SPIDER-BOT v5</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/app.css">
 </head>
-<body class="bg-gray-100 text-gray-900">
-  <div class="flex min-h-screen">
-    <aside class="w-64 bg-gray-900 text-white fixed h-full overflow-y-auto">
-      <div class="p-6">
-        <h1 class="text-2xl font-bold text-blue-400">🕷️ SPIDER-BOT</h1>
-        <p class="text-xs text-gray-400 mt-1">v5.0 Admin Panel</p>
-      </div>
-      <nav class="mt-4">
-        <a href="/admin/dashboard" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📊</span> Dashboard</a>
-        <a href="/admin/campaigns" class="flex items-center px-6 py-3 bg-blue-600 text-white"><span class="mr-3">🎣</span> Campaigns</a>
-        <a href="/admin/ab-test" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🔬</span> A/B Testing</a>
-        <a href="/admin/zero-click" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">👆</span> Zero Click</a>
-        <a href="/admin/templates" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📄</span> Templates</a>
-        <a href="/admin/photos" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🖼️</span> Photos</a>
-        <a href="/admin/mobilocate" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📍</span> MobiLocate</a>
-        <a href="/admin/analytics" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📈</span> Analytics</a>
-        <a href="/admin/settings" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">⚙️</span> Settings</a>
-        <a href="/admin/users" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">👥</span> Users</a>
-        <a href="/admin/webhooks" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🔗</span> Webhooks</a>
-      </nav>
-    </aside>
+<body>
+  <script src="/static/js/shell.js"></script>
+  <script>SB.renderShell('campaigns');</script>
 
-    <main class="ml-64 flex-1 p-8">
-      <div class="mb-8">
-        <h2 class="text-3xl font-bold text-gray-800">Campaigns</h2>
-        <p class="text-gray-600 mt-1">จัดการแคมเปญ phishing ทั้งหมด</p>
+  <main class="main">
+    <div class="page-head">
+      <div>
+        <h1>แคมเปญ</h1>
+        <p class="page-sub">สร้างลิงก์ติดตาม ส่งให้เป้าหมาย และดูผลที่เก็บได้</p>
       </div>
-
-      <div class="flex gap-3 mb-6">
-        <button onclick="openNewCampaignModal()" class="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium">+ New Campaign</button>
-        <button onclick="openBulkSendModal()" class="px-6 py-3 bg-amber-600 text-white rounded-lg hover:bg-amber-700 font-medium">📦 Bulk Send</button>
-        <button onclick="openAutoReplyModal()" class="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 font-medium">🤖 Auto-Reply</button>
-        <button onclick="openABTestModal()" class="px-6 py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700 font-medium">🔬 A/B Test</button>
+      <div class="page-actions">
+        <button type="button" class="btn btn-secondary" id="bulkBtn">ส่งหลายรายการ</button>
+        <a class="btn btn-secondary" href="/admin/campaigns?tab=auto-reply">ตอบกลับอัตโนมัติ</a>
+        <a class="btn btn-secondary" href="/admin/ab-test">ทดสอบ A/B</a>
+        <button type="button" class="btn btn-primary" id="newCampaignBtn">สร้างแคมเปญ</button>
       </div>
+    </div>
 
-      <div class="bg-white rounded-lg shadow overflow-hidden">
-        <table class="min-w-full">
-          <thead class="bg-gray-50">
+    <div class="mb-4 flex gap-2 items-center">
+      <input class="input" id="searchBox" type="text" placeholder="ค้นหาชื่อหรือลิงก์…" style="max-width:320px" autocomplete="off">
+      <select class="input" id="statusFilter" style="max-width:180px">
+        <option value="">ทุกสถานะ</option>
+        <option value="active">ใช้งาน</option>
+        <option value="expired">หมดอายุ</option>
+        <option value="pending">รอตรวจ</option>
+      </select>
+      <span class="small muted" id="countLabel"></span>
+    </div>
+
+    <section class="panel" style="padding:0;overflow:hidden">
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
             <tr>
-              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Name</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Clicks</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Created</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
+              <th scope="col">แคมเปญ</th>
+              <th scope="col">สถานะ</th>
+              <th scope="col" class="num">คลิก</th>
+              <th scope="col">สร้างเมื่อ</th>
+              <th scope="col" class="text-right">การกระทำ</th>
             </tr>
           </thead>
-          <tbody id="campaignsTable" class="divide-y divide-gray-200">
-            <tr><td colspan="5" class="px-6 py-8 text-center text-gray-500">Loading campaigns...</td></tr>
+          <tbody id="campaignsTable">
+            <tr><td colspan="5"><div class="skeleton" style="width:55%"></div></td></tr>
+            <tr><td colspan="5"><div class="skeleton" style="width:42%"></div></td></tr>
+            <tr><td colspan="5"><div class="skeleton" style="width:48%"></div></td></tr>
           </tbody>
         </table>
       </div>
-    </main>
-  </div>
+    </section>
+  </main>
 
-  <!-- New Campaign Modal -->
-  <div id="newCampaignModal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center">
-    <div class="bg-white rounded-lg p-6 w-full max-w-md">
-      <h3 class="text-lg font-semibold text-gray-800 mb-4">🎣 Create New Campaign</h3>
-      <form onsubmit="return createCampaign(event)">
-        <div class="space-y-4">
-          <div><label class="block text-sm font-medium text-gray-700 mb-1">Campaign Name *</label><input type="text" id="campName" required class="w-full px-4 py-2 border rounded-lg"></div>
-          <div><label class="block text-sm font-medium text-gray-700 mb-1">Target *</label><select id="campTarget" required class="w-full px-4 py-2 border rounded-lg"><option value="">-- Select Target --</option></select></div>
-          <div><label class="block text-sm font-medium text-gray-700 mb-1">Template *</label><select id="campTemplate" required class="w-full px-4 py-2 border rounded-lg"><option value="">-- Select Template --</option></select></div>
+  <!-- สร้างแคมเปญ -->
+  <div class="modal" id="newCampaignModal" role="dialog" aria-modal="true" aria-labelledby="newCampaignTitle">
+    <div class="modal-card">
+      <h3 id="newCampaignTitle">สร้างแคมเปญ</h3>
+      <p class="modal-sub">หนึ่งแคมเปญ = หนึ่งลิงก์ติดตามที่ผูกกับเทมเพลตหนึ่งหน้า</p>
+      <form id="campaignForm">
+        <div class="field">
+          <label for="campName">ชื่อแคมเปญ</label>
+          <input type="text" id="campName" required placeholder="เช่น ลูกค้า A 11 ธ.ค.">
         </div>
-        <div class="flex gap-3 mt-6">
-          <button type="button" onclick="closeModal('newCampaignModal')" class="px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700">Cancel</button>
-          <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Create</button>
+        <div class="field">
+          <label for="campTarget">เป้าหมาย (Target)</label>
+          <select id="campTarget" required><option value="">เลือกเป้าหมาย</option></select>
+        </div>
+        <div class="field">
+          <label for="campTemplate">เทมเพลต</label>
+          <select id="campTemplate" required><option value="">เลือกเทมเพลต</option></select>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" data-close="newCampaignModal">ยกเลิก</button>
+          <button type="submit" class="btn btn-primary" id="campSubmit">สร้าง</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- Bulk Send Modal -->
-  <div id="bulkModal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-lg p-6 w-full max-w-lg max-h-screen overflow-y-auto">
-      <h3 class="text-lg font-semibold text-gray-800 mb-1">📦 Bulk Send</h3>
-      <p class="text-sm text-gray-500 mb-4">สร้างหลายแคมเปญพร้อมกันจาก target + template เดียวกัน</p>
-      <form onsubmit="return createBulk(event)">
-        <div class="space-y-4">
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">Target *</label>
-            <select id="bulkTarget" required class="w-full px-4 py-2 border rounded-lg"><option value="">-- เลือก Target --</option></select>
-          </div>
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">Template *</label>
-            <select id="bulkTemplate" required class="w-full px-4 py-2 border rounded-lg"><option value="">-- เลือก Template --</option></select>
-          </div>
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">ชื่อแคมเปญ (บรรทัดละ 1 ชื่อ)</label>
-            <textarea id="bulkNames" rows="6" required placeholder="ลูกค้า A&#10;ลูกค้า B&#10;ลูกค้า C" class="w-full px-4 py-2 border rounded-lg font-mono text-sm"></textarea>
-            <p class="text-xs text-gray-500 mt-1">ระบบจะสร้าง 1 แคมเปญต่อ 1 บรรทัด</p>
-          </div>
+  <!-- ส่งหลายรายการ -->
+  <div class="modal" id="bulkModal" role="dialog" aria-modal="true" aria-labelledby="bulkTitle">
+    <div class="modal-card">
+      <h3 id="bulkTitle">ส่งหลายรายการ</h3>
+      <p class="modal-sub">สร้างหลายแคมเปญพร้อมกันจากเป้าหมายและเทมเพลตเดียวกัน</p>
+      <form id="bulkForm">
+        <div class="field">
+          <label for="bulkTarget">เป้าหมาย (Target)</label>
+          <select id="bulkTarget" required><option value="">เลือกเป้าหมาย</option></select>
         </div>
-        <p id="bulkError" class="hidden mt-3 text-sm text-red-600"></p>
-        <div class="flex gap-3 mt-6">
-          <button type="button" onclick="closeModal('bulkModal')" class="px-4 py-2 bg-gray-200 text-gray-800 rounded-lg">ยกเลิก</button>
-          <button type="submit" class="px-4 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700">สร้างทั้งหมด</button>
+        <div class="field">
+          <label for="bulkTemplate">เทมเพลต</label>
+          <select id="bulkTemplate" required><option value="">เลือกเทมเพลต</option></select>
+        </div>
+        <div class="field">
+          <label for="bulkNames">ชื่อแคมเปญ (บรรทัดละ 1 ชื่อ)</label>
+          <textarea id="bulkNames" rows="6" required placeholder="ลูกค้า A&#10;ลูกค้า B&#10;ลูกค้า C"></textarea>
+          <p class="hint">ระบบจะสร้าง 1 แคมเปญต่อ 1 บรรทัด</p>
+        </div>
+        <div id="bulkError" class="msg"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" data-close="bulkModal">ยกเลิก</button>
+          <button type="submit" class="btn btn-primary" id="bulkSubmit">สร้างทั้งหมด</button>
         </div>
       </form>
     </div>
   </div>
 
   <script>
-// JWT is an HttpOnly cookie, so same-origin fetch sends it automatically.
-const api = async (path, options = {}) => {
-  const res = await fetch(path, {
-    credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
-    ...options,
-  });
-  let body = {};
-  try { body = await res.json(); } catch (_) {}
-  return { status: res.status, body };
-};
+    (function () {
+      'use strict';
 
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      var TARGETS = [];
+      var TEMPLATES = [];
+      var CAMPAIGNS = [];
 
-let TARGETS = [];
-let TEMPLATES = [];
-let CAMPAIGNS = [];
+      // ── modal helpers (คีย์บอร์ด + คลิกฉากหลังปิดได้) ──
+      function openModal(id) {
+        var m = document.getElementById(id);
+        m.classList.add('open');
+        var first = m.querySelector('input, select, textarea');
+        if (first) first.focus();
+      }
+      function closeModal(id) { document.getElementById(id).classList.remove('open'); }
 
-async function loadSelects() {
-  const [t, tpl] = await Promise.all([api('/api/phishing/targets'), api('/api/phishing/templates')]);
-  TARGETS = (t.body.data || []);
-  TEMPLATES = (tpl.body.data || []);
+      Array.prototype.forEach.call(document.querySelectorAll('[data-close]'), function (b) {
+        b.addEventListener('click', function () { closeModal(b.getAttribute('data-close')); });
+      });
+      Array.prototype.forEach.call(document.querySelectorAll('.modal'), function (m) {
+        m.addEventListener('click', function (e) { if (e.target === m) m.classList.remove('open'); });
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') return;
+        Array.prototype.forEach.call(document.querySelectorAll('.modal.open'), function (m) {
+          m.classList.remove('open');
+        });
+      });
 
-  const fill = (selectId, items, label) => {
-    const sel = document.getElementById(selectId);
-    const head = sel.querySelector('option');
-    sel.innerHTML = '';
-    sel.appendChild(head);
-    items.forEach(item => {
-      const opt = document.createElement('option');
-      opt.value = item.id;
-      opt.textContent = label(item);
-      sel.appendChild(opt);
-    });
-  };
-  fill('campTarget', TARGETS, t => t.name);
-  fill('bulkTarget', TARGETS, t => t.name);
-  fill('campTemplate', TEMPLATES, x => `${x.name} (${x.category})`);
-  fill('bulkTemplate', TEMPLATES, x => `${x.name} (${x.category})`);
-}
+      // ── dropdowns จาก API ──
+      function fillSelect(id, items, labelFn) {
+        var sel = document.getElementById(id);
+        var head = sel.querySelector('option');
+        sel.innerHTML = '';
+        sel.appendChild(head);
+        items.forEach(function (item) {
+          var opt = document.createElement('option');
+          opt.value = item.id;
+          opt.textContent = labelFn(item);
+          sel.appendChild(opt);
+        });
+      }
 
-async function loadCampaigns() {
-  const tbody = document.getElementById('campaignsTable');
-  const { status, body } = await api('/api/phishing/campaigns');
-  if (status !== 200 || !body.success) {
-    tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-8 text-center text-red-600">โหลดไม่สำเร็จ (HTTP ${status})</td></tr>`;
-    return;
-  }
-  CAMPAIGNS = body.data || [];
-  if (CAMPAIGNS.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-8 text-center text-gray-500">ยังไม่มีแคมเปญ</td></tr>';
-    return;
-  }
-  tbody.innerHTML = CAMPAIGNS.map(c => `
-    <tr class="hover:bg-gray-50">
-      <td class="px-6 py-4">
-        <div class="font-medium">${esc(c.name)}</div>
-        <div class="text-xs text-gray-400 font-mono"><a href="${esc(c.short_link || '#')}" target="_blank" rel="noopener" class="hover:text-blue-600 hover:underline">${esc(c.short_link || '—')}</a></div>
-      </td>
-      <td class="px-6 py-4"><span class="px-2 py-1 rounded-full text-xs font-medium ${c.status === 'active' ? 'bg-green-100 text-green-800' : c.status === 'expired' ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-800'}">${esc(c.status)}</span></td>
-      <td class="px-6 py-4">${c.click_count || 0}</td>
-      <td class="px-6 py-4">${c.created_at ? new Date(c.created_at).toLocaleDateString('th-TH') : '-'}</td>
-      <td class="px-6 py-4 flex gap-3">
-        <button onclick="copyLink('${esc(c.short_link || '')}')" class="text-blue-600 hover:underline">คัดลอกลิงก์</button>
-        <button onclick="deleteCampaign('${esc(c.id)}')" class="text-red-600 hover:underline">ลบ</button>
-      </td>
-    </tr>
-  `).join('');
-}
+      function loadSelects() {
+        Promise.all([SB.api('/api/phishing/targets'), SB.api('/api/phishing/templates')])
+          .then(function (res) {
+            TARGETS = (res[0].body.data || []);
+            TEMPLATES = (res[1].body.data || []);
+            fillSelect('campTarget', TARGETS, function (x) { return x.name; });
+            fillSelect('bulkTarget', TARGETS, function (x) { return x.name; });
+            fillSelect('campTemplate', TEMPLATES, function (x) { return x.name + ' (' + x.category + ')'; });
+            fillSelect('bulkTemplate', TEMPLATES, function (x) { return x.name + ' (' + x.category + ')'; });
+          })
+          .catch(function () { /* dropdown ว่าง: ปุ่มจะรายงานข้อผิดพลาดตอน submit */ });
+      }
 
-async function createCampaign(e) {
-  e.preventDefault();
-  const payload = {
-    name: document.getElementById('campName').value.trim(),
-    target_id: document.getElementById('campTarget').value,
-    template_id: document.getElementById('campTemplate').value,
-  };
-  const { status, body } = await api('/api/phishing/campaigns', { method: 'POST', body: JSON.stringify(payload) });
-  if (status === 200 && body.success) {
-    closeModal('newCampaignModal');
-    document.getElementById('campName').value = '';
-    loadCampaigns();
-  } else {
-    alert(body.error || ('สร้างไม่สำเร็จ (HTTP ' + status + ')'));
-  }
-  return false;
-}
+      // ── ตาราง ──
+      function render() {
+        var q = (document.getElementById('searchBox').value || '').toLowerCase().trim();
+        var st = document.getElementById('statusFilter').value;
+        var rows = CAMPAIGNS.filter(function (c) {
+          if (st && c.status !== st) return false;
+          if (!q) return true;
+          return (String(c.name || '') + ' ' + String(c.short_link || '')).toLowerCase().indexOf(q) >= 0;
+        });
 
-async function createBulk(e) {
-  e.preventDefault();
-  const err = document.getElementById('bulkError');
-  err.classList.add('hidden');
+        var tbody = document.getElementById('campaignsTable');
+        document.getElementById('countLabel').textContent = rows.length + ' จาก ' + CAMPAIGNS.length + ' แคมเปญ';
 
-  const names = document.getElementById('bulkNames').value
-    .split('\n').map(s => s.trim()).filter(Boolean);
+        if (rows.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="5"><div class="empty">' +
+            (CAMPAIGNS.length === 0 ? 'ยังไม่มีแคมเปญ กด "สร้างแคมเปญ" เพื่อเริ่ม' : 'ไม่พบแคมเปญที่ตรงกับเงื่อนไข') +
+            '</div></td></tr>';
+          return;
+        }
 
-  if (names.length === 0) {
-    err.textContent = 'ต้องมีอย่างน้อย 1 ชื่อ';
-    err.classList.remove('hidden');
-    return false;
-  }
+        tbody.innerHTML = rows.map(function (c) {
+          return '<tr>' +
+            '<td><strong>' + SB.escapeHtml(c.name) + '</strong>' +
+              '<div class="small"><a class="mono" href="' + SB.escapeHtml(c.short_link || '#') + '" target="_blank" rel="noopener">' +
+              SB.escapeHtml(c.short_link || 'ยังไม่มีลิงก์') + '</a></div></td>' +
+            '<td>' + SB.statusPill(c.status) + '</td>' +
+            '<td class="num">' + SB.fmtNum(c.click_count || 0) + '</td>' +
+            '<td class="muted small nowrap">' + SB.fmtDate(c.created_at) + '</td>' +
+            '<td class="text-right nowrap">' +
+              '<button type="button" class="btn btn-secondary btn-sm" data-copy="' + SB.escapeHtml(c.short_link || '') + '">คัดลอกลิงก์</button> ' +
+              '<button type="button" class="btn btn-danger btn-sm" data-del="' + SB.escapeHtml(c.id) + '">ลบ</button>' +
+            '</td></tr>';
+        }).join('');
 
-  const payload = {
-    target_id: document.getElementById('bulkTarget').value,
-    template_id: document.getElementById('bulkTemplate').value,
-    names,
-  };
-  const { status, body } = await api('/api/phishing/campaigns/bulk', { method: 'POST', body: JSON.stringify(payload) });
-  if (status === 200 && body.success) {
-    closeModal('bulkModal');
-    document.getElementById('bulkNames').value = '';
-    alert('สร้างแล้ว ' + (body.data ? body.data.count : names.length) + ' แคมเปญ');
-    loadCampaigns();
-  } else {
-    err.textContent = body.error || ('สร้างไม่สำเร็จ (HTTP ' + status + ')');
-    err.classList.remove('hidden');
-  }
-  return false;
-}
+        Array.prototype.forEach.call(tbody.querySelectorAll('[data-copy]'), function (b) {
+          b.addEventListener('click', function () { copyLink(b.getAttribute('data-copy')); });
+        });
+        Array.prototype.forEach.call(tbody.querySelectorAll('[data-del]'), function (b) {
+          b.addEventListener('click', function () { deleteCampaign(b.getAttribute('data-del')); });
+        });
+      }
 
-async function deleteCampaign(id) {
-  if (!confirm('ลบแคมเปญนี้?')) return;
-  const { status, body } = await api('/api/phishing/campaigns/' + id, { method: 'DELETE' });
-  if (status !== 200 || !body.success) alert(body.error || 'ลบไม่สำเร็จ');
-  loadCampaigns();
-}
+      function loadCampaigns() {
+        SB.api('/api/phishing/campaigns').then(function (r) {
+          if (r.status !== 200 || !r.body.success) throw new Error('HTTP ' + r.status);
+          CAMPAIGNS = r.body.data || [];
+          render();
+        }).catch(function (e) {
+          document.getElementById('campaignsTable').innerHTML =
+            '<tr><td colspan="5"><div class="empty">โหลดแคมเปญไม่สำเร็จ (' + SB.escapeHtml(e.message) + ') ' +
+            '<button class="retry" id="retryBtn">ลองใหม่</button></div></td></tr>';
+          var b = document.getElementById('retryBtn');
+          if (b) b.addEventListener('click', loadCampaigns);
+        });
+      }
 
+      // ── สร้าง / ลบ ──
+      document.getElementById('campaignForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var btn = document.getElementById('campSubmit');
+        btn.disabled = true;
+        btn.textContent = 'กำลังสร้าง…';
+        SB.api('/api/phishing/campaigns', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: document.getElementById('campName').value.trim(),
+            target_id: document.getElementById('campTarget').value,
+            template_id: document.getElementById('campTemplate').value
+          })
+        }).then(function (r) {
+          btn.disabled = false;
+          btn.textContent = 'สร้าง';
+          if (r.status !== 200 || !r.body.success) {
+            window.alert(r.body.error || ('สร้างไม่สำเร็จ (HTTP ' + r.status + ')'));
+            return;
+          }
+          closeModal('newCampaignModal');
+          document.getElementById('campName').value = '';
+          loadCampaigns();
+        }).catch(function () {
+          btn.disabled = false;
+          btn.textContent = 'สร้าง';
+          window.alert('สร้างไม่สำเร็จ เชื่อมต่อเซิร์ฟเวอร์ไม่ได้');
+        });
+      });
 
-// navigator.clipboard only exists in a secure context and can also reject when
-// the permission is denied, so keep an execCommand fallback and a prompt as the
-// last resort.
-async function copyText(text) {
-  try {
-    if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch (_) { /* fall through to the legacy path */ }
+      document.getElementById('bulkForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var err = document.getElementById('bulkError');
+        err.className = 'msg';
 
-  try {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.setAttribute('readonly', '');
-    ta.style.position = 'fixed';
-    ta.style.top = '-1000px';
-    document.body.appendChild(ta);
-    ta.select();
-    ta.setSelectionRange(0, text.length);
-    const ok = document.execCommand('copy');
-    document.body.removeChild(ta);
-    return ok;
-  } catch (_) {
-    return false;
-  }
-}
+        var names = document.getElementById('bulkNames').value
+          .split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+        if (names.length === 0) {
+          err.textContent = 'ต้องมีอย่างน้อย 1 ชื่อ';
+          err.className = 'msg error';
+          return;
+        }
 
-function toast(message) {
-  let el = document.getElementById('copyToast');
-  if (!el) {
-    el = document.createElement('div');
-    el.id = 'copyToast';
-    el.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);' +
-      'background:#111827;color:#fff;padding:12px 20px;border-radius:10px;' +
-      'font-size:14px;z-index:9999;box-shadow:0 8px 24px rgba(0,0,0,.25)';
-    document.body.appendChild(el);
-  }
-  el.textContent = message;
-  el.style.opacity = '1';
-  clearTimeout(el._timer);
-  el._timer = setTimeout(() => { el.style.opacity = '0'; }, 2500);
-}
+        var btn = document.getElementById('bulkSubmit');
+        btn.disabled = true;
+        btn.textContent = 'กำลังสร้าง…';
 
-async function copyLink(shortLink) {
-  if (!shortLink) return toast('แคมเปญนี้ยังไม่มีลิงก์');
-  const url = location.origin + shortLink;
-  if (await copyText(url)) {
-    toast('คัดลอกแล้ว: ' + url);
-  } else {
-    window.prompt('คัดลอกลิงก์นี้:', url);
-  }
-}
+        SB.api('/api/phishing/campaigns/bulk', {
+          method: 'POST',
+          body: JSON.stringify({
+            target_id: document.getElementById('bulkTarget').value,
+            template_id: document.getElementById('bulkTemplate').value,
+            names: names
+          })
+        }).then(function (r) {
+          btn.disabled = false;
+          btn.textContent = 'สร้างทั้งหมด';
+          if (r.status !== 200 || !r.body.success) {
+            err.textContent = r.body.error || ('สร้างไม่สำเร็จ (HTTP ' + r.status + ')');
+            err.className = 'msg error';
+            return;
+          }
+          closeModal('bulkModal');
+          document.getElementById('bulkNames').value = '';
+          loadCampaigns();
+        }).catch(function () {
+          btn.disabled = false;
+          btn.textContent = 'สร้างทั้งหมด';
+          err.textContent = 'สร้างไม่สำเร็จ เชื่อมต่อเซิร์ฟเวอร์ไม่ได้';
+          err.className = 'msg error';
+        });
+      });
 
-function openNewCampaignModal() { document.getElementById('newCampaignModal').classList.remove('hidden'); }
-function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
-function openBulkSendModal() { document.getElementById('bulkModal').classList.remove('hidden'); }
-function openAutoReplyModal() { document.location.href = '/admin/campaigns?tab=auto-reply'; }
-function openABTestModal() { document.location.href = '/admin/ab-test'; }
+      function deleteCampaign(id) {
+        if (!window.confirm('ลบแคมเปญนี้? ข้อมูลที่เก็บได้ของแคมเปญนี้จะถูกลบด้วย')) return;
+        SB.api('/api/phishing/campaigns/' + encodeURIComponent(id), { method: 'DELETE' })
+          .then(function (r) {
+            if (r.status !== 200 || !r.body.success) window.alert(r.body.error || 'ลบไม่สำเร็จ');
+            loadCampaigns();
+          })
+          .catch(function () { window.alert('ลบไม่สำเร็จ เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'); });
+      }
 
-loadSelects();
-loadCampaigns();
-</script>
+      // ── คัดลอกลิงก์ (clipboard → execCommand → prompt) ──
+      function copyText(text) {
+        if (navigator.clipboard && window.isSecureContext) {
+          return navigator.clipboard.writeText(text)
+            .then(function () { return true; })
+            .catch(function () { return legacyCopy(text); });
+        }
+        return Promise.resolve(legacyCopy(text));
+      }
+
+      function legacyCopy(text) {
+        try {
+          var ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.top = '-1000px';
+          document.body.appendChild(ta);
+          ta.select();
+          ta.setSelectionRange(0, text.length);
+          var ok = document.execCommand('copy');
+          document.body.removeChild(ta);
+          return ok;
+        } catch (e) { return false; }
+      }
+
+      function toast(message) {
+        var el = document.getElementById('copyToast');
+        if (!el) {
+          el = document.createElement('div');
+          el.id = 'copyToast';
+          el.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);' +
+            'background:#191c1a;color:#fff;padding:12px 20px;border-radius:8px;' +
+            'font-size:14px;z-index:9999;box-shadow:0 8px 24px rgba(0,0,0,.25);transition:opacity .2s';
+          document.body.appendChild(el);
+        }
+        el.textContent = message;
+        el.style.opacity = '1';
+        clearTimeout(el._timer);
+        el._timer = setTimeout(function () { el.style.opacity = '0'; }, 2500);
+      }
+
+      function copyLink(shortLink) {
+        if (!shortLink) { toast('แคมเปญนี้ยังไม่มีลิงก์'); return; }
+        var url = location.origin + shortLink;
+        copyText(url).then(function (ok) {
+          if (ok) toast('คัดลอกแล้ว: ' + url);
+          else window.prompt('คัดลอกลิงก์นี้:', url);
+        });
+      }
+
+      document.getElementById('newCampaignBtn').addEventListener('click', function () { openModal('newCampaignModal'); });
+      document.getElementById('bulkBtn').addEventListener('click', function () { openModal('bulkModal'); });
+      document.getElementById('searchBox').addEventListener('input', render);
+      document.getElementById('statusFilter').addEventListener('change', render);
+
+      loadSelects();
+      loadCampaigns();
+    })();
+  </script>
 </body>
-<script>
-if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/static/js/service-worker.js').then(() => console.log('SW registered')).catch(err => console.log('SW failed:', err)); }
-if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
-</script>
 </html>
