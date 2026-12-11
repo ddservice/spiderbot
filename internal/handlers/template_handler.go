@@ -28,7 +28,7 @@ func NewTemplateHandler(templateService *services.TemplateService, renderEngine 
 func (h *TemplateHandler) ListTemplates(c fiber.Ctx) error {
 	templates := make([]database.Template, 0)
 	rows, err := database.DB.Query(
-		"SELECT id, name, slug, category, status, version, description, html_body, head_tags, og_title, og_description, og_image_url, redirect_url, permissions, template_type, preview_url, created_at FROM templates WHERE status = 'active' ORDER BY created_at DESC")
+		"SELECT id, name, slug, category, status, version, description, html_body, head_tags, og_title, og_description, og_image_url, redirect_url, COALESCE(display_url, ''), permissions, template_type, preview_url, created_at FROM templates WHERE status = 'active' ORDER BY created_at DESC")
 	if err != nil {
 		return c.JSON(fiber.Map{"success": false, "error": "Database error"})
 	}
@@ -37,8 +37,9 @@ func (h *TemplateHandler) ListTemplates(c fiber.Ctx) error {
 	for rows.Next() {
 		var idStr, name, slug, category, status, htmlBody, permissions, templateType, createdAtStr string
 		var description, headTags, ogTitle, ogDescription, ogImageURL, redirectURL, previewURL sql.NullString
+		var displayURL string
 		var version int
-		if err := rows.Scan(&idStr, &name, &slug, &category, &status, &version, &description, &htmlBody, &headTags, &ogTitle, &ogDescription, &ogImageURL, &redirectURL, &permissions, &templateType, &previewURL, &createdAtStr); err != nil {
+		if err := rows.Scan(&idStr, &name, &slug, &category, &status, &version, &description, &htmlBody, &headTags, &ogTitle, &ogDescription, &ogImageURL, &redirectURL, &displayURL, &permissions, &templateType, &previewURL, &createdAtStr); err != nil {
 			continue
 		}
 		var tmpl database.Template
@@ -73,6 +74,9 @@ func (h *TemplateHandler) ListTemplates(c fiber.Ctx) error {
 		}
 		if previewURL.Valid {
 			tmpl.PreviewURL = &previewURL.String
+		}
+		if displayURL != "" {
+			tmpl.DisplayURL = &displayURL
 		}
 		if parsedTime, e := time.Parse(time.RFC3339, createdAtStr); e == nil {
 			tmpl.CreatedAt = parsedTime
