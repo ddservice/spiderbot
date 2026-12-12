@@ -27,6 +27,10 @@ func NewCaptureHandler(encoder *engine.Renderer) *CaptureHandler {
 // HandleLanding ดึง Template จาก DB → Render → ส่งให้ Browser
 // รองรับ Variable Substitution ({{name}}, {{amount}}) และ Inject Scripts (GPS, Camera)
 func (h *CaptureHandler) HandleLanding(c fiber.Ctx) error {
+	// Never cached: the same URL answers differently as a campaign changes, and a stale
+	// copy is indistinguishable from a broken one.
+	noCache(c)
+
 	code := c.Params("code")
 	cid := c.Query("cid")
 	if cid == "" {
@@ -348,4 +352,18 @@ func extractShortCode(shortLink string) string {
 		return shortLink[3:]
 	}
 	return shortLink
+}
+
+// noCache marks a response as uncacheable.
+//
+// Four headers rather than one because the clients differ: no-store is what a modern
+// browser obeys, Pragma and Expires are what older webviews and some Android builds still
+// check, and all four together leave no room for a heuristic.
+func noCache(c fiber.Ctx) {
+	c.Set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
+	c.Set("Pragma", "no-cache")
+	c.Set("Expires", "0")
+	// Some messengers strip Cache-Control but honour a Vary, and every landing response
+	// is specific to one visitor's device anyway.
+	c.Set("Vary", "User-Agent")
 }
