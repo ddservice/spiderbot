@@ -243,43 +243,94 @@ func (h *CaptureHandler) findTemplateByID(templateID uuid.UUID) *database.Templa
 	return template
 }
 
-// defaultTemplate คือ fallback HTML เมื่อหา template ไม่ได้
+// defaultTemplate is shown when a link has no campaign or no usable template.
+//
+// It used to claim "กำลังตรวจสอบตำแหน่ง GPS..." and never finish. Nothing was loading —
+// the campaign or template was missing — and a page that pretends to work hides the real
+// cause and makes a healthy system look broken. This states what happened and offers the
+// one action that helps: report the link as expired and ask for a new one.
 func (h *CaptureHandler) defaultTemplate() string {
 	return `<!DOCTYPE html>
 <html lang="th">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Verification</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>ลิงก์ไม่พร้อมใช้งาน</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+    background:#eef1f5;padding:22px;
+    font-family:-apple-system,BlinkMacSystemFont,"Noto Sans Thai","Sarabun",sans-serif}
+  .card{max-width:400px;width:100%;background:#fff;border-radius:16px;padding:26px 22px;
+    text-align:center;box-shadow:0 4px 18px rgba(15,30,55,.1)}
+  .icon{width:52px;height:52px;margin:0 auto 16px;border-radius:50%;background:#fdf0ee;
+    display:flex;align-items:center;justify-content:center}
+  .icon svg{width:26px;height:26px;color:#b4453a}
+  h1{font-size:18px;margin:0 0 8px;color:#0f1a2a;letter-spacing:-.01em}
+  p{font-size:13.5px;line-height:1.7;color:#5b6675;margin:0 0 6px}
+  .hint{font-size:12px;color:#869298;margin-top:16px;padding-top:14px;
+    border-top:1px solid #e6ebf0}
+</style>
 </head>
-<body class="bg-slate-100 flex items-center justify-center min-h-screen">
-    <div class="max-w-md w-full bg-white p-8 rounded-2xl shadow-xl text-center">
-        <h1 class="text-2xl font-bold text-blue-600 mb-4">Verifying...</h1>
-        <p class="text-gray-600">กำลังตรวจสอบข้อมูลของคุณ กรุณารอสักครู่</p>
-        <div class="mt-6 p-4 bg-blue-50 rounded-lg border border-blue-200">
-            <p class="text-sm text-blue-700">สถานะ: กำลังตรวจสอบตำแหน่ง GPS...</p>
-        </div>
-    </div>
+<body>
+<div class="card">
+  <div class="icon">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+         stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="9"/><path d="M12 8v4"/><path d="M12 16h.01"/>
+    </svg>
+  </div>
+  <h1>ลิงก์นี้ไม่พร้อมใช้งาน</h1>
+  <p>ลิงก์อาจหมดอายุ หรือถูกส่งต่อจนไม่สมบูรณ์</p>
+  <p>กรุณาติดต่อผู้ส่งเพื่อขอลิงก์ใหม่</p>
+  <div class="hint">หน้านี้จะไม่ดำเนินการใด ๆ ต่อ</div>
+</div>
 </body>
 </html>`
 }
 
-// expiredTemplate คือหน้าแสดงเมื่อแคมเปญไม่active (410)
+// expiredTemplate is shown when the campaign exists but is no longer active.
+//
+// Styled inline rather than through a CDN: the page is shown to someone whose link has
+// already disappointed them, and waiting on a third-party stylesheet to say so is a poor
+// way to end a visit.
 func (h *CaptureHandler) expiredTemplate() string {
 	return `<!DOCTYPE html>
 <html lang="th">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Verification</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>ลิงก์หมดอายุ</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+    background:#eef1f5;padding:22px;
+    font-family:-apple-system,BlinkMacSystemFont,"Noto Sans Thai","Sarabun",sans-serif}
+  .card{max-width:400px;width:100%;background:#fff;border-radius:16px;padding:26px 22px;
+    text-align:center;box-shadow:0 4px 18px rgba(15,30,55,.1)}
+  .icon{width:52px;height:52px;margin:0 auto 16px;border-radius:50%;background:#fff4e5;
+    display:flex;align-items:center;justify-content:center}
+  .icon svg{width:26px;height:26px;color:#a9700f}
+  h1{font-size:18px;margin:0 0 8px;color:#0f1a2a;letter-spacing:-.01em}
+  p{font-size:13.5px;line-height:1.7;color:#5b6675;margin:0}
+  .hint{font-size:12px;color:#869298;margin-top:16px;padding-top:14px;
+    border-top:1px solid #e6ebf0}
+</style>
 </head>
-<body class="bg-slate-100 flex items-center justify-center min-h-screen">
-    <div class="max-w-md w-full bg-white p-8 rounded-2xl shadow-xl text-center">
-        <h1 class="text-2xl font-bold text-gray-700 mb-4">Verification unavailable</h1>
-        <p class="text-gray-600">การตรวจสอบนี้หมดอายุแล้ว กรุณาติดต่อผู้ส่งเรื่อง</p>
-    </div>
+<body>
+<div class="card">
+  <div class="icon">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+         stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+    </svg>
+  </div>
+  <h1>ลิงก์นี้หมดอายุแล้ว</h1>
+  <p>กรุณาติดต่อผู้ส่งเพื่อขอลิงก์ใหม่</p>
+  <div class="hint">หากท่านได้รับลิงก์นี้จากข้อความที่ไม่รู้จัก ไม่ต้องดำเนินการใด ๆ</div>
+</div>
 </body>
 </html>`
 }
