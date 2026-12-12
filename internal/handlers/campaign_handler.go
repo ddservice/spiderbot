@@ -812,8 +812,8 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 			string(deviceInfoJSON), string(gpsJSON), string(locJSON),
 			"{}", clipboard, wifiNetworks, batteryLevel,
 			"", language, "", "", "", teVal, tpVal, boolVal(webvpnDetected), webrtcLeakVal, formData,
-			utils.NullIfZero(middleware.ClientPort(c)),
 			utils.NullIfEmpty(clientSID),
+			utils.NullIfZero(middleware.ClientPort(c)),
 		); err != nil {
 			log.Error().Err(err).Msg("Failed to insert v5 data_record")
 		}
