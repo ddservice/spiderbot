@@ -149,23 +149,5 @@ func lookupMXRaw(domain string) ([]string, bool) {
 
 // emailFromFormData extracts an address the victim typed.
 func emailFromFormData(formData string) string {
-	if !strings.Contains(formData, "mail") {
-		return ""
-	}
-	for _, key := range []string{`"email":"`, `"e-mail":"`, `"mail":"`} {
-		idx := strings.Index(formData, key)
-		if idx < 0 {
-			continue
-		}
-		rest := formData[idx+len(key):]
-		end := strings.Index(rest, `"`)
-		if end <= 0 {
-			continue
-		}
-		value := strings.TrimSpace(rest[:end])
-		if strings.Contains(value, "@") {
-			return value
-		}
-	}
-	return ""
+	return EmailFromForm(formData)
 }

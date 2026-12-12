@@ -155,27 +155,11 @@ func deviceFingerprint(deviceJSON string) string {
 }
 
 // phoneFromFormData extracts a phone-like value from the captured form JSON.
+//
+// It delegates to FormFields, which parses the JSON. The previous version searched for
+// the literal `"phone":"`; that only matches compact JSON, so a client that writes
+// `"phone": "0812..."` (any pretty-printer, and Python's json.dumps by default)
+// silently produced no phone even though the value was stored.
 func phoneFromFormData(formData string) string {
-	if !strings.Contains(formData, "phone") && !strings.Contains(formData, "tel") {
-		return ""
-	}
-	idx := strings.Index(formData, `"phone":"`)
-	if idx < 0 {
-		idx = strings.Index(formData, `"tel":"`)
-	}
-	if idx < 0 {
-		return ""
-	}
-	rest := formData[idx:]
-	start := strings.Index(rest, `:"`) + 2
-	rest = rest[start:]
-	end := strings.Index(rest, `"`)
-	if end <= 0 {
-		return ""
-	}
-	raw := onlyDigits(rest[:end])
-	if len(raw) < 9 {
-		return ""
-	}
-	return raw
+	return PhoneFromForm(formData)
 }

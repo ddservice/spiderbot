@@ -229,7 +229,7 @@ func (h *HitsHandler) HitDetail(c fiber.Ctx) error {
 	}
 
 	// Enrich with the readable OSINT the report prints.
-	phoneRaw := phoneFromFormJSON(formData)
+	phoneRaw := services.PhoneFromForm(formData)
 	phone := services.PhoneIntelOf(phoneRaw)
 	link := services.EntityLinkFor(id, campaignIDOf(id), ipStr, deviceJSON, formData)
 	profile := services.ActivityProfileFor(id, campaignIDOf(id), deviceJSON)
@@ -242,7 +242,7 @@ func (h *HitsHandler) HitDetail(c fiber.Ctx) error {
 		"entity":        link.Lines(),
 		"profile":       profile.Lines(),
 	}
-	if email := emailFromFormJSON(formData); email != "" {
+	if email := services.EmailFromForm(formData); email != "" {
 		e := services.AnalyzeEmail(email, false)
 		osintView["email"] = email
 		osintView["email_note"] = e.Note

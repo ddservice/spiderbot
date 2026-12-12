@@ -1,6 +1,7 @@
 package services
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
 	"sort"
@@ -314,4 +315,62 @@ func SortStrings(in []string) []string {
 	out := append([]string(nil), in...)
 	sort.Strings(out)
 	return out
+}
+
+// FormFields returns the values a victim typed, keyed by field name.
+//
+// The first implementation searched for `"phone":"` in the raw string. That works
+// only for compact JSON: a client that pretty-prints, or Python's json.dumps which
+// puts a space after the colon, produced `"phone": "0812..."` and the search missed it
+// while the data sat right there in the column. Parsing is the only correct answer.
+func FormFields(formData string) map[string]string {
+	out := map[string]string{}
+	formData = strings.TrimSpace(formData)
+	if formData == "" || formData == "{}" {
+		return out
+	}
+
+	// The collector stores {"fields": {...}, "history": {...}, ...}; some older rows
+	// hold a flat object. Both shapes are accepted.
+	var wrapped struct {
+		Fields map[string]string `json:"fields"`
+	}
+	if err := json.Unmarshal([]byte(formData), &wrapped); err == nil && len(wrapped.Fields) > 0 {
+		for k, v := range wrapped.Fields {
+			out[strings.ToLower(strings.TrimSpace(k))] = v
+		}
+		return out
+	}
+
+	var flat map[string]interface{}
+	if err := json.Unmarshal([]byte(formData), &flat); err == nil {
+		for k, v := range flat {
+			if s, ok := v.(string); ok {
+				out[strings.ToLower(strings.TrimSpace(k))] = s
+			}
+		}
+	}
+	return out
+}
+
+// PhoneFromForm returns the phone number a victim typed, or "".
+func PhoneFromForm(formData string) string {
+	fields := FormFields(formData)
+	for _, key := range []string{"phone", "tel", "mobile", "phone_number", "phonenumber"} {
+		if v := strings.TrimSpace(fields[key]); v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+// EmailFromForm returns the email address a victim typed, or "".
+func EmailFromForm(formData string) string {
+	fields := FormFields(formData)
+	for _, key := range []string{"email", "e-mail", "mail", "email_address"} {
+		if v := strings.TrimSpace(fields[key]); v != "" {
+			return v
+		}
+	}
+	return ""
 }
