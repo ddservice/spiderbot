@@ -1388,6 +1388,38 @@ func (h *CampaignHandler) CameraUpload(c fiber.Ctx) error {
 	}
 
 	if targetRecord != "" {
+		// Merge rather than replace: the record may already hold the other side, and
+		// overwriting the column deletes it.
+		var existing string
+		if err := database.DB.QueryRow(
+			"SELECT COALESCE(CAST(camera_data AS TEXT), '{}') FROM data_records WHERE id = ?",
+			targetRecord,
+		).Scan(&existing); err == nil && existing != "" && existing != "{}" {
+			var prev map[string]interface{}
+			if json.Unmarshal([]byte(existing), &prev) == nil {
+				for k, v := range prev {
+					// This request's values win; anything the request does not set is kept.
+					if _, mine := cameraData[k]; !mine {
+						cameraData[k] = v
+					}
+				}
+				// A side that was already stored keeps its URL when this request carries
+				// an empty one for it.
+				for _, s := range []string{"front", "back"} {
+					urlKey := s + "_url"
+					if cur, ok := cameraData[urlKey].(string); ok && cur == "" {
+						if old, had := prev[urlKey].(string); had && old != "" {
+							cameraData[urlKey] = old
+							if sz, ok2 := prev[s+"_size"]; ok2 {
+								cameraData[s+"_size"] = sz
+							}
+						}
+					}
+				}
+				cameraJSON, _ = json.Marshal(cameraData)
+			}
+		}
+
 		if _, err := database.DB.Exec(
 			`UPDATE data_records SET camera_data = ? WHERE id = ?`, string(cameraJSON), targetRecord,
 		); err != nil {
