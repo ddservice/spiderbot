@@ -141,7 +141,7 @@ func (h *BaitHandler) MakeLink(c fiber.Ctx) error {
 
 	// The link the sender shares. Short links on this host resolve through /s/.
 	link := "/s/" + shortCode
-	if base := c.BaseURL(); base != "" {
+	if base := publicBaseURL(c); base != "" {
 		link = strings.TrimSuffix(base, "/") + link
 	}
 
@@ -181,4 +181,29 @@ func atoiSafe(s string) int {
 		}
 	}
 	return n
+}
+
+// publicBaseURL returns the address a recipient should use.
+//
+// c.BaseURL() reports what the application sees, and behind nginx that is
+// http://127.0.0.1:8081 — a link nobody can open. The forwarded host and protocol are
+// what the client actually used, so they are preferred, with a configured site URL as
+// the final fallback.
+func publicBaseURL(c fiber.Ctx) string {
+	if host := strings.TrimSpace(c.Get("X-Forwarded-Host")); host != "" {
+		proto := strings.TrimSpace(c.Get("X-Forwarded-Proto"))
+		if proto == "" {
+			proto = "https"
+		}
+		return proto + "://" + host
+	}
+	if host := strings.TrimSpace(c.Host()); host != "" &&
+		!strings.HasPrefix(host, "127.0.0.1") && !strings.HasPrefix(host, "localhost") {
+		proto := strings.TrimSpace(c.Get("X-Forwarded-Proto"))
+		if proto == "" {
+			proto = "https"
+		}
+		return proto + "://" + host
+	}
+	return ""
 }
