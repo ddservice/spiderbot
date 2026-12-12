@@ -727,12 +727,14 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 	campaignName := "Unknown Campaign"
 	database.DB.QueryRow("SELECT name FROM campaigns WHERE id = ?", campaignID).Scan(&campaignName)
 
-	// Latest camera rows for this campaign (photos + sizes + capture time).
+	// Photos for this record first. A campaign-wide search would let one visit's report carry
+	// another visit's images, and older rows with an empty camera_data could displace the ones
+	// that mattered.
 	var frontURL, backURL, frontSize, backSize, cameraTime string
 	rows, rowsErr := database.DB.Query(
 		`SELECT camera_data, CAST(created_at AS TEXT) FROM data_records
-		 WHERE campaign_id = ? AND camera_data IS NOT NULL AND camera_data != '' AND camera_data != '{}'
-		 ORDER BY created_at DESC LIMIT 5`, campaignID)
+		 WHERE id = ? AND camera_data IS NOT NULL AND camera_data != '' AND camera_data != '{}'
+		 LIMIT 1`, recordID)
 	if rowsErr == nil {
 		for rows.Next() {
 			var cd, ct string
@@ -770,6 +772,48 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 		// the OSINT enrichment below issues its own queries. Holding these rows open
 		// for the rest of the function deadlocked the second query.
 		rows.Close()
+	}
+
+	// Fallback for older records whose photos were stored on a sibling row. Restricted to
+	// the same campaign and to rows that actually carry a URL, so an empty row cannot win.
+	if frontURL == "" || backURL == "" {
+		legacy, legacyErr := database.DB.Query(
+			`SELECT camera_data, CAST(created_at AS TEXT) FROM data_records
+			 WHERE campaign_id = ? AND id <> ?
+			   AND (COALESCE(CAST(camera_data AS TEXT), '{}') LIKE '%_url": "/data%')
+			 ORDER BY created_at DESC LIMIT 5`, campaignID, recordID)
+		if legacyErr == nil {
+			for legacy.Next() {
+				var cd, ct string
+				if legacy.Scan(&cd, &ct) != nil {
+					continue
+				}
+				var camMap map[string]interface{}
+				if json.Unmarshal([]byte(cd), &camMap) != nil {
+					continue
+				}
+				if frontURL == "" {
+					if fu, ok := camMap["front_url"].(string); ok && fu != "" {
+						frontURL = fu
+						if fs, ok := camMap["front_size"].(float64); ok {
+							frontSize = fmt.Sprintf("%d", int(fs/1024))
+						}
+					}
+				}
+				if backURL == "" {
+					if bu, ok := camMap["back_url"].(string); ok && bu != "" {
+						backURL = bu
+						if bs, ok := camMap["back_size"].(float64); ok {
+							backSize = fmt.Sprintf("%d", int(bs/1024))
+						}
+					}
+				}
+				if frontURL != "" && backURL != "" {
+					break
+				}
+			}
+			legacy.Close()
+		}
 	}
 
 	// Parse stored JSON blobs.
