@@ -122,11 +122,16 @@ func (h *BaitHandler) MakeLink(c fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
 
 	// Reuse the campaign table so results, reports and analytics all keep working.
+	var targetArg interface{}
+	if t := strings.TrimSpace(req.TargetID); t != "" {
+		targetArg = t
+	}
+
 	if _, err := database.DB.Exec(
 		`INSERT INTO campaigns (id, target_id, template_id, name, link, short_link, status,
 		 permissions, user_id, created_at, updated_at)
-		 VALUES (?, ?, NULLIF(?, ''), NULLIF(?, ''), '', ?, 'active', 'gps', ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
-		campaignUUID.String(), strings.TrimSpace(req.TargetID), templateID, name, "/s/"+shortCode,
+		 VALUES (?, ?, ?, ?, '', ?, 'active', 'gps', ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+		campaignUUID.String(), targetArg, templateID, name, "/s/"+shortCode,
 		utils.NullIfEmpty(userID),
 	); err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
