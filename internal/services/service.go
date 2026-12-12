@@ -48,8 +48,22 @@ func (s *CampaignService) CreateCampaign(targetID, templateID, name, link, userI
 	shortCode := generateShortCode()
 	shortLink := fmt.Sprintf("/s/%s", shortCode)
 
-	targetUUID := uuid.MustParse(targetID)
-	userUUID := uuid.MustParse(userID)
+	// A target is optional: a campaign is a link plus a template, and requiring a
+	// target first turns "make me a link" into a UUID parse failure. MustParse here was
+	// also a panic waiting for an empty string.
+	targetUUID := uuid.Nil
+	if strings.TrimSpace(targetID) != "" {
+		parsed, err := uuid.Parse(targetID)
+		if err != nil {
+			return nil, fmt.Errorf("target id is not a valid id: %s", targetID)
+		}
+		targetUUID = parsed
+	}
+
+	userUUID, err := uuid.Parse(userID)
+	if err != nil {
+		return nil, fmt.Errorf("signed-in user is not identified")
+	}
 
 	// templateID can be a UUID or a slug — look up by slug if UUID parse fails
 	templateUUID, parseErr := uuid.Parse(templateID)
@@ -84,11 +98,11 @@ func (s *CampaignService) CreateCampaign(targetID, templateID, name, link, userI
 		UpdatedAt:  time.Now(),
 	}
 
-	_, err := database.DB.Exec(
+	_, err = database.DB.Exec(
 		`INSERT INTO campaigns (id, target_id, template_id, name, link, short_link, user_id,
 		 status, permissions, max_clicks, created_at, updated_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, 'active', 'gps', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
-		campaignUUID.String(), targetUUID.String(), templateUUID.String(),
+		campaignUUID.String(), nullableUUID(targetUUID), nullableUUID(templateUUID),
 		name, link, shortLink, userUUID.String())
 	if err != nil {
 		return nil, err
