@@ -21,7 +21,7 @@ import (
 type GeoService struct {
 	geoIPURL     string // e.g. "http://ip-api.com/json/"
 	nominatimURL string // e.g. "https://nominatim.openstreetmap.org/reverse"
-	overpassURL  string // e.g. "https://overpass-api.de/api/interpreter"
+	landmarkURL  string // e.g. "https://th.wikipedia.org/w/api.php" ({lang} templated)
 	client       *http.Client
 
 	ipMu    sync.Mutex
