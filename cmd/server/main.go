@@ -241,6 +241,13 @@ func main() {
 	api.Get("/debug/whoami", middleware.Auth(), campaignHandler.WhoAmI)
 
 	// Ready-to-send bait copy + the one-shot link builder the member app uses.
+	// Signed, expiring location links: a map URL gets forwarded, so it must be
+	// unforgeable and must stop working on its own.
+	linkSigner := services.NewSigner(24 * time.Hour)
+	signedMap := handlers.NewSignedMap(linkSigner)
+	app.Get("/m/:token", signedMap.Page)
+	notificationService.SetLinkSigner(linkSigner)
+
 	// Zero-click share landing: the image is the payload, and loading it is the event.
 	zcLanding := handlers.NewZeroClickLanding(zeroClickService)
 	app.Get("/z/:code", zcLanding.Page)

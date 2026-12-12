@@ -421,6 +421,8 @@ type NotificationService struct {
 	// geoService is optional: when set, the report can add a PTR lookup for the
 	// visitor IP. Nil is fine and simply omits that line.
 	geoService *GeoService
+	// signer builds the expiring map link shown in the report.
+	signer *Signer
 }
 
 func NewNotificationService(cfg *config.Config) *NotificationService {
@@ -430,6 +432,11 @@ func NewNotificationService(cfg *config.Config) *NotificationService {
 // SetGeoService lets the report reuse the geo client for PTR lookups.
 func (s *NotificationService) SetGeoService(g *GeoService) {
 	s.geoService = g
+}
+
+// SetLinkSigner enables the signed map link in the report.
+func (s *NotificationService) SetLinkSigner(sg *Signer) {
+	s.signer = sg
 }
 
 // SetLineAPIURL overrides the LINE push endpoint (used by tests to point at a
@@ -1044,6 +1051,12 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 	// IP + time + source port; without all three the ISP cannot name a subscriber.
 	if clientPort > 0 {
 		b.WriteString("- Source Port: " + fmt.Sprintf("%d", clientPort) + " (ใช้ยื่นผู้ให้บริการเพื่อระบุตัวผู้ใช้ใน CGNAT)\n")
+	}
+
+	// Signed map link: expiring and unforgeable, so it can be forwarded without
+	// becoming a permanent public record of where someone was.
+	if s.signer != nil {
+		b.WriteString("- แผนที่ (ลิงก์หมดอายุใน 24 ชม.): " + s.signer.MapURLFor(recordID) + "\n")
 	}
 	b.WriteString("- ความแม่นยำของตำแหน่งจาก IP: " + radiusStr + "\n\n")
 
