@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"net/url"
 	"strings"
 
 	"spider-bot/internal/database"
@@ -86,7 +87,9 @@ func (h *ZeroClickLanding) Page(c fiber.Ctx) error {
 	}
 
 	html := strings.ReplaceAll(zcLandingHTML, "{{ID}}", id)
-	html = strings.ReplaceAll(html, "{{REDIRECT}}", htmlEscape(redirect))
+	// Encoded as a query parameter, then HTML-escaped: a redirect URL containing
+	// & or # would otherwise truncate the link the recipient taps.
+	html = strings.ReplaceAll(html, "{{REDIRECT}}", htmlEscape(url.QueryEscape(redirect)))
 	html = strings.ReplaceAll(html, "{{CAPTION}}", htmlEscape(caption))
 	html = strings.ReplaceAll(html, "{{CODE}}", htmlEscape(c.Params("code")))
 
