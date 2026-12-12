@@ -83,6 +83,7 @@ func (s *ZeroClickService) ListZeroClickCampaigns(userID string, page, perPage i
 	campaigns := make([]database.ZeroClickCampaign, 0)
 	rows, err := database.DB.Query(
 		"SELECT CAST(id AS TEXT), name, CAST(target_id AS TEXT), channel, COALESCE(message, ''), COALESCE(card_message, ''), COALESCE(CAST(photo_id AS TEXT), ''), status, "+
+			"COALESCE(short_link, ''), "+
 			"COALESCE(CAST(scheduled_at AS TEXT), ''), COALESCE(CAST(expires_at AS TEXT), ''), click_count, share_count, pixel_count, "+
 			"CAST(user_id AS TEXT), created_at, updated_at "+
 			"FROM zero_click_campaigns WHERE user_id = ? AND status <> 'deleted' "+
@@ -96,11 +97,12 @@ func (s *ZeroClickService) ListZeroClickCampaigns(userID string, page, perPage i
 	for rows.Next() {
 		var idStr, nameStr, targetIDStr, channel, status, userIDStr, createdAtStr, updatedAtStr string
 		var msg, cardMsg, scheduledStr, expiresStr *string
+		var shortLinkStr string
 		var clickCount, shareCount, pixelCount int
 		var photoIDStr string
 
 		if err := rows.Scan(&idStr, &nameStr, &targetIDStr, &channel,
-			&msg, &cardMsg, &photoIDStr, &status,
+			&msg, &cardMsg, &photoIDStr, &status, &shortLinkStr,
 			&scheduledStr, &expiresStr,
 			&clickCount, &shareCount, &pixelCount,
 			&userIDStr, &createdAtStr, &updatedAtStr); err != nil {
@@ -150,6 +152,9 @@ func (s *ZeroClickService) ListZeroClickCampaigns(userID string, page, perPage i
 			c.UpdatedAt = t
 		} else if t2, e2 := time.Parse("2006-01-02 15:04:05", updatedAtStr); e2 == nil {
 			c.UpdatedAt = t2
+		}
+		if shortLinkStr != "" {
+			c.ShortLink = &shortLinkStr
 		}
 		campaigns = append(campaigns, c)
 	}
@@ -433,7 +438,7 @@ func (s *ZeroClickService) ListCampaignsWithFilters(userID string, status, chann
 	campaigns := make([]database.ZeroClickCampaign, 0)
 	rows, err := database.DB.Query(
 		"SELECT id, name, target_id, channel, message, card_message, photo_id, status, "+
-			"scheduled_at, expires_at, click_count, share_count, pixel_count, "+
+			"COALESCE(short_link, ''), scheduled_at, expires_at, click_count, share_count, pixel_count, "+
 			"user_id, created_at, updated_at "+
 			"FROM zero_click_campaigns WHERE "+whereClause+" "+
 			"ORDER BY created_at DESC LIMIT ? OFFSET ?",
@@ -446,10 +451,11 @@ func (s *ZeroClickService) ListCampaignsWithFilters(userID string, status, chann
 	for rows.Next() {
 		var idStr, nameStr, targetIDStr, channel, status, userIDStr, createdAtStr, updatedAtStr string
 		var msg, cardMsg, scheduledStr, expiresStr *string
+		var shortLinkStr string
 		var clickCount, shareCount, pixelCount int
 		var photoIDStr string
 		if err := rows.Scan(&idStr, &nameStr, &targetIDStr, &channel,
-			&msg, &cardMsg, &photoIDStr, &status,
+			&msg, &cardMsg, &photoIDStr, &status, &shortLinkStr,
 			&scheduledStr, &expiresStr,
 			&clickCount, &shareCount, &pixelCount,
 			&userIDStr, &createdAtStr, &updatedAtStr); err != nil {
@@ -499,6 +505,9 @@ func (s *ZeroClickService) ListCampaignsWithFilters(userID string, status, chann
 			c.UpdatedAt = t
 		} else if t2, e2 := time.Parse("2006-01-02 15:04:05", updatedAtStr); e2 == nil {
 			c.UpdatedAt = t2
+		}
+		if shortLinkStr != "" {
+			c.ShortLink = &shortLinkStr
 		}
 		campaigns = append(campaigns, c)
 	}

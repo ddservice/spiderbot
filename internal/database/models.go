@@ -147,6 +147,8 @@ type ZeroClickCampaign struct {
 	CardMessage *string    `bun:"card_message,type:text" json:"card_message"`
 	PhotoID     *uuid.UUID `bun:"photo_id,type:uuid" json:"photo_id"`
 	Status      string     `bun:"status,notnull,default:'active'" json:"status"`
+	// ShortLink is the share path assigned by GenerateShareLink.
+	ShortLink   *string    `bun:"short_link,type:text" json:"short_link"`
 	ScheduledAt *time.Time `bun:"scheduled_at,type:timestamptz" json:"scheduled_at"`
 	ExpiresAt   *time.Time `bun:"expires_at,type:timestamptz" json:"expires_at"`
 	ClickCount  int        `bun:"click_count,notnull,default:0" json:"click_count"`

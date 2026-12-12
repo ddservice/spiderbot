@@ -674,6 +674,36 @@ func AutoMigrate() {
 		}
 	}
 
+	// zero_click_campaigns.short_link — GenerateShareLink writes a share path here,
+	// but the column was never created, so every share attempt failed with
+	// "column short_link does not exist" and the delivery step had no link.
+	{
+		exists := false
+		if isSQLite {
+			var n int
+			if err := DB.QueryRow(
+				"SELECT COUNT(*) FROM pragma_table_info('zero_click_campaigns') WHERE name = ?", "short_link",
+			).Scan(&n); err == nil {
+				exists = n > 0
+			}
+		} else {
+			var n int
+			if err := DB.QueryRow(
+				`SELECT COUNT(*) FROM information_schema.columns
+				 WHERE table_name = 'zero_click_campaigns' AND column_name = ?`, "short_link",
+			).Scan(&n); err == nil {
+				exists = n > 0
+			}
+		}
+		if !exists {
+			if _, err := DB.Exec("ALTER TABLE zero_click_campaigns ADD COLUMN short_link VARCHAR(100)"); err != nil {
+				log.Printf("[database] zero_click_campaigns.short_link add error: %v", err)
+			} else {
+				log.Println("[database] zero_click_campaigns.short_link column added")
+			}
+		}
+	}
+
 	// Older deployments created photos.emotion_tags / target_groups as text[]
 	// while this codebase stores JSON text. Convert them once so seeding and
 	// reads work on PostgreSQL. The default must be dropped first because
