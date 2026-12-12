@@ -1,0 +1,323 @@
+import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { AdminPage } from '../../components/Page';
+import { EmptyState, ErrorState, Panel, Skeleton, formatNumber } from '../../components/ui';
+import { TextInput } from '../../components/forms';
+import { api } from '../../lib/api';
+
+/**
+ * Hits — the records themselves.
+ *
+ * The panel could show totals but never the captures, so anything older than the
+ * LINE chat history was effectively unreadable from the panel. This lists them and
+ * opens one to show the same intelligence the report prints, plus the signed map
+ * link.
+ */
+
+interface HitRow {
+  id: string;
+  campaign: string;
+  ip: string;
+  client_port: number;
+  city: string;
+  region: string;
+  isp: string;
+  model: string;
+  os: string;
+  browser: string;
+  has_gps: boolean;
+  lat: number;
+  lng: number;
+  accuracy: number;
+  has_camera: boolean;
+  has_form: boolean;
+  address: string;
+  trust_score: number;
+  created_at: string;
+}
+
+interface HitList {
+  records: HitRow[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+interface HitDetail {
+  id: string;
+  campaign: string;
+  ip: string;
+  client_port: number;
+  user_agent: string;
+  language: string;
+  timezone: string;
+  webrtc_leak: string;
+  trust_score: number;
+  touch: boolean;
+  created_at: string;
+  device: Record<string, unknown>;
+  location: Record<string, unknown>;
+  gps: Record<string, unknown>;
+  camera: Record<string, unknown>;
+  form_data: string;
+  address: string;
+  map_url?: string;
+  map_expires?: string;
+  osint?: {
+    phone_number?: string;
+    phone_kind?: string;
+    phone_carrier?: string;
+    phone_note?: string;
+    email?: string;
+    email_note?: string;
+    email_disposable?: boolean;
+    email_role?: boolean;
+    entity?: string[];
+    profile?: string[];
+  };
+}
+
+export function HitsPage() {
+  const [q, setQ] = useState('');
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  const hits = useQuery({
+    queryKey: ['hits'],
+    queryFn: () => api.get<HitList>('/api/data/hits?limit=200'),
+    refetchInterval: 30_000,
+  });
+
+  const detail = useQuery({
+    queryKey: ['hits', openId],
+    queryFn: () => api.get<HitDetail>(`/api/data/hits/${openId}`),
+    enabled: !!openId,
+  });
+
+  const rows = useMemo(() => {
+    const all = hits.data?.records ?? [];
+    const needle = q.trim().toLowerCase();
+    if (!needle) return all;
+    return all.filter((r) =>
+      [r.campaign, r.ip, r.city, r.region, r.model, r.address, r.os]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(needle))
+    );
+  }, [hits.data, q]);
+
+  return (
+    <AdminPage
+      title="รายการที่เก็บได้"
+      subtitle="ทุก hit พร้อม OSINT เดียวกับที่ส่งเข้า LINE — เรียงใหม่สุดก่อน"
+    >
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.4fr_1fr]">
+        <Panel
+          title={`Hits (${formatNumber(hits.data?.total ?? 0)})`}
+          subtitle="ค้นด้วยแคมเปญ, IP, เมือง, รุ่นเครื่อง หรือที่อยู่"
+          action={
+            <div className="w-[220px]">
+              <TextInput
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="ค้นหา…"
+                aria-label="ค้นหา hits"
+              />
+            </div>
+          }
+        >
+          {hits.isLoading && <Skeleton rows={6} />}
+          {hits.isError && <ErrorState message="โหลดรายการไม่สำเร็จ" onRetry={() => void hits.refetch()} />}
+          {hits.data && rows.length === 0 && (
+            <EmptyState
+              title={q ? 'ไม่พบรายการที่ตรงกับคำค้น' : 'ยังไม่มีข้อมูลเข้า'}
+              hint={q ? 'ลองล้างคำค้น' : 'เปิดลิงก์แคมเปญแล้วกรอกข้อมูลสักครั้ง'}
+            />
+          )}
+          {rows.length > 0 && (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-[13px]">
+                <thead>
+                  <tr>
+                    <th scope="col" className="border-b border-line px-2 py-2 text-left text-[12px] font-medium text-ink-2">เวลา</th>
+                    <th scope="col" className="border-b border-line px-2 py-2 text-left text-[12px] font-medium text-ink-2">อุปกรณ์</th>
+                    <th scope="col" className="border-b border-line px-2 py-2 text-left text-[12px] font-medium text-ink-2">พื้นที่</th>
+                    <th scope="col" className="border-b border-line px-2 py-2 text-left text-[12px] font-medium text-ink-2">ได้อะไร</th>
+                    <th scope="col" className="border-b border-line px-2 py-2 text-right text-[12px] font-medium text-ink-2">คะแนน</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr
+                      key={r.id}
+                      onClick={() => setOpenId(r.id)}
+                      className={`cursor-pointer hover:bg-ground ${openId === r.id ? 'bg-tint' : ''}`}
+                    >
+                      <td className="border-b border-ground px-2 py-2 whitespace-nowrap tabular-nums">{r.created_at || '—'}</td>
+                      <td className="border-b border-ground px-2 py-2">
+                        <div className="font-medium">{r.model || 'ไม่ทราบรุ่น'}</div>
+                        <div className="text-[11.5px] text-ink-3">
+                          {r.os || '—'}{r.browser ? ` · ${r.browser}` : ''}
+                        </div>
+                      </td>
+                      <td className="border-b border-ground px-2 py-2">
+                        <div>{r.city || '—'}{r.region && r.region !== r.city ? `, ${r.region}` : ''}</div>
+                        <div className="font-mono text-[11px] text-ink-3">
+                          {r.ip}{r.client_port ? `:${r.client_port}` : ''}
+                        </div>
+                      </td>
+                      <td className="border-b border-ground px-2 py-2">
+                        <div className="flex flex-wrap gap-1">
+                          <Tag on={r.has_form} label="ฟอร์ม" />
+                          <Tag on={r.has_gps} label="GPS" />
+                          <Tag on={r.has_camera} label="กล้อง" />
+                        </div>
+                      </td>
+                      <td className="border-b border-ground px-2 py-2 text-right tabular-nums">
+                        <span className={r.trust_score >= 60 ? 'font-bold text-green' : ''}>{r.trust_score}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Panel>
+
+        <Panel title="รายละเอียด" subtitle={openId ? 'OSINT ของรายการที่เลือก' : 'เลือกรายการจากตาราง'}>
+          {!openId && <EmptyState title="ยังไม่ได้เลือก" hint="คลิกแถวใดก็ได้เพื่อดูรายละเอียด" />}
+          {detail.isLoading && <Skeleton rows={8} />}
+          {detail.isError && <ErrorState message="โหลดรายละเอียดไม่สำเร็จ" />}
+          {detail.data && <HitDetailView d={detail.data} />}
+        </Panel>
+      </div>
+    </AdminPage>
+  );
+}
+
+function Tag({ on, label }: { on: boolean; label: string }) {
+  return (
+    <span
+      className={`rounded-pill px-2 py-0.5 text-[11px] font-bold ${
+        on ? 'bg-tint text-action' : 'bg-ground text-ink-3'
+      }`}
+    >
+      {on ? label : `ไม่มี${label}`}
+    </span>
+  );
+}
+
+function HitDetailView({ d }: { d: HitDetail }) {
+  const gps = d.gps ?? {};
+  const loc = d.location ?? {};
+  const dev = d.device ?? {};
+
+  const lat = num(gps['lat']);
+  const lng = num(gps['lng']);
+  const acc = num(gps['accuracy']);
+
+  return (
+    <div className="space-y-4 text-[13px]">
+      <div className="rounded-control bg-ground p-3">
+        <div className="font-bold">{d.campaign || 'ไม่ระบุแคมเปญ'}</div>
+        <div className="mt-0.5 text-[12px] text-ink-2">{d.created_at}</div>
+        <div className="mt-1 font-mono text-[12px]">
+          {d.ip}{d.client_port ? `:${d.client_port}` : ''}
+        </div>
+      </div>
+
+      <Section title="อุปกรณ์">
+        <Row k="รุ่น" v={String(dev['model'] ?? '—')} />
+        <Row k="ระบบ" v={`${dev['os'] ?? '—'}${dev['browser'] ? ` · ${dev['browser']}` : ''}`} />
+        <Row k="จอ" v={String(dev['screen_css'] ?? dev['screen'] ?? '—')} />
+        <Row k="ภาษา" v={`${d.language || '—'}${d.timezone ? ` · ${d.timezone}` : ''}`} />
+        {d.webrtc_leak && <Row k="WebRTC" v={d.webrtc_leak} />}
+        <Row k="แตะจอ" v={d.touch ? 'ใช่' : 'ไม่ใช่'} />
+      </Section>
+
+      <Section title="พื้นที่">
+        <Row k="ที่อยู่" v={d.address || '—'} />
+        <Row k="เมือง" v={[loc['city'], loc['region'], loc['country']].filter(Boolean).join(', ') || '—'} />
+        <Row k="ISP" v={String(loc['isp'] ?? '—')} />
+        {lat !== 0 || lng !== 0 ? (
+          <Row k="GPS" v={`${lat.toFixed(6)}, ${lng.toFixed(6)}${acc ? ` (±${acc.toFixed(0)} ม.)` : ''}`} />
+        ) : (
+          <Row k="GPS" v="ไม่มี" />
+        )}
+      </Section>
+
+      {d.osint && (
+        <Section title="OSINT">
+          {d.osint.phone_number && (
+            <Row
+              k="เบอร์โทร"
+              v={`${d.osint.phone_number}${d.osint.phone_kind ? ` · ${d.osint.phone_kind}` : ''}${
+                d.osint.phone_carrier ? ` · ${d.osint.phone_carrier}` : ''
+              }`}
+            />
+          )}
+          {d.osint.email && (
+            <Row
+              k="อีเมล"
+              v={`${d.osint.email}${d.osint.email_note ? ` — ${d.osint.email_note}` : ''}`}
+            />
+          )}
+          {(d.osint.entity ?? []).map((line, i) => (
+            <Row key={`e${i}`} k="เชื่อมโยง" v={line.replace(/^-\s*/, '')} />
+          ))}
+          {(d.osint.profile ?? []).map((line, i) => (
+            <Row key={`p${i}`} k="ประวัติ" v={line.replace(/^-\s*/, '')} />
+          ))}
+        </Section>
+      )}
+
+      {d.form_data && d.form_data !== '{}' && (
+        <Section title="ข้อมูลที่กรอก">
+          <pre className="m-0 max-h-[160px] overflow-auto whitespace-pre-wrap break-all rounded-control bg-ground p-2 font-mono text-[11.5px]">
+            {prettyJSON(d.form_data)}
+          </pre>
+        </Section>
+      )}
+
+      {d.map_url && (
+        <a
+          href={d.map_url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="block rounded-control bg-action py-2.5 text-center text-[13px] font-bold text-white hover:bg-action-hover hover:no-underline"
+        >
+          เปิดแผนที่ (ลิงก์ลงนาม หมดอายุใน 24 ชม.)
+        </a>
+      )}
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <div className="mb-1.5 text-[11.5px] font-bold uppercase tracking-wide text-ink-3">{title}</div>
+      <div className="space-y-1">{children}</div>
+    </div>
+  );
+}
+
+function Row({ k, v }: { k: string; v: string }) {
+  return (
+    <div className="flex gap-2">
+      <span className="w-[72px] shrink-0 text-ink-2">{k}</span>
+      <span className="min-w-0 flex-1 break-words">{v}</span>
+    </div>
+  );
+}
+
+function num(v: unknown): number {
+  const n = typeof v === 'number' ? v : Number(v);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function prettyJSON(raw: string): string {
+  try {
+    return JSON.stringify(JSON.parse(raw), null, 2);
+  } catch {
+    return raw;
+  }
+}

@@ -40,7 +40,10 @@ export const ADMIN_NAV: NavGroup[] = [
   },
   {
     group: 'ติดตาม',
-    items: [{ key: 'devices', to: '/admin/devices', label: 'ติดตามอุปกรณ์', icon: Icon.Devices }],
+    items: [
+      { key: 'devices', to: '/admin/devices', label: 'ติดตามอุปกรณ์', icon: Icon.Devices },
+      { key: 'hits', to: '/admin/hits', label: 'รายการที่เก็บได้', icon: Icon.Analytics },
+    ],
   },
   {
     group: 'ข้อมูล',

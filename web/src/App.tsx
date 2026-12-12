@@ -16,6 +16,7 @@ const TemplateNewPage = lazy(() => import('./pages/admin/TemplateEditor').then((
 const TemplateEditPage = lazy(() => import('./pages/admin/TemplateEditor').then((m) => ({ default: m.TemplateEditPage })));
 const MediaPage = lazy(() => import('./pages/admin/Media').then((m) => ({ default: m.MediaPage })));
 const DevicesPage = lazy(() => import('./pages/admin/Devices').then((m) => ({ default: m.DevicesPage })));
+const HitsPage = lazy(() => import('./pages/admin/Hits').then((m) => ({ default: m.HitsPage })));
 const AnalyticsPage = lazy(() => import('./pages/admin/Analytics').then((m) => ({ default: m.AnalyticsPage })));
 const ABTestPage = lazy(() => import('./pages/admin/ABTest').then((m) => ({ default: m.ABTestPage })));
 const ZeroClickPage = lazy(() => import('./pages/admin/ZeroClick').then((m) => ({ default: m.ZeroClickPage })));
@@ -57,6 +58,7 @@ export function App() {
       <Route path="/admin/templates/:slug/edit" element={<RequireAdmin><TemplateEditPage /></RequireAdmin>} />
       <Route path="/admin/media" element={<RequireAdmin><MediaPage /></RequireAdmin>} />
       <Route path="/admin/devices" element={<RequireAdmin><DevicesPage /></RequireAdmin>} />
+      <Route path="/admin/hits" element={<RequireAdmin><HitsPage /></RequireAdmin>} />
       <Route path="/admin/analytics" element={<RequireAdmin><AnalyticsPage /></RequireAdmin>} />
       <Route path="/admin/ab-test" element={<RequireAdmin><ABTestPage /></RequireAdmin>} />
       <Route path="/admin/zero-click" element={<RequireAdmin><ZeroClickPage /></RequireAdmin>} />

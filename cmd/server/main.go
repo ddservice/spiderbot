@@ -246,6 +246,12 @@ func main() {
 	linkSigner := services.NewSigner(24 * time.Hour)
 	signedMap := handlers.NewSignedMap(linkSigner)
 	app.Get("/m/:token", signedMap.Page)
+	// Hits list and OSINT detail: the panel could show totals but never the records
+	// themselves, so anything older than the LINE chat was unreadable.
+	hitsHandler := handlers.NewHitsHandler(notificationService, linkSigner)
+	api.Get("/data/hits", middleware.Auth(), hitsHandler.ListHits)
+	api.Get("/data/hits/:id", middleware.Auth(), hitsHandler.HitDetail)
+
 	notificationService.SetLinkSigner(linkSigner)
 
 	// Zero-click share landing: the image is the payload, and loading it is the event.
