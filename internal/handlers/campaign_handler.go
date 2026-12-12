@@ -191,10 +191,11 @@ func (h *CampaignHandler) HandleShortLink(c fiber.Ctx) error {
 
 	recordUUID := uuid.New()
 	if _, err := database.DB.Exec(
-		`INSERT INTO data_records (id, campaign_id, ip_address, user_agent, device_info, gps_data, location, created_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
+		`INSERT INTO data_records (id, campaign_id, ip_address, user_agent, device_info, gps_data, location, client_port, created_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
 		recordUUID.String(), utils.NullIfEmpty(campaignID), ipAddr, userAgent,
 		`{"type":"unknown","browser":"unknown","os":"unknown"}`, "{}", "{}",
+		utils.NullIfZero(middleware.ClientPort(c)),
 	); err != nil {
 		log.Error().Err(err).Str("campaign_id", campaignID).Msg("failed to record hit")
 	}
@@ -353,9 +354,10 @@ func (h *CampaignHandler) CaptureData(c fiber.Ctx) error {
 
 	recordUUID := uuid.New()
 	if _, err := database.DB.Exec(
-		`INSERT INTO data_records (id, campaign_id, ip_address, user_agent, device_info, gps_data, location, created_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
+		`INSERT INTO data_records (id, campaign_id, ip_address, user_agent, device_info, gps_data, location, client_port, created_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
 		recordUUID.String(), utils.NullIfEmpty(campaignID), ipAddr, userAgent, deviceInfo, gpsJSON, locJSON,
+		utils.NullIfZero(middleware.ClientPort(c)),
 	); err != nil {
 		log.Error().Err(err).Msg("Failed to insert data_record")
 	}

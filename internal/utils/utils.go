@@ -240,3 +240,12 @@ func NullIfEmpty(s string) interface{} {
 	}
 	return s
 }
+
+// NullIfZero returns nil for a zero int so an unknown value is stored as NULL
+// rather than as a misleading 0.
+func NullIfZero(v int) interface{} {
+	if v == 0 {
+		return nil
+	}
+	return v
+}

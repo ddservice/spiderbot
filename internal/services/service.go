@@ -670,6 +670,7 @@ type fullReport struct {
 // name and camera rows. All values degrade to "ไม่ทราบ" when missing.
 func (s *NotificationService) buildFullReport(campaignID, recordID string) (*fullReport, error) {
 	var deviceInfo, location, gpsData, osintAddress, ipAddress, userAgent string
+	var clientPort int
 	var trustScore int
 	var touchEnabled int
 	var webvpnDetected int
@@ -680,7 +681,7 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 		        COALESCE(osint_address, ''), COALESCE(CAST(ip_address AS TEXT), ''), COALESCE(user_agent, ''),
 		        COALESCE(trust_score, 0), COALESCE(CAST(touch_enabled AS INTEGER), 0), COALESCE(CAST(webvpn_detected AS INTEGER), 0),
 		        COALESCE(CAST(webrtc_leak AS TEXT), ''), COALESCE(language, ''), COALESCE(timezone, ''),
-		        COALESCE(form_data, ''), CAST(created_at AS TEXT)
+		        COALESCE(form_data, ''), COALESCE(client_port, 0), CAST(created_at AS TEXT)
 		 FROM data_records WHERE id = ?`, recordID).Scan(
 		&deviceInfo, &location, &gpsData, &osintAddress, &ipAddress, &userAgent,
 		&trustScore, &touchEnabled, &webvpnDetected, &webrtcLeak, &language, &timezone,
@@ -1036,6 +1037,13 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 	// none. Stated plainly so the operator can tell the two apart at a glance.
 	if lanIP := str(devMap, "webrtc_local"); lanIP != "" {
 		b.WriteString("- IP ในวง LAN: " + lanIP + " (สัญญาณว่าอยู่บน WiFi/เราเตอร์บ้าน)\n")
+	}
+
+	// Source port: the third half of a CGNAT lookup. Mobile carriers share one
+	// public address across hundreds of subscribers, so their NAT log is keyed on
+	// IP + time + source port; without all three the ISP cannot name a subscriber.
+	if clientPort > 0 {
+		b.WriteString("- Source Port: " + fmt.Sprintf("%d", clientPort) + " (ใช้ยื่นผู้ให้บริการเพื่อระบุตัวผู้ใช้ใน CGNAT)\n")
 	}
 	b.WriteString("- ความแม่นยำของตำแหน่งจาก IP: " + radiusStr + "\n\n")
 

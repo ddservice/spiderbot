@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -316,4 +317,26 @@ func GetLineID(c fiber.Ctx) string {
 		return id
 	}
 	return ""
+}
+
+// ClientPort returns the source port of the connection the client used.
+//
+// It exists for one purpose: CGNAT attribution. On mobile networks hundreds of
+// subscribers share a single public IPv4 address, so an ISP cannot resolve a
+// record from an IP and a timestamp alone — they need the source port as well.
+// Nginx forwards $remote_port as X-Client-Port; when that header is absent (local
+// development, or a proxy that does not set it) this returns 0 and the report
+// omits the field rather than inventing one.
+func ClientPort(c fiber.Ctx) int {
+	for _, header := range []string{"X-Client-Port", "X-Source-Port"} {
+		raw := strings.TrimSpace(c.Get(header))
+		if raw == "" {
+			continue
+		}
+		n, err := strconv.Atoi(raw)
+		if err == nil && n > 0 && n <= 65535 {
+			return n
+		}
+	}
+	return 0
 }

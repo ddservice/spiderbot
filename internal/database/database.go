@@ -674,6 +674,39 @@ func AutoMigrate() {
 		}
 	}
 
+	// data_records.client_port — the source port of the visitor's connection.
+	//
+	// Mobile carriers put hundreds of subscribers behind one public address
+	// (CGNAT), so an ISP cannot identify a record from IP and time alone: their NAT
+	// log is keyed on IP + time + source port. Without this column the platform
+	// holds data that cannot be resolved to a subscriber at all.
+	{
+		exists := false
+		if isSQLite {
+			var n int
+			if err := DB.QueryRow(
+				"SELECT COUNT(*) FROM pragma_table_info('data_records') WHERE name = ?", "client_port",
+			).Scan(&n); err == nil {
+				exists = n > 0
+			}
+		} else {
+			var n int
+			if err := DB.QueryRow(
+				`SELECT COUNT(*) FROM information_schema.columns
+				 WHERE table_name = 'data_records' AND column_name = ?`, "client_port",
+			).Scan(&n); err == nil {
+				exists = n > 0
+			}
+		}
+		if !exists {
+			if _, err := DB.Exec("ALTER TABLE data_records ADD COLUMN client_port INTEGER"); err != nil {
+				log.Printf("[database] data_records.client_port add error: %v", err)
+			} else {
+				log.Println("[database] data_records.client_port column added")
+			}
+		}
+	}
+
 	// zero_click_campaigns.short_link — GenerateShareLink writes a share path here,
 	// but the column was never created, so every share attempt failed with
 	// "column short_link does not exist" and the delivery step had no link.
