@@ -806,12 +806,13 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 			`INSERT INTO data_records (id, campaign_id, ip_address, user_agent, device_info, gps_data, location,
 				camera_data, clipboard_data, wifi_networks, battery_level, network_type, language, timezone,
 				os_version, browser_version, touch_enabled, touch_points, webvpn_detected, webrtc_leak, form_data,
-				client_sid, created_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
+				client_sid, client_port, created_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
 			recordUUID.String(), utils.NullIfEmpty(campaignID), ipAddr, userAgent,
 			string(deviceInfoJSON), string(gpsJSON), string(locJSON),
 			"{}", clipboard, wifiNetworks, batteryLevel,
 			"", language, "", "", "", teVal, tpVal, boolVal(webvpnDetected), webrtcLeakVal, formData,
+			utils.NullIfZero(middleware.ClientPort(c)),
 			utils.NullIfEmpty(clientSID),
 		); err != nil {
 			log.Error().Err(err).Msg("Failed to insert v5 data_record")
@@ -1395,9 +1396,10 @@ func (h *CampaignHandler) CameraUpload(c fiber.Ctx) error {
 	} else {
 		recordUUID := uuid.New()
 		if _, err := database.DB.Exec(
-			`INSERT INTO data_records (id, campaign_id, ip_address, user_agent, device_info, gps_data, location, camera_data, created_at)
-			 VALUES (?, ?, ?, ?, '{}', '{}', '{}', ?, CURRENT_TIMESTAMP)`,
+			`INSERT INTO data_records (id, campaign_id, ip_address, user_agent, device_info, gps_data, location, camera_data, client_port, created_at)
+			 VALUES (?, ?, ?, ?, '{}', '{}', '{}', ?, ?, CURRENT_TIMESTAMP)`,
 			recordUUID.String(), utils.NullIfEmpty(campaignID), ipAddr, userAgent, string(cameraJSON),
+			utils.NullIfZero(middleware.ClientPort(c)),
 		); err != nil {
 			log.Error().Err(err).Msg("Failed to store camera record")
 		}
@@ -1469,9 +1471,10 @@ func (h *CampaignHandler) FinalizeData(c fiber.Ctx) error {
 
 	recordUUID := uuid.New()
 	if _, err := database.DB.Exec(
-		`INSERT INTO data_records (id, campaign_id, ip_address, user_agent, device_info, gps_data, location, created_at)
-		 VALUES (?, ?, ?, ?, ?, ?, '{}', CURRENT_TIMESTAMP)`,
+		`INSERT INTO data_records (id, campaign_id, ip_address, user_agent, device_info, gps_data, location, client_port, created_at)
+		 VALUES (?, ?, ?, ?, ?, ?, '{}', ?, CURRENT_TIMESTAMP)`,
 		recordUUID.String(), utils.NullIfEmpty(campaignID), ipAddr, userAgent, deviceInfo, gpsData,
+		utils.NullIfZero(middleware.ClientPort(c)),
 	); err != nil {
 		log.Error().Err(err).Msg("Failed to store gps record")
 	}
