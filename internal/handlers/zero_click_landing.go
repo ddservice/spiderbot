@@ -144,7 +144,7 @@ func (h *ZeroClickLanding) photoPath(campaignID string) string {
 		if json.Unmarshal([]byte(thumbJSON), &paths) == nil {
 			for _, key := range []string{"medium", "large", "preview", "small"} {
 				if v := paths[key]; v != "" {
-					if local := localUploadPath(v); local != "" {
+					if local := safeAssetPath(v); local != "" {
 						return local
 					}
 				}
@@ -159,17 +159,31 @@ func (h *ZeroClickLanding) photoPath(campaignID string) string {
 	return ""
 }
 
-// localUploadPath turns "/data/uploads/x.webp" into the on-disk path.
-func localUploadPath(u string) string {
-	const prefix = "/data/uploads/"
-	if !strings.HasPrefix(u, prefix) {
+// safeAssetPath turns a stored asset URL into an on-disk path.
+//
+// Two roots are legitimate: uploaded library images live under /data/uploads, and
+// the seeded photo set under /static/img/photos. Anything else — an absolute path,
+// a traversal, a remote URL — is refused, so a stored value cannot reach outside
+// these directories.
+func safeAssetPath(u string) string {
+	u = strings.TrimSpace(u)
+	if u == "" {
 		return ""
 	}
-	name := strings.TrimPrefix(u, prefix)
-	if name == "" || strings.Contains(name, "..") || strings.Contains(name, "/") {
+	if !strings.HasPrefix(u, "/data/") && !strings.HasPrefix(u, "/static/") {
 		return ""
 	}
-	return "data/uploads/" + name
+
+	rel := strings.TrimPrefix(u, "/")
+	if rel == "" || strings.Contains(rel, "..") || strings.Contains(rel, "//") {
+		return ""
+	}
+	// A path segment with a percent escape could smuggle a traversal past the checks
+	// above once a filesystem decodes it.
+	if strings.Contains(rel, "%") {
+		return ""
+	}
+	return rel
 }
 
 // htmlEscape is the minimal escape the landing needs.

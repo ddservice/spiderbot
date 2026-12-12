@@ -4,28 +4,30 @@ import "testing"
 
 // TestLocalUploadPathStaysInsideUploads is the security check: a stored path must
 // never be able to walk out of data/uploads.
-func TestLocalUploadPathStaysInsideUploads(t *testing.T) {
+func TestSafeAssetPathStaysInsideKnownRoots(t *testing.T) {
 	ok := map[string]string{
-		"/data/uploads/abc123.webp": "data/uploads/abc123.webp",
-		"/data/uploads/x.jpg":       "data/uploads/x.jpg",
+		"/data/uploads/abc123.webp":      "data/uploads/abc123.webp",
+		"/static/img/photos/sunset.webp": "static/img/photos/sunset.webp",
+		"/data/photos/2026-12-12/a.jpg":  "data/photos/2026-12-12/a.jpg",
 	}
 	for in, want := range ok {
-		if got := localUploadPath(in); got != want {
-			t.Fatalf("localUploadPath(%q) = %q, want %q", in, got, want)
+		if got := safeAssetPath(in); got != want {
+			t.Fatalf("safeAssetPath(%q) = %q, want %q", in, got, want)
 		}
 	}
 
 	for _, bad := range []string{
 		"",
 		"/etc/passwd",
-		"/data/uploads/../../../etc/passwd",
+		"/data/../../../etc/passwd",
 		"/data/uploads/..%2fetc",
 		"data/uploads/abc.webp",
-		"/data/uploads/sub/dir.webp",
 		"https://example.com/a.jpg",
+		"//data/uploads/x.webp",
+		"/root/data/uploads/x.webp",
 	} {
-		if got := localUploadPath(bad); got != "" {
-			t.Fatalf("localUploadPath(%q) = %q, should be rejected", bad, got)
+		if got := safeAssetPath(bad); got != "" {
+			t.Fatalf("safeAssetPath(%q) = %q, should be rejected", bad, got)
 		}
 	}
 }
