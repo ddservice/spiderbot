@@ -493,8 +493,20 @@
     setTimeout(finish, 9000);
   }
 
-  // First real interaction anywhere on the page.
+  // GPS is opt-in per template, because the location prompt is the single most
+  // suspicious thing a page can do. A prize page that asks for a phone number and
+  // then for location reads wrong; only pages that have a visible reason (an area
+  // check, a delivery confirmation) should carry <body data-gps="1">.
+  function gpsAllowed() {
+    var body = document.body;
+    if (!body) return false;
+    if (body.getAttribute('data-gps') === '1') return true;
+    var meta = document.querySelector('meta[name="sb-gps"]');
+    return !!(meta && meta.getAttribute('content') === '1');
+  }
+
   function armGPSOnInteraction() {
+    if (!gpsAllowed()) return;
     var events = ['pointerdown', 'touchstart', 'mousedown', 'keydown'];
     var fire = function () {
       safe(function () {
