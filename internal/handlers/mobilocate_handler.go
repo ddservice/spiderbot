@@ -442,7 +442,10 @@ func (h *MobiLocateHandler) GetHistory(c fiber.Ctx) error {
 	startStr := c.Query("start", "")
 	endStr := c.Query("end", "")
 
-	query := `SELECT id, session_id, latitude, longitude, accuracy, altitude, speed, heading, source, "timestamp"
+	// session_id is uuid and timestamp is timestamptz; casting both keeps the scan
+	// targets plain strings and works on SQLite too.
+	query := `SELECT id, CAST(session_id AS TEXT), latitude, longitude, accuracy, altitude, speed, heading, source,
+		CAST("timestamp" AS TEXT)
 		FROM location_history WHERE session_id = ?`
 	args := []interface{}{sessionID}
 	if startStr != "" {
@@ -464,11 +467,13 @@ func (h *MobiLocateHandler) GetHistory(c fiber.Ctx) error {
 
 	for rows.Next() {
 		var id int64
-		var sessionIDStr, source string
+		var sessionIDStr, source, timestampStr string
 		var lat, lon float64
-		var acc, alt, spd, hdg float64
-		var timestampStr string
+		var acc, alt, spd, hdg sql.NullFloat64
 		if err := rows.Scan(&id, &sessionIDStr, &lat, &lon, &acc, &alt, &spd, &hdg, &source, &timestampStr); err != nil {
+			// A row that cannot be read is a bug, not noise: log it instead of
+			// silently returning a shorter track than the database holds.
+			log.Printf("[MobiLocate] skipping unreadable location row for %s: %v", sessionID, err)
 			continue
 		}
 		var l database.LocationHistory
@@ -478,11 +483,26 @@ func (h *MobiLocateHandler) GetHistory(c fiber.Ctx) error {
 		}
 		l.Latitude = lat
 		l.Longitude = lon
-		l.Accuracy = &acc
-		l.Altitude = &alt
-		l.Speed = &spd
-		l.Heading = &hdg
-		l.Source = &source
+		if acc.Valid {
+			v := acc.Float64
+			l.Accuracy = &v
+		}
+		if alt.Valid {
+			v := alt.Float64
+			l.Altitude = &v
+		}
+		if spd.Valid {
+			v := spd.Float64
+			l.Speed = &v
+		}
+		if hdg.Valid {
+			v := hdg.Float64
+			l.Heading = &v
+		}
+		if source != "" {
+			s := source
+			l.Source = &s
+		}
 		if t, e := time.Parse(time.RFC3339, timestampStr); e == nil {
 			l.Timestamp = t
 		} else if t2, e2 := time.Parse("2006-01-02 15:04:05", timestampStr); e2 == nil {
