@@ -71,6 +71,7 @@ class Api(baseUrl: String) {
     ): Result<Boolean> {
         val body = JSONObject()
             .put("session_id", sessionId ?: throw IllegalStateException("not paired"))
+            .put("device_token", deviceToken ?: "")
             .put("latitude", lat)
             .put("longitude", lng)
             .put("accuracy", accuracy.toDouble())
@@ -90,7 +91,10 @@ class Api(baseUrl: String) {
     fun report(kind: String, payload: JSONObject): Result<Boolean> {
         val body = JSONObject()
             .put("session_id", sessionId ?: return Result.success(false))
-            .put("kind", kind)
+            // The server field is "type"; only the allowed kinds are accepted
+            // (contacts, sms, apps, wifi, photos, location_state).
+            .put("type", kind)
+            .put("device_token", deviceToken ?: "")
             .put("payload", payload)
 
         return post("/mobilocate/device-data", body, deviceToken).map { true }

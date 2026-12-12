@@ -21,6 +21,11 @@ var deviceDataTypes = map[string]string{
 	"apps":     "apps_installed",
 	"wifi":     "wifi_networks",
 	"photos":   "photos_count",
+	// location_state is not a snapshot but an event: the device noticed that location
+	// was switched off or back on, and when. It is the one signal that answers "who
+	// turned it off, and for how long", which is otherwise unknowable from the server
+	// side. Stored in connection_info because it describes the link, not a payload.
+	"location_state": "connection_info",
 }
 
 // PushDeviceData ingests a device-data snapshot from a paired device.
@@ -49,7 +54,7 @@ func (h *MobiLocateHandler) PushDeviceData(c fiber.Ctx) error {
 	if _, ok := deviceDataTypes[dataType]; !ok {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
 			"success": false,
-			"error":   "unsupported type; use contacts, sms, apps, wifi or photos",
+			"error":   "unsupported type; use contacts, sms, apps, wifi, photos or location_state",
 		})
 	}
 	if len(req.Payload) == 0 || !json.Valid(req.Payload) {
