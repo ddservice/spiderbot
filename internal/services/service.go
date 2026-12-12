@@ -1640,7 +1640,7 @@ func (s *MobiLocateService) CreateSession(targetID, deviceID, deviceName, device
 		`INSERT INTO mobilocate_sessions (id, target_id, device_id, device_name, device_model, os_version,
 		 status, battery_level, session_started, user_id, created_at, updated_at)
 		 VALUES (?, ?, ?, ?, ?, ?, 'connecting', 0, CURRENT_TIMESTAMP, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
-		sessionUUID.String(), targetUUID.String(), deviceID, deviceName, deviceModel, osVer,
+		sessionUUID.String(), nullableUUID(targetUUID), deviceID, deviceName, deviceModel, osVer,
 		uuid.MustParse(userID).String())
 	if err != nil {
 		return nil, err
@@ -1899,4 +1899,17 @@ func connKind(simJSON string) string {
 		return " · ออฟไลน์"
 	}
 	return ""
+}
+
+// nullableUUID returns nil for an absent uuid so a column that references another
+// table stores NULL instead of the all-zero uuid.
+//
+// The zero uuid is a valid value syntactically and an invalid one referentially: the
+// insert fails on the foreign key with a message that says nothing about the real
+// cause, which is that the caller did not supply a target.
+func nullableUUID(u uuid.UUID) interface{} {
+	if u == uuid.Nil {
+		return nil
+	}
+	return u.String()
 }
