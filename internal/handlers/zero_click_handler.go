@@ -56,12 +56,15 @@ func (h *ZeroClickHandler) CreateCampaign(c fiber.Ctx) error {
 		})
 	}
 
-	if req.Name == "" || req.TargetID == "" || req.Channel == "" {
+	// A target is an organisational label; the channel is what the campaign sends on.
+	// Requiring a target meant a zero-click campaign could not be created without first
+	// inventing one.
+	if req.Name == "" || req.Channel == "" {
 		return c.JSON(fiber.Map{
 			"success": false,
 			"error": fiber.Map{
 				"code":    400,
-				"message": "name, target_id, and channel are required",
+				"message": "name and channel are required",
 			},
 		})
 	}

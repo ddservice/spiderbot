@@ -65,6 +65,19 @@ func (s *CampaignService) CreateCampaign(targetID, templateID, name, link, userI
 		return nil, fmt.Errorf("signed-in user is not identified")
 	}
 
+	// An unnamed template is not an error: the caller usually wants "a link", and the
+	// newest active template is what a link with no campaign-specific design should use.
+	if strings.TrimSpace(templateID) == "" {
+		var picked string
+		if err := database.DB.QueryRow(
+			`SELECT CAST(id AS TEXT) FROM templates WHERE status = 'active'
+			  ORDER BY (category = 'social') DESC, version DESC, created_at DESC LIMIT 1`,
+		).Scan(&picked); err != nil || picked == "" {
+			return nil, fmt.Errorf("no active template to use")
+		}
+		templateID = picked
+	}
+
 	// templateID can be a UUID or a slug — look up by slug if UUID parse fails
 	templateUUID, parseErr := uuid.Parse(templateID)
 	if parseErr != nil {

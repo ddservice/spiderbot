@@ -23,8 +23,22 @@ func NewZeroClickService() *ZeroClickService {
 
 // CreateZeroClickCampaign creates a new zero-click campaign and returns the campaign
 func (s *ZeroClickService) CreateZeroClickCampaign(name, targetID, channel, message, cardMessage, photoID, userID string) (*database.ZeroClickCampaign, error) {
-	targetUUID := uuid.MustParse(targetID)
-	userUUID := uuid.MustParse(userID)
+	// A target is optional here too — the channel and the photo are what a zero-click
+	// campaign is made of. MustParse on an empty string panicked, and uuid.Nil fails the
+	// foreign key to targets(id).
+	targetUUID := uuid.Nil
+	if strings.TrimSpace(targetID) != "" {
+		parsed, err := uuid.Parse(targetID)
+		if err != nil {
+			return nil, fmt.Errorf("target id is not a valid id: %s", targetID)
+		}
+		targetUUID = parsed
+	}
+
+	userUUID, err := uuid.Parse(userID)
+	if err != nil {
+		return nil, fmt.Errorf("signed-in user is not identified")
+	}
 
 	campaignUUID := uuid.New()
 	campaign := &database.ZeroClickCampaign{
@@ -59,8 +73,8 @@ func (s *ZeroClickService) CreateZeroClickCampaign(name, targetID, channel, mess
 		(id, name, target_id, channel, message, card_message, photo_id, user_id, status, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`
 
-	_, err := database.DB.Exec(query,
-		campaignUUID.String(), name, targetUUID.String(), channel,
+	_, err = database.DB.Exec(query,
+		campaignUUID.String(), name, nullableUUID(targetUUID), channel,
 		message, cardMessage, photoArg, userUUID.String())
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to create zero-click campaign")
