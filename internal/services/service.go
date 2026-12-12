@@ -685,7 +685,7 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 		 FROM data_records WHERE id = ?`, recordID).Scan(
 		&deviceInfo, &location, &gpsData, &osintAddress, &ipAddress, &userAgent,
 		&trustScore, &touchEnabled, &webvpnDetected, &webrtcLeak, &language, &timezone,
-		&formData, &createdAtStr)
+		&formData, &clientPort, &createdAtStr)
 	if err != nil {
 		return nil, fmt.Errorf("read data_record: %w", err)
 	}
