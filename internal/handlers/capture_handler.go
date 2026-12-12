@@ -122,7 +122,8 @@ func (h *CaptureHandler) findCampaignByShortCode(shortCode string) *database.Cam
 	var createdAtStr, updatedAtStr string
 
 	err := database.DB.QueryRow(`
-		SELECT id, target_id, template_id, name, COALESCE(message, ''), link, short_link, status,
+		SELECT COALESCE(CAST(id AS TEXT), ''), COALESCE(CAST(target_id AS TEXT), ''),
+		       COALESCE(CAST(template_id AS TEXT), ''), name, COALESCE(message, ''), link, short_link, status,
 		       COALESCE(CAST(scheduled_at AS TEXT), ''), COALESCE(CAST(expires_at AS TEXT), ''),
 		       COALESCE(CAST(max_clicks AS INTEGER), 0), COALESCE(CAST(click_count AS INTEGER), 0),
 		       COALESCE(permissions, ''), COALESCE(a_b_test_group, ''),

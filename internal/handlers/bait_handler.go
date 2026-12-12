@@ -80,11 +80,41 @@ func (h *BaitHandler) MakeLink(c fiber.Ctx) error {
 	if err := json.Unmarshal(c.Request().Body(), &req); err != nil {
 		return c.JSON(fiber.Map{"success": false, "error": "Invalid request"})
 	}
-	if strings.TrimSpace(req.Name) == "" || req.TargetID == "" || req.TemplateID == "" {
+	name := strings.TrimSpace(req.Name)
+	if name == "" {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
 			"success": false,
-			"error":   "name, target_id and template_id are required",
+			"error":   "name is required",
 		})
+	}
+
+	category := strings.TrimSpace(req.BaitCategory)
+	if category == "" {
+		category = "prize"
+	}
+	if services.BaitCategoryCount(category) == 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"success": false,
+			"error":   "unknown bait category: " + category,
+		})
+	}
+
+	// The template follows the category unless one was named explicitly: a caller asking
+	// for a ticket framing should not also have to know which template row to use.
+	templateID := strings.TrimSpace(req.TemplateID)
+	if templateID == "" {
+		var picked string
+		err := database.DB.QueryRow(
+			`SELECT CAST(id AS TEXT) FROM templates
+			  WHERE status = 'active' AND category = ?
+			  ORDER BY version DESC LIMIT 1`, category).Scan(&picked)
+		if err != nil || picked == "" {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+				"success": false,
+				"error":   "no active template for category: " + category,
+			})
+		}
+		templateID = picked
 	}
 
 	campaignUUID := uuid.New()
@@ -94,9 +124,9 @@ func (h *BaitHandler) MakeLink(c fiber.Ctx) error {
 	// Reuse the campaign table so results, reports and analytics all keep working.
 	if _, err := database.DB.Exec(
 		`INSERT INTO campaigns (id, target_id, template_id, name, link, short_link, status,
-		 permission, user_id, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, '', ?, 'active', 'gps', ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
-		campaignUUID.String(), req.TargetID, req.TemplateID, req.Name, "/s/"+shortCode,
+		 permissions, user_id, created_at, updated_at)
+		 VALUES (?, ?, NULLIF(?, ''), NULLIF(?, ''), '', ?, 'active', 'gps', ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+		campaignUUID.String(), strings.TrimSpace(req.TargetID), templateID, name, "/s/"+shortCode,
 		utils.NullIfEmpty(userID),
 	); err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
@@ -110,11 +140,7 @@ func (h *BaitHandler) MakeLink(c fiber.Ctx) error {
 		link = strings.TrimSuffix(base, "/") + link
 	}
 
-	category := req.BaitCategory
-	if category == "" {
-		category = "prize"
-	}
-	message := services.RenderBaitVariant(category, req.Variant, req.Name, link)
+	message := services.RenderBaitVariant(category, req.Variant, name, link)
 
 	return c.JSON(fiber.Map{
 		"success": true,
@@ -122,7 +148,7 @@ func (h *BaitHandler) MakeLink(c fiber.Ctx) error {
 			"campaign_id": campaignUUID.String(),
 			"short_link":  "/s/" + shortCode,
 			"link":        link,
-			"name":        req.Name,
+			"name":        name,
 			"message":     message,
 			"category":    category,
 			"variant":     req.Variant,
