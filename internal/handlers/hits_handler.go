@@ -122,6 +122,8 @@ func (h *HitsHandler) ListHits(c fiber.Ctx) error {
 			continue
 		}
 
+		r.IP = cleanIP(r.IP)
+
 		var dev, loc, gps map[string]interface{}
 		_ = json.Unmarshal([]byte(deviceJSON), &dev)
 		_ = json.Unmarshal([]byte(locJSON), &loc)
@@ -195,6 +197,8 @@ func (h *HitsHandler) HitDetail(c fiber.Ctx) error {
 			"success": false, "error": "record not found",
 		})
 	}
+
+	ipStr = cleanIP(ipStr)
 
 	var dev, loc, gps, cam map[string]interface{}
 	_ = json.Unmarshal([]byte(deviceJSON), &dev)
@@ -299,4 +303,16 @@ func emailFromFormJSON(formData string) string {
 		}
 	}
 	return ""
+}
+
+// cleanIP strips PostgreSQL's "/32" mask suffix.
+//
+// CAST(inet AS TEXT) returns "1.2.3.4/32", which reads as a subnet rather than an
+// address and makes the port look wrong when appended. host() would return the bare
+// address, but it does not exist on SQLite, so the suffix is removed here instead.
+func cleanIP(s string) string {
+	if i := strings.Index(s, "/"); i > 0 {
+		return s[:i]
+	}
+	return s
 }
