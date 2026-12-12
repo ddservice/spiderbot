@@ -241,6 +241,11 @@ func main() {
 	api.Get("/debug/whoami", middleware.Auth(), campaignHandler.WhoAmI)
 
 	// Ready-to-send bait copy + the one-shot link builder the member app uses.
+	// Zero-click share landing: the image is the payload, and loading it is the event.
+	zcLanding := handlers.NewZeroClickLanding(zeroClickService)
+	app.Get("/z/:code", zcLanding.Page)
+	app.Get("/z/img/:code", zcLanding.Image)
+
 	lineLinkHandler := handlers.NewLineLinkHandler(services.NewLineLinkService())
 	api.Get("/line/link", middleware.Auth(), lineLinkHandler.Status)
 	api.Post("/line/link", middleware.Auth(), lineLinkHandler.CreateCode)

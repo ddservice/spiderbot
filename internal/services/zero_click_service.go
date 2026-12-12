@@ -258,7 +258,7 @@ func (s *ZeroClickService) GenerateShareLink(id string) (string, error) {
 	shortCode := generateShortCode()
 	_, err := database.DB.Exec(
 		"UPDATE zero_click_campaigns SET short_link = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-		"/s/"+shortCode, id)
+		"/z/"+shortCode, id)
 	if err != nil {
 		return "", err
 	}

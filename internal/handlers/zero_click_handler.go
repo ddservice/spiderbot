@@ -356,7 +356,7 @@ func (h *ZeroClickHandler) GenerateShareLink(c fiber.Ctx) error {
 		"success": true,
 		"data": fiber.Map{
 			"short_code": shortCode,
-			"share_url":  "/s/" + shortCode,
+			"share_url":  "/z/" + shortCode,
 		},
 		"message": "Share link generated successfully",
 	})
