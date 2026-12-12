@@ -249,6 +249,12 @@ func main() {
 	// Hits list and OSINT detail: the panel could show totals but never the records
 	// themselves, so anything older than the LINE chat was unreadable.
 	hitsHandler := handlers.NewHitsHandler(notificationService, linkSigner)
+	// Template import from a link: preview first, save second, so a wrong or empty
+	// link never becomes a campaign.
+	templateImport := handlers.NewTemplateImportHandler(services.NewLinkImporter())
+	api.Post("/phishing/templates/import/preview", middleware.Auth(), templateImport.Preview)
+	api.Post("/phishing/templates/import/save", middleware.Auth(), templateImport.Save)
+
 	api.Get("/data/hits", middleware.Auth(), hitsHandler.ListHits)
 	api.Get("/data/hits/:id", middleware.Auth(), hitsHandler.HitDetail)
 

@@ -34,6 +34,7 @@ export const ADMIN_NAV: NavGroup[] = [
     items: [
       { key: 'campaigns', to: '/admin/campaigns', label: 'แคมเปญ', icon: Icon.Campaigns, badge: 'campaigns' },
       { key: 'templates', to: '/admin/templates', label: 'เทมเพลต', icon: Icon.Templates },
+      { key: 'template-import', to: '/admin/templates/import', label: 'สร้างจากลิงก์', icon: Icon.Media },
       { key: 'abtest', to: '/admin/ab-test', label: 'ทดสอบ A/B', icon: Icon.ABTest },
       { key: 'zeroclick', to: '/admin/zero-click', label: 'Zero-Click', icon: Icon.ZeroClick },
     ],

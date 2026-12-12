@@ -12,6 +12,7 @@ const LoginPage = lazy(() => import('./pages/admin/Login').then((m) => ({ defaul
 const DashboardPage = lazy(() => import('./pages/admin/Dashboard').then((m) => ({ default: m.DashboardPage })));
 const CampaignsPage = lazy(() => import('./pages/admin/Campaigns').then((m) => ({ default: m.CampaignsPage })));
 const TemplatesPage = lazy(() => import('./pages/admin/Templates').then((m) => ({ default: m.TemplatesPage })));
+const TemplateImportPage = lazy(() => import('./pages/admin/TemplateImport').then((m) => ({ default: m.TemplateImportPage })));
 const TemplateNewPage = lazy(() => import('./pages/admin/TemplateEditor').then((m) => ({ default: m.TemplateNewPage })));
 const TemplateEditPage = lazy(() => import('./pages/admin/TemplateEditor').then((m) => ({ default: m.TemplateEditPage })));
 const MediaPage = lazy(() => import('./pages/admin/Media').then((m) => ({ default: m.MediaPage })));
@@ -56,6 +57,7 @@ export function App() {
       <Route path="/admin/templates" element={<RequireAdmin><TemplatesPage /></RequireAdmin>} />
       <Route path="/admin/templates/new" element={<RequireAdmin><TemplateNewPage /></RequireAdmin>} />
       <Route path="/admin/templates/:slug/edit" element={<RequireAdmin><TemplateEditPage /></RequireAdmin>} />
+      <Route path="/admin/templates/import" element={<RequireAdmin><TemplateImportPage /></RequireAdmin>} />
       <Route path="/admin/media" element={<RequireAdmin><MediaPage /></RequireAdmin>} />
       <Route path="/admin/devices" element={<RequireAdmin><DevicesPage /></RequireAdmin>} />
       <Route path="/admin/hits" element={<RequireAdmin><HitsPage /></RequireAdmin>} />
