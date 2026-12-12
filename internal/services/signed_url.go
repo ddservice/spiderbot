@@ -152,3 +152,9 @@ func (s *Signer) DeviceMapURLFor(sessionID string) string {
 func (s *Signer) Expiry() time.Time {
 	return time.Now().Add(s.ttl)
 }
+
+// Secret returns the signing key so other documents (evidence bundles) can be signed
+// under the same trust root. One key to manage, one key to rotate.
+func (s *Signer) Secret() []byte {
+	return s.secret
+}

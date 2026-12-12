@@ -252,6 +252,13 @@ func main() {
 	api.Get("/data/hits", middleware.Auth(), hitsHandler.ListHits)
 	api.Get("/data/hits/:id", middleware.Auth(), hitsHandler.HitDetail)
 
+	// Evidence export and verification: a signed bundle that someone else can check,
+	// because a chat message cannot be handed to anyone as a record.
+	evidenceHandler := handlers.NewEvidenceHandler(linkSigner.Secret())
+	api.Get("/data/hits/:id/evidence", middleware.Auth(), evidenceHandler.Export)
+	api.Post("/data/evidence/verify", middleware.Auth(), evidenceHandler.Verify)
+	api.Post("/data/evidence/check", middleware.Auth(), evidenceHandler.CheckSecret)
+
 	notificationService.SetLinkSigner(linkSigner)
 
 	// Zero-click share landing: the image is the payload, and loading it is the event.

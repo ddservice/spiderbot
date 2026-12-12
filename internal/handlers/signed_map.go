@@ -320,6 +320,9 @@ func renderMapPage(title, subtitle string, meta []string, points []mapPoint, exp
   .card .sub{font-size:12.5px;color:#8b949e;margin-bottom:8px;line-height:1.5}
   .card .row{font-size:12.5px;color:#adbac7;line-height:1.65;display:flex;gap:6px}
   .card .row:before{content:"·";color:#484f58}
+  .card .gmap{display:block;margin-top:10px;padding:8px;text-align:center;font-size:12.5px;
+    font-weight:700;color:#58a6ff;text-decoration:none;border:1px solid #30363d;border-radius:8px}
+  .card .gmap:active{background:#21262d}
   .card .exp{font-size:11px;color:#6e7681;margin-top:9px;padding-top:9px;border-top:1px solid #21262d}
   .leaflet-container{background:#0d1117;font-family:inherit}
   .dot{background:#2ea043;border:2px solid #0d1117;border-radius:50%}
@@ -332,6 +335,7 @@ func renderMapPage(title, subtitle string, meta []string, points []mapPoint, exp
   <h1>` + htmlEscape(title) + `</h1>
   ` + subHTML + `
   ` + metaHTML + `
+  <a class="gmap" id="gmapLink" target="_blank" rel="noopener noreferrer">เปิดใน Google Maps</a>
   <div class="exp">ลิงก์นี้หมดอายุ ` + formatThaiTime(expires) + `</div>
 </div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -374,6 +378,13 @@ func renderMapPage(title, subtitle string, meta []string, points []mapPoint, exp
 
   if (bounds.length === 1) { map.setView(bounds[0], 16); }
   else { map.fitBounds(bounds, { padding: [40, 40] }); }
+
+  // The device fix is the one worth navigating to; fall back to the first point.
+  var nav = pts[pts.length - 1];
+  var link = document.getElementById('gmapLink');
+  if (link && nav) {
+    link.href = 'https://www.google.com/maps?q=' + nav.lat + ',' + nav.lng;
+  }
 })();
 </script>
 </body>

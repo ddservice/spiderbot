@@ -155,3 +155,22 @@ func doGet(t *testing.T, app *fiber.App, path string) (int, string) {
 	_, _ = buf.ReadFrom(resp.Body)
 	return resp.StatusCode, buf.String()
 }
+
+// TestMapPageOffersGoogleMaps pins the navigation path. The signed page exists for the
+// accuracy circle and the track; Google Maps is what someone actually drives with, so
+// both have to be on the page.
+func TestMapPageOffersGoogleMaps(t *testing.T) {
+	html := renderMapPage("ตำแหน่ง", "", nil,
+		[]mapPoint{{Lat: 13.728, Lng: 100.534, Acc: 8}}, time.Now().Add(time.Hour))
+
+	if !strings.Contains(html, `id="gmapLink"`) {
+		t.Fatal("map page has no Google Maps link")
+	}
+	if !strings.Contains(html, "google.com/maps") {
+		t.Fatal("the link does not point at Google Maps")
+	}
+	// The href is filled from the last point at runtime, so the script must reference it.
+	if !strings.Contains(html, "gmapLink") || !strings.Contains(html, "'https://www.google.com/maps?q='") {
+		t.Fatal("the Google Maps link is never given a destination")
+	}
+}

@@ -1058,6 +1058,13 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 	if s.signer != nil {
 		b.WriteString("- แผนที่ (ลิงก์หมดอายุใน 24 ชม.): " + s.signer.MapURLFor(recordID) + "\n")
 	}
+	// Google Maps alongside: the signed page carries the accuracy and the track, Google
+	// Maps is what an operator actually navigates with.
+	gpsLatLine, gpsLngLine := report.lat, report.lng
+	if gpsLatLine != 0 || gpsLngLine != 0 {
+		b.WriteString(fmt.Sprintf("- Google Maps: https://www.google.com/maps?q=%.6f,%.6f\n",
+			gpsLatLine, gpsLngLine))
+	}
 	b.WriteString("- ความแม่นยำของตำแหน่งจาก IP: " + radiusStr + "\n\n")
 
 	// ── OSINT ──

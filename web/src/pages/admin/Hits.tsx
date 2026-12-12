@@ -287,6 +287,8 @@ function HitDetailView({ d }: { d: HitDetail }) {
           เปิดแผนที่ (ลิงก์ลงนาม หมดอายุใน 24 ชม.)
         </a>
       )}
+
+      <EvidencePanel id={d.id} />
     </div>
   );
 }
@@ -320,4 +322,131 @@ function prettyJSON(raw: string): string {
   } catch {
     return raw;
   }
+}
+
+/**
+ * Evidence export.
+ *
+ * A chat message is a notification; a bundle is a record. It carries a SHA-256 over a
+ * canonical serialisation and an HMAC over that hash, both timestamps, and a hash of
+ * the captured form instead of its values — so it can be handed to someone else without
+ * becoming a password list.
+ *
+ * Two actions: download the bundle, and check one to see whether it is intact.
+ */
+function EvidencePanel({ id }: { id: string }) {
+  const [open, setOpen] = useState(false);
+  const [summary, setSummary] = useState<string[] | null>(null);
+  const [bundle, setBundle] = useState<unknown>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [checkResult, setCheckResult] = useState<string | null>(null);
+  const [pasted, setPasted] = useState('');
+
+  const fetchBundle = async () => {
+    setError(null);
+    try {
+      const res = await fetch(`/api/data/hits/${id}/evidence`, { credentials: 'same-origin' });
+      const json = await res.json();
+      if (!json?.success) throw new Error(json?.error ?? 'export failed');
+      setSummary(json.data.summary as string[]);
+      setBundle(json.data.bundle);
+      setOpen(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'export failed');
+    }
+  };
+
+  const download = () => {
+    window.location.href = `/api/data/hits/${id}/evidence?download=1`;
+  };
+
+  const verifyPasted = async () => {
+    setCheckResult(null);
+    setError(null);
+    try {
+      const parsed = JSON.parse(pasted);
+      const res = await fetch('/api/data/evidence/verify', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bundle: parsed }),
+      });
+      const json = await res.json();
+      setCheckResult(
+        json?.data?.valid
+          ? `ผ่าน — record ${json.data.record_id}, บันทึกเมื่อ ${json.data.captured_at_ict}`
+          : `ไม่ผ่าน — ${json?.data?.reason ?? 'ไม่ทราบสาเหตุ'}`
+      );
+    } catch (e) {
+      setCheckResult(`ตรวจไม่ได้ — ${e instanceof Error ? e.message : 'รูปแบบไม่ถูกต้อง'}`);
+    }
+  };
+
+  return (
+    <div className="rounded-control border border-line p-3">
+      <div className="mb-2 text-[11.5px] font-bold uppercase tracking-wide text-ink-3">
+        Evidence
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => void fetchBundle()}
+          className="flex-1 cursor-pointer rounded-control border border-line bg-card px-3 py-2 text-[12.5px] font-bold hover:bg-ground"
+        >
+          ดูชุดหลักฐาน
+        </button>
+        <button
+          type="button"
+          onClick={download}
+          className="flex-1 cursor-pointer rounded-control border border-line bg-card px-3 py-2 text-[12.5px] font-bold hover:bg-ground"
+        >
+          ดาวน์โหลด .json
+        </button>
+      </div>
+
+      {error && <p className="mb-0 mt-2 text-[12px] text-red">{error}</p>}
+
+      {open && summary && (
+        <pre className="mt-2 max-h-[220px] overflow-auto whitespace-pre-wrap break-all rounded-control bg-ground p-2 font-mono text-[11px]">
+          {summary.join('\n')}
+        </pre>
+      )}
+
+      <details className="mt-2">
+        <summary className="cursor-pointer text-[12px] font-bold text-action">
+          ตรวจชุดหลักฐานที่ได้รับมา
+        </summary>
+        <textarea
+          rows={4}
+          value={pasted}
+          onChange={(e) => setPasted(e.target.value)}
+          placeholder='วาง JSON ของชุดหลักฐานที่นี่'
+          className="mt-2 w-full resize-y rounded-control border border-line bg-card px-2 py-1.5 font-mono text-[11px] focus:border-action focus:outline-none"
+        />
+        <button
+          type="button"
+          onClick={() => void verifyPasted()}
+          disabled={!pasted.trim()}
+          className="mt-2 w-full cursor-pointer rounded-control bg-action py-2 text-[12.5px] font-bold text-white disabled:opacity-50"
+        >
+          ตรวจสอบ
+        </button>
+        {checkResult && (
+          <p className={`mb-0 mt-2 text-[12px] ${checkResult.startsWith('ผ่าน') ? 'text-green' : 'text-red'}`}>
+            {checkResult}
+          </p>
+        )}
+        <p className="mb-0 mt-2 text-[11px] text-ink-3">
+          ตรวจได้แม้ไฟล์ถูกส่งต่อ: ลายเซ็นครอบเนื้อหา ถ้ามีการแก้ไขแม้แต่ฟิลด์เดียวจะไม่ผ่าน
+        </p>
+      </details>
+
+      {bundle != null && (
+        <p className="mb-0 mt-2 text-[11px] text-ink-3">
+          ชุดหลักฐานเก็บ <b>ค่าแฮช</b> ของข้อมูลที่กรอก ไม่เก็บตัวค่า — ส่งต่อได้โดยไม่กลายเป็นรายการรหัสผ่าน
+        </p>
+      )}
+    </div>
+  );
 }
