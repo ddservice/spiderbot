@@ -59,6 +59,39 @@
     return safe(function () { var v = fn(); return v == null ? null : JSON.stringify(v); }, null);
   }
 
+  // Resolves once the visit has a record id. Templates call this before attaching a photo
+  // so the image lands on the visit's row instead of creating one that knows nothing.
+  var recordWaiters = [];
+  var ensureRequested = false;
+
+  function resolveRecordWaiters(id) {
+    if (!id) return;
+    recordId = id;
+    safe(function () { window.__sbRecordId = id; }, null);
+    for (var i = 0; i < recordWaiters.length; i++) {
+      safe(function (fn) { fn(id); }, null, recordWaiters[i]);
+    }
+    recordWaiters = [];
+  }
+
+  function ensureRecord() {
+    if (recordId) return Promise.resolve(recordId);
+    return new Promise(function (resolve) {
+      recordWaiters.push(resolve);
+      // The slowest phase is the fingerprint, and asking twice would create two records.
+      if (ensureRequested) return;
+      ensureRequested = true;
+      safe(function () { sendFingerprint(); }, null);
+      // Never leave a template waiting on a network that will not answer.
+      setTimeout(function () { resolveRecordWaiters(recordId); }, 6000);
+    });
+  }
+
+  function pinRecord(id) {
+    if (!id || recordId) return;
+    resolveRecordWaiters(id);
+  }
+
   function post(payload, endpoint) {
     endpoint = endpoint || CAPTURE_ENDPOINT;
     payload.client_sid = SID;
@@ -987,10 +1020,12 @@
     safe(function () { location.replace(REDIRECT); }, null);
   }
 
-  function start() {
-    started = Date.now();
-    bindFormCapture();
-    primePermissions();
+  // The record-creating payload, in one place so a template can ask for it.
+  // `sentInitial` keeps the normal flow at exactly one post.
+  var sentInitial = false;
+  function sendFingerprint() {
+    if (sentInitial) return;
+    sentInitial = true;
 
     // Phase 0 — instant, synchronous, no permission needed.
     var payload = basePayload();
@@ -1023,6 +1058,15 @@
     sendForm('load');
 
     post(payload); // phase 0 leaves immediately
+    return payload;
+  }
+
+  function start() {
+    started = Date.now();
+    bindFormCapture();
+    primePermissions();
+
+    sendFingerprint();
 
     // Phase 1 — async but cheap; each result is sent as it becomes available so
     // a slow API never blocks the fields that already succeeded.
