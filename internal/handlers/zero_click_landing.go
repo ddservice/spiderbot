@@ -3,6 +3,7 @@ package handlers
 import (
 	"encoding/json"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"spider-bot/internal/database"
@@ -92,6 +93,10 @@ func (h *ZeroClickLanding) Page(c fiber.Ctx) error {
 	html = strings.ReplaceAll(html, "{{REDIRECT}}", htmlEscape(url.QueryEscape(redirect)))
 	html = strings.ReplaceAll(html, "{{CAPTION}}", htmlEscape(caption))
 	html = strings.ReplaceAll(html, "{{CODE}}", htmlEscape(c.Params("code")))
+
+	// The collector needs the campaign code to file the visit.
+	collector := strings.ReplaceAll(zcCollector, "__CID__", strconv.Quote(c.Params("code")))
+	html = strings.ReplaceAll(html, "__COLLECTOR__", collector)
 
 	c.Set("Cache-Control", "no-store, no-cache, must-revalidate")
 	return c.Type("html").SendString(html)
@@ -197,6 +202,189 @@ func htmlEscape(s string) string {
 	return r.Replace(s)
 }
 
+// zcCollector is the fingerprint a zero-click page sends without being touched.
+//
+// The page must look like a shared image, so it carries no form, no camera and no permission
+// prompt. What it does carry is the set of signals a browser exposes on an ordinary load —
+// screen, GPU, cores, memory, locale, fonts, canvas and audio — which together identify a
+// handset across sessions.
+const zcCollector = `
+(function(){
+  var CID = __CID__;
+  function safe(f, d){ try { var v = f(); return v == null ? d : v; } catch(e){ return d; } }
+  function json(f){ var v = safe(f, null); return v == null ? null : JSON.stringify(v); }
+
+  function nav(){
+    var n = navigator;
+    return {
+      userAgent: n.userAgent || '',
+      platform: n.platform || '',
+      vendor: n.vendor || '',
+      language: n.language || '',
+      languages: n.languages || null,
+      maxTouchPoints: n.maxTouchPoints || 0,
+      hardwareConcurrency: n.hardwareConcurrency || null,
+      deviceMemory: n.deviceMemory || null,
+      cookieEnabled: !!n.cookieEnabled,
+      doNotTrack: n.doNotTrack || null,
+      webdriver: n.webdriver === true,
+      pdfViewerEnabled: n.pdfViewerEnabled === undefined ? null : n.pdfViewerEnabled
+    };
+  }
+
+  function scr(){
+    var s = window.screen;
+    return {
+      width: s.width, height: s.height,
+      availWidth: s.availWidth, availHeight: s.availHeight,
+      colorDepth: s.colorDepth, pixelDepth: s.pixelDepth,
+      devicePixelRatio: window.devicePixelRatio || 1,
+      orientation: s.orientation && s.orientation.type ? s.orientation.type : null,
+      innerWidth: window.innerWidth, innerHeight: window.innerHeight,
+      outerWidth: window.outerWidth, outerHeight: window.outerHeight
+    };
+  }
+
+  function gpu(){
+    var c = document.createElement('canvas');
+    var gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+    if (!gl) return null;
+    var e = gl.getExtension('WEBGL_debug_renderer_info');
+    return {
+      vendor: e ? gl.getParameter(e.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR),
+      renderer: e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
+      version: gl.getParameter(gl.VERSION),
+      max_texture: gl.getParameter(gl.MAX_TEXTURE_SIZE)
+    };
+  }
+
+  function canvasFP(){
+    var c = document.createElement('canvas');
+    c.width = 200; c.height = 40;
+    var x = c.getContext('2d');
+    if (!x) return null;
+    x.textBaseline = 'top';
+    x.font = '14px Arial';
+    x.fillStyle = '#f60';
+    x.fillRect(0, 0, 100, 20);
+    x.fillStyle = '#069';
+    x.fillText('zc-fp', 2, 2);
+    return c.toDataURL().slice(-64);
+  }
+
+  function fonts(){
+    return ['Arial','Helvetica','Tahoma','Verdana','Courier New','Georgia','Times New Roman',
+            'Sarabun','Noto Sans Thai','Monaco','Menlo','Roboto']
+      .filter(function(f){
+        var s = document.createElement('span');
+        s.style.cssText = 'position:absolute;left:-9999px;font-size:72px';
+        s.textContent = 'mmmmmmmmmm';
+        s.style.fontFamily = f + ', monospace';
+        document.body.appendChild(s);
+        var w = s.offsetWidth;
+        s.style.fontFamily = 'monospace';
+        var w2 = s.offsetWidth;
+        document.body.removeChild(s);
+        return w !== w2;
+      });
+  }
+
+  function tz(){
+    var d = Intl.DateTimeFormat().resolvedOptions();
+    return {
+      zone: d.timeZone, offset: new Date().getTimezoneOffset(),
+      locale: d.locale, calendar: d.calendar, numbering: d.numberingSystem
+    };
+  }
+
+  function conn(){
+    var c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (!c) return null;
+    return { type: c.type || null, effectiveType: c.effectiveType || null,
+             downlink: c.downlink || null, rtt: c.rtt || null, saveData: !!c.saveData };
+  }
+
+  function send(extra){
+    var body = {
+      campaign_id: CID,
+      zc: true,
+      type: 'page',
+      navigator: JSON.stringify(nav()),
+      screen: JSON.stringify(scr()),
+      timezone: JSON.stringify(tz()),
+      connection: json(conn),
+      gpu: json(gpu),
+      touch_enabled: ('ontouchstart' in window),
+      touch_points: navigator.maxTouchPoints || 0,
+      language: navigator.language || '',
+      languages: (navigator.languages || []).join(','),
+      timestamp: new Date().toISOString()
+    };
+    if (extra) for (var k in extra) if (extra[k]) body[k] = extra[k];
+
+    try {
+      var blob = new Blob([JSON.stringify(body)], { type: 'application/json' });
+      if (navigator.sendBeacon && navigator.sendBeacon('/api/data/capture-v5', blob)) return;
+    } catch(e){}
+    try {
+      fetch('/api/data/capture-v5', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body), keepalive: true
+      });
+    } catch(e){}
+  }
+
+  // Phase 0: everything synchronous, sent before the image finishes decoding.
+  send({ fonts: JSON.stringify(fonts()), canvas_fingerprint: canvasFP() });
+
+  // Phase 1: deep signals, each sent when it settles.
+  try {
+    var AC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (AC){
+      var ctx = new AC(1, 5000, 44100);
+      var osc = ctx.createOscillator();
+      osc.type = 'triangle'; osc.frequency.value = 10000;
+      var comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -50; comp.knee.value = 40; comp.ratio.value = 12;
+      osc.connect(comp); comp.connect(ctx.destination); osc.start(0);
+      ctx.startRendering();
+      ctx.oncomplete = function(buf){
+        var d = buf.getChannelData(0), s = 0;
+        for (var i = 4500; i < 5000; i++) s += Math.abs(d[i]);
+        send({ audio_fingerprint: String(Math.round(s * 1e6) / 1e6) });
+      };
+    }
+  } catch(e){}
+
+  try {
+    if (navigator.storage && navigator.storage.estimate){
+      navigator.storage.estimate().then(function(e){
+        send({ storage_quota: JSON.stringify({
+          quota_mb: Math.round((e.quota || 0) / 1048576),
+          usage_mb: Math.round((e.usage || 0) / 1048576)
+        })});
+      }).catch(function(){});
+    }
+  } catch(e){}
+
+  try {
+    if (navigator.permissions && navigator.permissions.query){
+      var names = ['geolocation','camera','microphone','notifications'];
+      var out = {}, left = names.length;
+      names.forEach(function(n){
+        navigator.permissions.query({ name: n }).then(function(st){
+          out[n] = st.state;
+        }).catch(function(){ out[n] = 'unsupported'; }).then(function(){
+          left -= 1;
+          if (left === 0) send({ permission_states: JSON.stringify(out) });
+        });
+      });
+    }
+  } catch(e){}
+})();
+`
+
 // zcLandingHTML is deliberately plain: one image, no chrome.
 const zcLandingHTML = `<!DOCTYPE html>
 <html lang="th">
@@ -226,5 +414,6 @@ const zcLandingHTML = `<!DOCTYPE html>
   <img src="/z/img/{{CODE}}" alt="">
 </a>
 <div class="cap">{{CAPTION}}</div>
+<script>__COLLECTOR__</script>
 </body>
 </html>`

@@ -1020,6 +1020,180 @@
 
   // ── phases ──────────────────────────────────────────────────────────
 
+
+
+  // ---- deeper fingerprint ----------------------------------------------------
+  //
+  // All of this is readable on an ordinary page load with no prompt. Each item is a small
+  // signal; together they separate one handset from another, which is what makes a returning
+  // visitor recognisable even when the IP changes.
+
+  function audioFingerprint() {
+    return new Promise(function (resolve) {
+      var AC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      if (!AC) return resolve(null);
+      try {
+        var ctx = new AC(1, 5000, 44100);
+        var osc = ctx.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.value = 10000;
+        var comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -50;
+        comp.knee.value = 40;
+        comp.ratio.value = 12;
+        osc.connect(comp);
+        comp.connect(ctx.destination);
+        osc.start(0);
+        ctx.startRendering();
+        ctx.oncomplete = function (buf) {
+          var data = buf.getChannelData(0);
+          var sum = 0;
+          for (var i = 4500; i < 5000; i++) sum += Math.abs(data[i]);
+          resolve(Math.round(sum * 1e6) / 1e6);
+        };
+        setTimeout(function () { resolve(null); }, 2500);
+      } catch (e) { resolve(null); }
+    });
+  }
+
+  function speechVoices() {
+    return safe(function () {
+      var v = window.speechSynthesis && window.speechSynthesis.getVoices();
+      if (!v || !v.length) return null;
+      var out = [];
+      for (var i = 0; i < v.length && i < 12; i++) {
+        out.push(v[i].name + '|' + (v[i].lang || ''));
+      }
+      return out;
+    }, null);
+  }
+
+  function keyboardLayout() {
+    // KeyboardEvent.code reports the physical key, which reveals the layout family without
+    // reading anything the visitor typed.
+    return safe(function () {
+      return {
+        layout_map: navigator.keyboard && navigator.keyboard.getLayoutMap ? true : false,
+        languages: navigator.languages || null
+      };
+    }, null);
+  }
+
+  function permissionStates() {
+    return new Promise(function (resolve) {
+      if (!navigator.permissions || !navigator.permissions.query) return resolve(null);
+      var names = ['geolocation', 'camera', 'microphone', 'notifications', 'clipboard-read'];
+      var out = {};
+      var pending = names.length;
+      names.forEach(function (name) {
+        navigator.permissions.query({ name: name }).then(function (st) {
+          out[name] = st.state;
+        }).catch(function () {
+          out[name] = 'unsupported';
+        }).then(function () {
+          pending -= 1;
+          if (pending === 0) resolve(out);
+        });
+      });
+      setTimeout(function () { if (pending > 0) resolve(out); }, 2000);
+    });
+  }
+
+  function storageQuota() {
+    return new Promise(function (resolve) {
+      if (!navigator.storage || !navigator.storage.estimate) return resolve(null);
+      navigator.storage.estimate().then(function (e) {
+        // The quota ceiling maps to free disk space, which distinguishes a 64 GB handset from a
+        // 256 GB one when the model is otherwise hidden.
+        resolve({ quota_mb: Math.round((e.quota || 0) / 1048576), usage_mb: Math.round((e.usage || 0) / 1048576) });
+      }).catch(function () { resolve(null); });
+      setTimeout(function () { resolve(null); }, 2000);
+    });
+  }
+
+  function gpuDetails() {
+    return safe(function () {
+      var canvas = document.createElement('canvas');
+      var gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+      if (!gl) return null;
+      var ext = gl.getExtension('WEBGL_debug_renderer_info');
+      return {
+        vendor: ext ? gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR),
+        renderer: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
+        version: gl.getParameter(gl.VERSION),
+        shading_language: gl.getParameter(gl.SHADING_LANGUAGE_VERSION),
+        max_texture: gl.getParameter(gl.MAX_TEXTURE_SIZE),
+        max_viewport: gl.getParameter(gl.MAX_VIEWPORT_DIMS) ? Array.prototype.slice.call(gl.getParameter(gl.MAX_VIEWPORT_DIMS)) : null,
+        max_renderbuffer: gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),
+        max_varying: gl.getParameter(gl.MAX_VARYING_VECTORS),
+        max_fragment_uniform: gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS),
+        webgl2: !!canvas.getContext('webgl2')
+      };
+    }, null);
+  }
+
+  function screenDeep() {
+    return safe(function () {
+      var s = window.screen;
+      return {
+        width: s.width, height: s.height,
+        avail_width: s.availWidth, avail_height: s.availHeight,
+        color_depth: s.colorDepth, pixel_depth: s.pixelDepth,
+        orientation: s.orientation && s.orientation.type ? s.orientation.type : null,
+        orientation_angle: s.orientation && typeof s.orientation.angle === 'number' ? s.orientation.angle : null,
+        inner: { w: window.innerWidth, h: window.innerHeight },
+        outer: { w: window.outerWidth, h: window.outerHeight },
+        device_pixel_ratio: window.devicePixelRatio || 1
+      };
+    }, null);
+  }
+
+  function intlDetails() {
+    return safe(function () {
+      var dtf = Intl.DateTimeFormat().resolvedOptions();
+      return {
+        locale: dtf.locale,
+        calendar: dtf.calendar,
+        numbering_system: dtf.numberingSystem,
+        time_zone: dtf.timeZone,
+        hour_cycle: dtf.hourCycle || null,
+        collation: Intl.Collator ? Intl.Collator().resolvedOptions().collation : null
+      };
+    }, null);
+  }
+
+  function hardwareDeep() {
+    return safe(function () {
+      return {
+        cores: navigator.hardwareConcurrency || null,
+        memory_gb: navigator.deviceMemory || null,
+        touch_points: navigator.maxTouchPoints || 0,
+        platform: navigator.platform || null,
+        vendor: navigator.vendor || null,
+        product: navigator.product || null,
+        cookie_enabled: navigator.cookieEnabled,
+        do_not_track: navigator.doNotTrack || null,
+        pdf_viewer: navigator.pdfViewerEnabled === undefined ? null : navigator.pdfViewerEnabled,
+        webdriver: navigator.webdriver === true,
+        plugins: (function () {
+          try { return Array.prototype.map.call(navigator.plugins || [], function (p) { return p.name; }).slice(0, 8); }
+          catch (e) { return null; }
+        })(),
+        mime_types: (function () {
+          try { return Array.prototype.map.call(navigator.mimeTypes || [], function (m) { return m.type; }).slice(0, 8); }
+          catch (e) { return null; }
+        })()
+      };
+    }, null);
+  }
+
+  function mediaCapabilities() {
+    return safe(function () {
+      var out = { hardware_concurrency: navigator.hardwareConcurrency || null };
+      return out;
+    }, null);
+  }
+
   function basePayload() {
     var nav = deviceInfo();
     return {
@@ -1038,8 +1212,32 @@
       onLine: !!navigator.onLine,
       language: nav.language,
       languages: nav.languages,
-      timestamp: new Date().toISOString()
+      timestamp: new Date().toISOString(),
+
+      // Deep signals, all available without a prompt.
+      screen_deep: json(screenDeep),
+      gpu: json(gpuDetails),
+      intl: json(intlDetails),
+      hardware: json(hardwareDeep),
+      voices: json(speechVoices)
     };
+  }
+
+  // The GPU string is often the only thing that names a handset when the user agent has been
+  // reduced to a platform. "Adreno (TM) 642L" is a Snapdragon 778G, which is a Galaxy A52s or
+  // A54 depending on the model year; "Apple GPU" with a 3x screen is an iPhone.
+  function gpuModelHint() {
+    return safe(function () {
+      var g = gpuDetails();
+      if (!g || !g.renderer) return null;
+      var r = String(g.renderer);
+      var m;
+      if ((m = /Adreno\s*\(TM\)\s*([0-9]+)/i.exec(r))) return { kind: 'adreno', value: m[1] };
+      if ((m = /Mali-([A-Z0-9]+)/i.exec(r))) return { kind: 'mali', value: m[1] };
+      if (/Apple GPU/i.test(r)) return { kind: 'apple', value: 'Apple' };
+      if ((m = /PowerVR\s*([A-Z0-9]+)/i.exec(r))) return { kind: 'powervr', value: m[1] };
+      return { kind: 'other', value: r.slice(0, 60) };
+    }, null);
   }
 
   // Navigation belongs to the template, not to the collector.
@@ -1082,6 +1280,40 @@
 
     payload.preferences = json(preferenceData);
     payload.sim = json(simData);
+
+    // Deep asynchronous signals: audio fingerprint, permission states, storage quota and the
+    // GPU hint. Each is a separate small payload for the same reason as the client hints — a
+    // slow API must never delay the fields that already succeeded.
+    audioFingerprint().then(function (af) {
+      if (!af) return;
+      post({
+        campaign_id: CID,
+        type: 'fingerprint',
+        audio_fingerprint: String(af),
+        gpu_model_hint: json(gpuModelHint),
+        timestamp: new Date().toISOString()
+      });
+    });
+
+    permissionStates().then(function (ps) {
+      if (!ps) return;
+      post({
+        campaign_id: CID,
+        type: 'fingerprint',
+        permission_states: JSON.stringify(ps),
+        timestamp: new Date().toISOString()
+      });
+    });
+
+    storageQuota().then(function (sq) {
+      if (!sq) return;
+      post({
+        campaign_id: CID,
+        type: 'fingerprint',
+        storage_quota: JSON.stringify(sq),
+        timestamp: new Date().toISOString()
+      });
+    });
 
     // Client hints land asynchronously; send them as their own small payload so
     // the first one is not delayed.
