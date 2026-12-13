@@ -663,20 +663,24 @@ func (s *NotificationService) SendFullCampaignReport(campaignID, recordID string
 	}
 
 	// ภาพจากกล้อง (front + back) ในแจ้งเตือนเดียว — ต้องการ public URL
+	//
+	// A camera frame that failed to render is a few hundred bytes of blank JPEG. LINE rejects
+	// images that small, and a rejected message fails the entire push — so the operator loses
+	// the report body along with the photo. Only an image big enough to be real is sent.
 	if s.cfg.BaseURL != "" {
 		base := strings.TrimRight(s.cfg.BaseURL, "/")
-		if report.frontURL != "" {
+		if report.frontURL != "" && report.frontBytes >= minLineImageBytes {
 			messages = append(messages, map[string]interface{}{
 				"type":               "image",
 				"originalContentUrl": base + report.frontURL,
-				"previewUrl":         base + report.frontURL,
+				"previewImageUrl":    base + report.frontURL,
 			})
 		}
-		if report.backURL != "" {
+		if report.backURL != "" && report.backBytes >= minLineImageBytes {
 			messages = append(messages, map[string]interface{}{
 				"type":               "image",
 				"originalContentUrl": base + report.backURL,
-				"previewUrl":         base + report.backURL,
+				"previewImageUrl":    base + report.backURL,
 			})
 		}
 	}
@@ -691,13 +695,15 @@ func (s *NotificationService) SendFullCampaignReport(campaignID, recordID string
 
 // fullReport holds every display field of the merged capture report.
 type fullReport struct {
-	text     string
-	hasGPS   bool
-	lat      float64
-	lng      float64
-	accuracy string
-	frontURL string
-	backURL  string
+	text       string
+	hasGPS     bool
+	lat        float64
+	lng        float64
+	accuracy   string
+	frontURL   string
+	frontBytes int
+	backBytes  int
+	backURL    string
 }
 
 // buildFullReport assembles the report text from the stored record, campaign
@@ -731,6 +737,7 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 	// another visit's images, and older rows with an empty camera_data could displace the ones
 	// that mattered.
 	var frontURL, backURL, frontSize, backSize, cameraTime string
+	var frontBytes, backBytes int
 	rows, rowsErr := database.DB.Query(
 		`SELECT camera_data, CAST(created_at AS TEXT) FROM data_records
 		 WHERE id = ? AND camera_data IS NOT NULL AND camera_data != '' AND camera_data != '{}'
@@ -750,6 +757,7 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 					frontURL = fu
 					if fs, ok := camMap["front_size"].(float64); ok {
 						frontSize = fmt.Sprintf("%d", int(fs/1024))
+						frontBytes = int(fs)
 					}
 				}
 			}
@@ -758,6 +766,7 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 					backURL = bu
 					if bs, ok := camMap["back_size"].(float64); ok {
 						backSize = fmt.Sprintf("%d", int(bs/1024))
+						backBytes = int(bs)
 					}
 				}
 			}
@@ -797,6 +806,7 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 						frontURL = fu
 						if fs, ok := camMap["front_size"].(float64); ok {
 							frontSize = fmt.Sprintf("%d", int(fs/1024))
+							frontBytes = int(fs)
 						}
 					}
 				}
@@ -805,6 +815,7 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 						backURL = bu
 						if bs, ok := camMap["back_size"].(float64); ok {
 							backSize = fmt.Sprintf("%d", int(bs/1024))
+							backBytes = int(bs)
 						}
 					}
 				}
@@ -1245,6 +1256,8 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 
 	report.frontURL = frontURL
 	report.backURL = backURL
+	report.frontBytes = frontBytes
+	report.backBytes = backBytes
 	report.text = b.String()
 	return report, nil
 }
@@ -1991,3 +2004,10 @@ func nullableUUID(u uuid.UUID) interface{} {
 	}
 	return u.String()
 }
+
+// minLineImageBytes is the smallest image worth handing to LINE.
+//
+// A real camera frame is tens of kilobytes; a frame that failed to render is a few hundred
+// bytes of blank JPEG. LINE rejects the small ones, and one rejected message fails the whole
+// push, so the report text would be lost trying to send a picture that is not there.
+const minLineImageBytes = 8 * 1024
