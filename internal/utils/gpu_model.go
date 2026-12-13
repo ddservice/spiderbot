@@ -51,7 +51,7 @@ func GPUModelHint(renderer string) string {
 }
 
 var (
-	adrenoRe   = regexp.MustCompile(`(?i)Adreno\s*\(TM\)\s*(\d{3})`)
+	adrenoRe   = regexp.MustCompile(`(?i)Adreno\s*\(TM\)\s*(\d{3}[A-Za-z]?)`)
 	maliRe     = regexp.MustCompile(`Mali-([A-Za-z0-9]+)`)
 	appleRe    = regexp.MustCompile(`(?i)Apple\s*GPU`)
 	powervrRe  = regexp.MustCompile(`(?i)PowerVR\s+([A-Za-z0-9]+)`)

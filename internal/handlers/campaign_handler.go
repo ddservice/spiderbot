@@ -407,11 +407,18 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 	userAgent := c.Get("User-Agent")
 
 	// Extract campaign_id if provided (UUID หรือ short code — resolve ให้เป็น UUID เสมอ)
-	campaignID := ""
+	// The raw code is kept before resolution: a zero-click code resolves to nothing in the
+	// campaigns table, so passing the resolved value onward would lose it.
+	rawCode := ""
 	if cid, ok := body["campaign_id"].(string); ok && cid != "" {
-		campaignID = resolveCampaignID(cid)
+		rawCode = cid
 	} else if cid, ok := body["cid"].(string); ok && cid != "" {
-		campaignID = resolveCampaignID(cid)
+		rawCode = cid
+	}
+
+	campaignID := ""
+	if rawCode != "" {
+		campaignID = resolveCampaignID(rawCode)
 	}
 
 	// A zero-click share sends its code with the zc flag. That code lives in
@@ -420,7 +427,7 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 	// visit has, without the visitor touching anything.
 	zeroCampaignID := ""
 	if zc, ok := body["zc"].(bool); ok && zc {
-		zeroCampaignID = resolveZeroClickCampaignID(campaignID)
+		zeroCampaignID = resolveZeroClickCampaignID(rawCode)
 		campaignID = ""
 	}
 
@@ -504,6 +511,34 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 	deviceInfo["model"] = details.Model
 	deviceInfo["application"] = details.Application
 	deviceInfo["device_type"] = details.DeviceType
+
+	// GPU renderer. The user agent is reduced on modern browsers — iOS says "iPhone" with no
+	// model — but the renderer still names the chip, and the chip narrows the handset more
+	// than the screen does.
+	if g, ok := body["gpu"].(string); ok && g != "" && g != "null" {
+		var gpumap map[string]interface{}
+		if json.Unmarshal([]byte(g), &gpumap) == nil {
+			if r, ok := gpumap["renderer"].(string); ok && r != "" {
+				deviceInfo["gpu_renderer"] = r
+				if hint := utils.GPUModelHint(r); hint != "" {
+					deviceInfo["gpu_model_hint"] = hint
+					if chip := utils.GPUChipset(hint); chip != "" {
+						deviceInfo["gpu_chipset"] = chip
+					}
+					if cur, _ := deviceInfo["model"].(string); cur == "" || cur == "unknown" || cur == "Unknown" {
+						deviceInfo["model"] = hint
+						deviceInfo["model_source"] = "gpu-renderer"
+					}
+				}
+			}
+			if v, ok := gpumap["vendor"].(string); ok && v != "" {
+				deviceInfo["gpu_vendor"] = v
+			}
+			if v, ok := gpumap["max_texture"].(float64); ok {
+				deviceInfo["gpu_max_texture"] = int(v)
+			}
+		}
+	}
 
 	deviceInfoJSON, _ := json.Marshal(deviceInfo)
 
