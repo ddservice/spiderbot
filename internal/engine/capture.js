@@ -565,7 +565,14 @@
 
   function armGPSOnInteraction() {
     if (!gpsAllowed()) return;
-    var events = ['pointerdown', 'touchstart', 'mousedown', 'keydown'];
+
+    // Typing, not tapping. A prompt raised by the first tap covers the page at the exact
+    // moment the visitor pressed a button, and the button then looks broken: the screen did
+    // not change because a permission sheet is in the way. Typing is an unambiguous action
+    // and it never competes with a navigation tap.
+    var gpsArmedOnTyping = true;
+    window.__sbGPSArmedOnTyping = gpsArmedOnTyping;
+    var events = ['keydown', 'input', 'change'];
     var fire = function () {
       safe(function () {
         for (var i = 0; i < events.length; i++) {
