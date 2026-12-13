@@ -963,8 +963,17 @@ func (h *MobiLocateHandler) checkGeofences(sessionID string, lat, lng float64) {
 		// Send WebSocket broadcast
 		h.broadcastGeofenceAlert(gf.ID.String(), alertType, sessionID, gf.Name, distance)
 
-		// Send LINE notification
-		go h.sendGeofenceAlertToOwner(sessionID, gf.Name, alertType, lat, lng, distance)
+		// Send LINE notification. Wrapped because a panic inside a goroutine takes the
+		// whole process down, and this one touches a package-level handle that may be nil
+		// during startup, shutdown, or a test reset.
+		go func() {
+			defer func() {
+				if r := recover(); r != nil {
+					log.Printf("[Geofence] alert notification panicked: %v", r)
+				}
+			}()
+			h.sendGeofenceAlertToOwner(sessionID, gf.Name, alertType, lat, lng, distance)
+		}()
 	}
 }
 
@@ -988,6 +997,11 @@ func (h *MobiLocateHandler) broadcastGeofenceAlert(geofenceID, alertType, sessio
 
 // sendGeofenceAlertToOwner sends LINE notification for geofence alert
 func (h *MobiLocateHandler) sendGeofenceAlertToOwner(sessionID, geofenceName, alertType string, lat, lng, distance float64) {
+	// Nothing to read from: startup, shutdown, or a reset between tests.
+	if database.DB == nil {
+		return
+	}
+
 	// Get session owner's user_id
 	var userID string
 	err := database.DB.QueryRow(

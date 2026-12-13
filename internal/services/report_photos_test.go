@@ -37,7 +37,10 @@ func TestReportPhotosComeFromTheRecord(t *testing.T) {
 		!strings.Contains(body, "legacy") {
 		t.Error("a campaign-wide photo search is still the primary lookup")
 	}
-	if !strings.Contains(body, "_url\": \"/data%") {
+	// The pattern must tolerate both spacings: json.Marshal writes `"front_url":"/data/...`
+	// with no space, while a hand-built blob may include one. Matching only one form is what
+	// made the fallback look correct and find nothing.
+	if !strings.Contains(body, `_url":%data/photos/%`) {
 		t.Error("the fallback should only consider rows that actually carry a photo URL")
 	}
 }

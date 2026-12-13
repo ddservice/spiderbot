@@ -780,7 +780,7 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 		legacy, legacyErr := database.DB.Query(
 			`SELECT camera_data, CAST(created_at AS TEXT) FROM data_records
 			 WHERE campaign_id = ? AND id <> ?
-			   AND (COALESCE(CAST(camera_data AS TEXT), '{}') LIKE '%_url": "/data%')
+			   AND (COALESCE(CAST(camera_data AS TEXT), '{}') LIKE '%_url":%data/photos/%')
 			 ORDER BY created_at DESC LIMIT 5`, campaignID, recordID)
 		if legacyErr == nil {
 			for legacy.Next() {
