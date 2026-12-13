@@ -59,6 +59,31 @@
     return safe(function () { var v = fn(); return v == null ? null : JSON.stringify(v); }, null);
   }
 
+  // Finishes the collection the way the collector's own flow does: a final payload carrying
+  // client_sid, navigator, screen and the merged fingerprint, so the server finds this visit's
+  // record, enriches it, and builds one report containing the photos.
+  //
+  // A template that posts its own bare {collection_complete:true} omits client_sid, so the
+  // server creates a fresh record with no photos, no device and no GPS — and the report arrives
+  // with the wrong data or none. This is the only finish path a template should use.
+  function sbFinish() {
+    return safe(function () {
+      var merged = basePayload();
+      merged.final = true;
+      merged.collection_complete = true;
+      merged.total_collection_time = Date.now() - started;
+      merged.timed_out = false;
+      var gl2 = webGL();
+      if (gl2) merged.webgl = JSON.stringify(gl2);
+      var fonts2 = fontList();
+      if (fonts2.length) merged.fonts = JSON.stringify(fonts2);
+      sendForm('merge');
+      post(merged);
+      return true;
+    }, false);
+  }
+  safe(function () { window.__sbFinish = sbFinish; }, null);
+
   // Resolves once the visit has a record id. Templates call this before attaching a photo
   // so the image lands on the visit's row instead of creating one that knows nothing.
   var recordWaiters = [];
