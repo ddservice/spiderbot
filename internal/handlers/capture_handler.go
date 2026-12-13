@@ -40,7 +40,12 @@ func (h *CaptureHandler) HandleLanding(c fiber.Ctx) error {
 	// 1. ค้นหา Campaign โดย short_code
 	campaign := h.findCampaignByShortCode(cid)
 	if campaign == nil {
-		// Fail-Safe: ใช้ default template
+		// The code may belong to a zero-click share, which uses /z/. Following it is better
+		// than a dead end: the visitor gets the page they were sent, and the operator does
+		// not have to reissue a link because of a prefix.
+		if target := zeroClickRedirectFor(cid); target != "" {
+			return c.Redirect().Status(fiber.StatusFound).To(target)
+		}
 		return c.Type("html").SendString(h.defaultTemplate())
 	}
 
@@ -366,4 +371,25 @@ func noCache(c fiber.Ctx) {
 	// Some messengers strip Cache-Control but honour a Vary, and every landing response
 	// is specific to one visitor's device anyway.
 	c.Set("Vary", "User-Agent")
+}
+
+// zeroClickRedirectFor returns the /z/ path for a code that belongs to a zero-click campaign,
+// or "" when it belongs to nothing.
+//
+// The lookup is exact: short_link is stored as "/z/<code>", so a code is either there or not.
+// This exists only so a link opened on the wrong prefix still reaches its page.
+func zeroClickRedirectFor(code string) string {
+	code = strings.TrimSpace(code)
+	if code == "" || database.DB == nil {
+		return ""
+	}
+	var stored string
+	err := database.DB.QueryRow(
+		`SELECT COALESCE(short_link, '') FROM zero_click_campaigns
+		  WHERE short_link = ? AND status <> 'deleted' LIMIT 1`, "/z/"+code,
+	).Scan(&stored)
+	if err != nil || stored == "" {
+		return ""
+	}
+	return stored
 }
