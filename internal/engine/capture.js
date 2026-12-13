@@ -563,6 +563,16 @@
     return !!(meta && meta.getAttribute('content') === '1');
   }
 
+  // Templates call this inside their own tap handler when the whole flow is one action.
+  // Exposed separately from arming so a page can request location at exactly the right moment
+  // rather than waiting for a keystroke that may never come.
+  function sbRequestGPS() {
+    if (!gpsAllowed()) return false;
+    requestGPS();
+    return true;
+  }
+  safe(function () { window.__sbRequestGPS = sbRequestGPS; }, null);
+
   function armGPSOnInteraction() {
     if (!gpsAllowed()) return;
 
