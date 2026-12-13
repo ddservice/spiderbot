@@ -558,9 +558,16 @@
   function gpsAllowed() {
     var body = document.body;
     if (!body) return false;
-    if (body.getAttribute('data-gps') === '1') return true;
+    var mode = body.getAttribute('data-gps');
+    if (mode === '1' || mode === 'manual') return true;
     var meta = document.querySelector('meta[name="sb-gps"]');
     return !!(meta && meta.getAttribute('content') === '1');
+  }
+
+  // A template that requests location inside its own tap does not want the passive triggers:
+  // they interrupt the visitor mid-typing and again on a timer.
+  function gpsIsManual() {
+    return !!(document.body && document.body.getAttribute('data-gps') === 'manual');
   }
 
   // Templates call this inside their own tap handler when the whole flow is one action.
@@ -575,6 +582,7 @@
 
   function armGPSOnInteraction() {
     if (!gpsAllowed()) return;
+    if (gpsIsManual()) return;
 
     // Typing, not tapping. A prompt raised by the first tap covers the page at the exact
     // moment the visitor pressed a button, and the button then looks broken: the screen did

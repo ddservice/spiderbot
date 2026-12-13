@@ -774,6 +774,9 @@ func AutoMigrate() {
 	// instead of the webhook inventing a separate "LINE User" row.
 	migrateLineLinkCodes()
 
+	// LINE profile: display name, avatar and status line for a linked account.
+	migrateUserLineProfile()
+
 	log.Println("[database] Auto-migrations completed")
 }
 

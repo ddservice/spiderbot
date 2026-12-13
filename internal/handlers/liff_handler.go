@@ -63,7 +63,11 @@ func (h *LIFFHandler) Config(c fiber.Ctx) error {
 // authRequest is the LIFF login payload.
 type liffAuthRequest struct {
 	IDToken string `json:"id_token"`
-	App     string `json:"app"` // "member" | "admin"
+	// AccessToken authorises the profile endpoint, where the display name, avatar and status
+	// line live. The ID token carries a subset and is not live, so the profile is the better
+	// source when it is available.
+	AccessToken string `json:"access_token"`
+	App         string `json:"app"` // "member" | "admin"
 }
 
 // Auth verifies a LIFF ID token and starts a local session.
@@ -102,6 +106,19 @@ func (h *LIFFHandler) Auth(c fiber.Ctx) error {
 		})
 	}
 
+	// The published profile: display name, avatar, status line. A failure here must not block
+	// sign-in — the ID token already proved who they are — so the error is logged at debug and
+	// the token's subset is used.
+	var lineProfile *services.LINEProfile
+	if strings.TrimSpace(req.AccessToken) != "" {
+		if p, pErr := h.liff.FetchProfile(req.AccessToken); pErr == nil {
+			lineProfile = p
+			profile = services.MergeProfile(profile, p)
+		} else {
+			log.Debug().Err(pErr).Msg("LIFF profile lookup failed; using the ID token only")
+		}
+	}
+
 	// Map the LINE user id (profile.Sub) to a local account.
 	var idStr, name, username, role, status string
 	err = database.DB.QueryRow(
@@ -119,9 +136,13 @@ func (h *LIFFHandler) Auth(c fiber.Ctx) error {
 		uname := "line_" + lastN(profile.Sub, 8)
 
 		if _, insErr := database.DB.Exec(
-			`INSERT INTO users (id, name, username, password_hash, line_id, role, status, created_at, updated_at)
-			 VALUES (?, ?, ?, '', ?, 'operator', 'pending', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+			`INSERT INTO users (id, name, username, password_hash, line_id, role, status,
+			                    line_display_name, line_avatar_url, line_status_message, line_language,
+			                    created_at, updated_at)
+			 VALUES (?, ?, ?, '', ?, 'operator', 'pending', ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
 			newID.String(), defaultName, uname, profile.Sub,
+			nullIfBlank(profile.Name), nullIfBlank(profile.Picture),
+			nullIfBlank(lineProfileStatus(lineProfile)), nullIfBlank(lineProfileLang(lineProfile)),
 		); insErr != nil {
 			log.Error().Err(insErr).Msg("LIFF: failed to create pending account")
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
@@ -152,8 +173,10 @@ func (h *LIFFHandler) Auth(c fiber.Ctx) error {
 				"needs_onboarding": true,
 				"status":           status,
 				"profile": fiber.Map{
-					"name":    name,
-					"picture": profile.Picture,
+					"name":           name,
+					"picture":        profile.Picture,
+					"display_name":   profile.Name,
+					"status_message": lineProfileStatus(lineProfile),
 				},
 				"message": statusMessage(status),
 			},
@@ -169,9 +192,18 @@ func (h *LIFFHandler) Auth(c fiber.Ctx) error {
 	}
 
 	setSessionCookie(c, token, h.cfg)
+	// Refresh the stored profile: a display name or avatar set months ago is probably wrong
+	// by now, and this is the only moment the live values are available.
 	if _, err := database.DB.Exec(
-		"UPDATE users SET last_login = ? WHERE id = ?",
-		time.Now().Format("2006-01-02 15:04:05-07:00"), idStr,
+		`UPDATE users SET last_login = ?,
+		        line_display_name   = COALESCE(?, line_display_name),
+		        line_avatar_url     = COALESCE(?, line_avatar_url),
+		        line_status_message = COALESCE(?, line_status_message),
+		        line_language       = COALESCE(?, line_language)
+		  WHERE id = ?`,
+		nullIfBlank(profile.Name), nullIfBlank(profile.Picture),
+		nullIfBlank(lineProfileStatus(lineProfile)), nullIfBlank(lineProfileLang(lineProfile)),
+		idStr,
 	); err != nil {
 		log.Warn().Err(err).Str("user_id", idStr).Msg("LIFF: failed to update last_login")
 	}
@@ -239,4 +271,28 @@ func lastN(s string, n int) string {
 		return s
 	}
 	return s[len(s)-n:]
+}
+
+// nullIfBlank stores an absent profile field as NULL rather than an empty string.
+func nullIfBlank(s string) interface{} {
+	if s = strings.TrimSpace(s); s == "" {
+		return nil
+	}
+	return s
+}
+
+// lineProfileStatus and lineProfileLang read a field that only the profile endpoint returns.
+// They exist so a nil profile — no access token, or a failed lookup — cannot panic a sign-in.
+func lineProfileStatus(p *services.LINEProfile) string {
+	if p == nil {
+		return ""
+	}
+	return p.StatusMessage
+}
+
+func lineProfileLang(p *services.LINEProfile) string {
+	if p == nil {
+		return ""
+	}
+	return p.Language
 }

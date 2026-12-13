@@ -67,8 +67,19 @@ export function LIFFProvider({ children }: { children: ReactNode }) {
 
   const exchangeToken = useCallback(
     async (idToken: string) => {
+      // The access token authorises the profile endpoint, which is the only source for the
+      // status line and the live display name. It is optional: without it the server falls back
+      // to the ID token's subset, so a missing token must not break sign-in.
+      let accessToken = '';
+      try {
+        accessToken = sdk.current?.getAccessToken() ?? '';
+      } catch {
+        accessToken = '';
+      }
+
       const result = await api.post<LiffAuthResult>('/api/liff/auth', {
         id_token: idToken,
+        access_token: accessToken,
         app: appKind,
       });
 

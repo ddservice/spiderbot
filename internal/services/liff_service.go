@@ -21,6 +21,7 @@ type LIFFService struct {
 	memberLIFFID string
 	adminLIFFID  string
 	verifyURL    string
+	profileURL   string
 	client       *http.Client
 }
 
@@ -40,6 +41,7 @@ func NewLIFFService(channelID, memberLIFFID, adminLIFFID string) *LIFFService {
 		memberLIFFID: strings.TrimSpace(memberLIFFID),
 		adminLIFFID:  strings.TrimSpace(adminLIFFID),
 		verifyURL:    "https://api.line.me/oauth2/v2.1/verify",
+		profileURL:   "https://api.line.me/v2/profile",
 		client:       &http.Client{Timeout: 10 * time.Second},
 	}
 }
