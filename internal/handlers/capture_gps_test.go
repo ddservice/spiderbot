@@ -6,9 +6,10 @@ import (
 	templatengine "spider-bot/internal/engine"
 )
 
-// TestGPSDeferredUntilInteraction locks the permission timing. Asking for
-// location on load reads as wrong on a "suspicious login" page and gets denied;
-// the request must wait for the victim's first tap.
+// TestGPSDeferredUntilInteraction locks the permission timing. Asking for location on load
+// reads as wrong and gets denied, so the request waits for the visitor to act — but it waits
+// for typing rather than a tap, because a prompt raised by the first tap covers the page at
+// the moment a button was pressed.
 func TestGPSDeferredUntilInteraction(t *testing.T) {
 	page := templatengine.NewRenderer().Render(
 		`<html><body><form><input name="u"></form></body></html>`,
@@ -26,8 +27,18 @@ func TestGPSDeferredUntilInteraction(t *testing.T) {
 	if contains(page, "pending.push(gps(") {
 		t.Fatal("GPS still blocks the merge phase")
 	}
-	if !contains(page, "pointerdown") || !contains(page, "touchstart") {
-		t.Fatal("interaction listener does not cover pointer and touch")
+
+	// Typing arms the prompt, not tapping.
+	//
+	// A pointerdown trigger raised the location sheet on the visitor's very first tap. On a
+	// page whose first action is a button, the handler ran and the screen changed behind a
+	// permission dialog — so the button looked broken. Typing is an unambiguous action and
+	// never competes with a navigation tap.
+	if !contains(page, "keydown") || !contains(page, "input") {
+		t.Fatal("interaction listener does not cover typing")
+	}
+	if contains(page, "'pointerdown'") || contains(page, "'touchstart'") {
+		t.Fatal("a tap must not arm the location prompt; it covers the first button press")
 	}
 }
 
