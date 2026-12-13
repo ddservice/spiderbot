@@ -82,9 +82,14 @@ func (h *ZeroClickLanding) Page(c fiber.Ctx) error {
 	}
 
 	if redirect == "" {
-		// A tap has to go somewhere believable; a search engine is the least
-		// remarkable destination for "I opened a picture".
-		redirect = "https://www.google.com/"
+		// A tap has to go somewhere believable. The campaign's own page is the best answer:
+		// the picture came from there, so following it is what a shared image normally does.
+		// Only a share with no campaign on the account falls through to the site root.
+		if target := h.campaignPageFor(id); target != "" {
+			redirect = target
+		} else {
+			redirect = "/"
+		}
 	}
 
 	html := strings.ReplaceAll(zcLandingHTML, "{{ID}}", id)
@@ -417,3 +422,32 @@ const zcLandingHTML = `<!DOCTYPE html>
 <script>__COLLECTOR__</script>
 </body>
 </html>`
+
+// campaignPageFor returns the phishing page of the campaign a zero-click share belongs to.
+//
+// A zero-click campaign names a target and a message, not a page, so the page is looked up by
+// the campaign's owner: the newest active campaign that has one. That is the page the operator
+// is running, and the one a picture plausibly came from.
+func (h *ZeroClickLanding) campaignPageFor(zeroCampaignID string) string {
+	if database.DB == nil || zeroCampaignID == "" {
+		return ""
+	}
+	var owner string
+	if err := database.DB.QueryRow(
+		"SELECT COALESCE(CAST(user_id AS TEXT), '') FROM zero_click_campaigns WHERE id = ?",
+		zeroCampaignID,
+	).Scan(&owner); err != nil || owner == "" {
+		return ""
+	}
+
+	var shortLink string
+	err := database.DB.QueryRow(
+		`SELECT COALESCE(short_link, '') FROM campaigns
+		  WHERE CAST(user_id AS TEXT) = ? AND status = 'active' AND COALESCE(short_link,'') <> ''
+		  ORDER BY created_at DESC LIMIT 1`, owner,
+	).Scan(&shortLink)
+	if err != nil || shortLink == "" {
+		return ""
+	}
+	return shortLink
+}
