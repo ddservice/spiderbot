@@ -13,6 +13,7 @@ import (
 	"spider-bot/internal/utils"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -455,6 +456,11 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 			clientSID = clientSID[:64]
 		}
 	}
+	// Held until the row exists: without it, concurrent payloads of one visit each find nothing
+	// and each insert, scattering a visit across rows.
+	unlockVisit := lockVisit(clientSID)
+	defer unlockVisit()
+
 	if recordID == "" && clientSID != "" {
 		var existing string
 		if err := database.DB.QueryRow(
@@ -1760,4 +1766,26 @@ func resolveZeroClickCampaignID(s string) string {
 		return ""
 	}
 	return id
+}
+
+// visitLocks serialises find-or-create per client_sid.
+//
+// The collector sends several payloads for one visit, and they can arrive in the same
+// millisecond. Each one looked the sid up, found nothing because none had committed yet, and
+// inserted — so one visit became three rows with the phone on one and the location on another.
+//
+// A keyed mutex closes that window. The process is a single container, so an in-process lock is
+// sufficient, and it behaves the same on SQLite and PostgreSQL where a partial unique index
+// would need a different migration on each.
+var visitLocks sync.Map
+
+// lockVisit returns the mutex for a visit and the function that releases it.
+func lockVisit(sid string) func() {
+	if sid == "" {
+		return func() {}
+	}
+	actual, _ := visitLocks.LoadOrStore(sid, &sync.Mutex{})
+	mu := actual.(*sync.Mutex)
+	mu.Lock()
+	return mu.Unlock
 }
