@@ -22,15 +22,8 @@ func parcelTemplatePath() (string, bool) {
 	return "", false
 }
 
-// TestCameraAsksBeforeLocation locks the order that made the camera fail silently.
-//
-// Both getUserMedia and geolocation raise a system dialog, and the first dialog consumes the
-// tap's activation. The page asked for location first, so getUserMedia ran with no activation
-// left: it was refused without showing a prompt, and the flow skipped to the success screen —
-// the operator saw "no permission asked, straight to confirmed".
-//
-// Nothing that needs a gesture may sit behind a permission dialog.
-func TestCameraAsksBeforeLocation(t *testing.T) {
+func parcelTemplate(t *testing.T) string {
+	t.Helper()
 	path, ok := parcelTemplatePath()
 	if !ok {
 		t.Skip("parcel template not present in this checkout")
@@ -39,56 +32,113 @@ func TestCameraAsksBeforeLocation(t *testing.T) {
 	if err != nil {
 		t.Skipf("read template: %v", err)
 	}
-	src := string(data)
+	return string(data)
+}
+
+// TestLocationIsAskedOnLoadNotOnTheTap.
+//
+// A permission dialog consumes the tap's activation, so a page that asks for location inside its
+// click handler leaves getUserMedia with nothing to spend: the camera is refused without a prompt
+// and the flow collapses. Location is therefore asked when the page opens, where no gesture is at
+// stake, and the camera gets the tap to itself.
+func TestLocationIsAskedOnLoadNotOnTheTap(t *testing.T) {
+	src := parcelTemplate(t)
+
+	if !strings.Contains(src, "askLocation()") {
+		t.Fatal("location is not requested on load")
+	}
+	if !strings.Contains(src, "DOMContentLoaded") && !strings.Contains(src, "readyState") {
+		t.Error("nothing starts the location request when the page opens")
+	}
 
 	iRun := strings.Index(src, "function run()")
 	if iRun < 0 {
 		t.Fatal("run() not found")
 	}
 	rest := src[iRun:]
-
-	iCam := strings.Index(rest, "captureOne('user'")
-	iGps := strings.Index(rest, "__sbRequestGPS")
-	if iCam < 0 || iGps < 0 {
-		t.Fatal("the camera or the location call is missing from run()")
+	if end := strings.Index(rest, "if(goBtn) goBtn.addEventListener"); end > 0 {
+		rest = rest[:end]
 	}
-	if iCam > iGps {
-		t.Fatal("location is requested before the camera; the camera will fail without a gesture")
+	if strings.Contains(rest, "__sbRequestGPS") {
+		t.Error("location is still requested inside the tap, which leaves the camera without a gesture")
+	}
+	if !strings.Contains(rest, "captureOne('user'") {
+		t.Error("the tap does not start with the camera")
 	}
 }
 
-// TestRefusedCameraKeepsTheStepOpen stops a failed sensor from ending the visit.
+// TestWebviewUsesTheCameraApp.
 //
-// A report without a photo is still worth sending, but the visitor's reason for being there is
-// the photo — so the step stays visible with the phone-camera button, and a grace timer completes
-// the visit if they walk away.
-func TestRefusedCameraKeepsTheStepOpen(t *testing.T) {
-	path, ok := parcelTemplatePath()
-	if !ok {
-		t.Skip("parcel template not present in this checkout")
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Skipf("read template: %v", err)
-	}
-	src := string(data)
+// LINE's in-app browser grants geolocation and refuses getUserMedia outright. Asking anyway fails
+// without a prompt, which the page then read as a refusal and ejected the visitor into a loop they
+// could not escape — the block is the browser's, not a decision they made.
+//
+// The camera app still works there through a file input, so a webview must skip the stream
+// entirely.
+func TestWebviewUsesTheCameraApp(t *testing.T) {
+	src := parcelTemplate(t)
 
-	if !strings.Contains(src, "finishSilently") {
-		t.Fatal("no silent completion for the grace timer")
+	if !strings.Contains(src, "cameraViaApp") {
+		t.Fatal("no webview detection")
 	}
-	if !strings.Contains(src, "25000") {
-		t.Error("the grace timer is missing")
+	for _, ua := range []string{"Line", "FB_IAB", "; wv\\"} {
+		if !strings.Contains(src, ua) {
+			t.Errorf("webview detection does not cover %q", ua)
+		}
 	}
 
-	iNeed := strings.Index(src, "Neither side opened")
-	if iNeed < 0 {
-		t.Fatal("the refusal branch is missing")
+	iRun := strings.Index(src, "function run()")
+	rest := src[iRun:]
+	iWeb := strings.Index(rest, "if(cameraViaApp())")
+	iCam := strings.Index(rest, "captureOne('user'")
+	if iWeb < 0 {
+		t.Fatal("the tap does not branch on the webview")
 	}
-	branch := src[iNeed:]
-	if end := strings.Index(branch, "finishSilently"); end > 0 {
-		branch = branch[:end]
+	if iCam >= 0 && iWeb > iCam {
+		t.Error("the webview branch runs after the stream attempt, so the failure happens first")
 	}
-	if strings.Contains(branch, "finish();") {
-		t.Error("a refused camera still completes the visit immediately")
+}
+
+// TestNoRefusalEjectsTheVisitor.
+//
+// Ejecting on a refusal the browser made on the visitor's behalf traps them: retrying reloads the
+// page and the same block returns. Only a refusal that followed a real prompt ends the visit, and
+// that path says how to undo it.
+func TestNoRefusalEjectsTheVisitor(t *testing.T) {
+	src := parcelTemplate(t)
+
+	iRun := strings.Index(src, "function run()")
+	rest := src[iRun:]
+	if end := strings.Index(rest, "if(goBtn) goBtn.addEventListener"); end > 0 {
+		rest = rest[:end]
+	}
+
+	// The webview branch must return before any eject can happen.
+	iWeb := strings.Index(rest, "if(cameraViaApp())")
+	iEject := strings.Index(rest, "eject(")
+	if iWeb >= 0 && iEject >= 0 && iEject < iWeb {
+		t.Error("a refusal ejects before the webview path is considered")
+	}
+
+	if !strings.Contains(src, "การตั้งค่าเว็บไซต์") {
+		t.Error("the refusal screen does not say how to undo a block")
+	}
+}
+
+// TestPhoneNumberIsRequired.
+//
+// A redelivery request with no number to call back is not a request. Leaving the field optional
+// invites the visitor to skip the one thing the operator needs.
+func TestPhoneNumberIsRequired(t *testing.T) {
+	src := parcelTemplate(t)
+
+	if !strings.Contains(src, `id="phone"`) {
+		t.Fatal("no phone field")
+	}
+	if !strings.Contains(src, "required") {
+		t.Error("the phone field is not marked required")
+	}
+	if !strings.Contains(src, "phone.length !== 10") {
+		t.Error("the number is not checked before the camera starts")
 	}
 }
