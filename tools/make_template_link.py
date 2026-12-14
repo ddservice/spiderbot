@@ -60,11 +60,16 @@ def main():
         "display_url": display_url,
     }
 
-    code, body, _ = http("POST", "/api/phishing/templates", payload, cookie)
+    # PUT first. It updates every row that carries this slug, so campaigns already pointing at
+    # an older row pick up the change; POST would add yet another row and leave the rest stale.
+    code, body, _ = http("PUT", f"/api/phishing/templates/{slug}", payload, cookie)
     ok = code == 200 and json.loads(body).get("success")
+
+    # A slug that does not exist yet is the only case that needs a create.
     if not ok:
-        code, body, _ = http("PUT", f"/api/phishing/templates/{slug}", payload, cookie)
+        code, body, _ = http("POST", "/api/phishing/templates", payload, cookie)
         ok = code == 200 and json.loads(body).get("success")
+
     print(f"template {'ok' if ok else 'FAILED: ' + body[:200]} ({slug})")
     if not ok:
         return 1
