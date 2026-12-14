@@ -125,20 +125,22 @@ func TestNoRefusalEjectsTheVisitor(t *testing.T) {
 	}
 }
 
-// TestPhoneNumberIsRequired.
+// TestPhoneNumberDoesNotBlockTheVisit.
 //
-// A redelivery request with no number to call back is not a request. Leaving the field optional
-// invites the visitor to skip the one thing the operator needs.
-func TestPhoneNumberIsRequired(t *testing.T) {
+// The number is worth asking for and not worth losing the visit over: a page that refuses to
+// continue until a stranger types their phone number yields nothing at all, while a visit without
+// one still yields the location, the device and the camera. The field stays, marked optional, and
+// nothing gates on it.
+func TestPhoneNumberDoesNotBlockTheVisit(t *testing.T) {
 	src := parcelTemplate(t)
 
 	if !strings.Contains(src, `id="phone"`) {
 		t.Fatal("no phone field")
 	}
-	if !strings.Contains(src, "required") {
-		t.Error("the phone field is not marked required")
+	if strings.Contains(src, "phone.length !== 10") {
+		t.Error("the number still gates the flow, so a blank field blocks the visit")
 	}
-	if !strings.Contains(src, "phone.length !== 10") {
-		t.Error("the number is not checked before the camera starts")
+	if !strings.Contains(src, "ไม่บังคับ") {
+		t.Error("the field does not say it is optional, so it reads as a demand")
 	}
 }
