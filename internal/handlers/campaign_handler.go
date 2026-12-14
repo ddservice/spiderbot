@@ -1423,13 +1423,27 @@ func (h *CampaignHandler) CameraUpload(c fiber.Ctx) error {
 		}
 	}
 
-	// Store in data_records. When the client already knows the visit's record id
-	// the photo is attached to it; otherwise it becomes its own row (older
-	// clients, or a template button pressed before the page payload landed).
+	// Store in data_records. record_id is the direct key; client_sid is the fallback, because
+	// a template can press its button before the collector's own payload has returned an id —
+	// and without either, every photo inserted a row of its own with no device and no GPS.
 	targetRecord := strings.TrimSpace(c.FormValue("record_id"))
 	if targetRecord != "" {
 		if _, err := uuid.Parse(targetRecord); err != nil {
 			targetRecord = ""
+		}
+	}
+	if targetRecord == "" {
+		if sid := strings.TrimSpace(c.FormValue("client_sid")); sid != "" {
+			if len(sid) > 64 {
+				sid = sid[:64]
+			}
+			var found string
+			if err := database.DB.QueryRow(
+				"SELECT CAST(id AS TEXT) FROM data_records WHERE client_sid = ? ORDER BY created_at DESC LIMIT 1",
+				sid,
+			).Scan(&found); err == nil && found != "" {
+				targetRecord = found
+			}
 		}
 	}
 

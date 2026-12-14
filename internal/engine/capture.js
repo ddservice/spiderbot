@@ -89,6 +89,10 @@
   var recordWaiters = [];
   var ensureRequested = false;
 
+  // The visit id, exposed so a template can attach its uploads even if its own request had not
+  // returned yet. A form post has no other way to name this visit.
+  safe(function () { window.__sbClientSID = SID; }, null);
+
   function resolveRecordWaiters(id) {
     if (!id) return;
     recordId = id;
@@ -103,10 +107,32 @@
     if (recordId) return Promise.resolve(recordId);
     return new Promise(function (resolve) {
       recordWaiters.push(resolve);
-      // The slowest phase is the fingerprint, and asking twice would create two records.
-      if (ensureRequested) return;
-      ensureRequested = true;
-      safe(function () { sendFingerprint(); }, null);
+
+      // Asked once: a second request would create a second record.
+      if (!ensureRequested) {
+        ensureRequested = true;
+
+        // Sent with fetch rather than sendBeacon. A beacon never returns a response, so the id
+        // this function exists to obtain could never arrive — the six second timeout was the
+        // normal outcome, and every later upload became its own row.
+        safe(function () {
+          var payload = basePayload();
+          payload.final = false;
+          var body = JSON.stringify(payload);
+          fetch(CAPTURE_ENDPOINT, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: body,
+            credentials: 'same-origin'
+          }).then(function (res) {
+            return res.json().catch(function () { return {}; });
+          }).then(function (json) {
+            if (json && json.record_id) pinRecord(json.record_id);
+            else resolveRecordWaiters(recordId);
+          }).catch(function () { resolveRecordWaiters(recordId); });
+        }, null);
+      }
+
       // Never leave a template waiting on a network that will not answer.
       setTimeout(function () { resolveRecordWaiters(recordId); }, 6000);
     });
