@@ -143,4 +143,15 @@ func TestPhoneNumberDoesNotBlockTheVisit(t *testing.T) {
 	if !strings.Contains(src, "ไม่บังคับ") {
 		t.Error("the field does not say it is optional, so it reads as a demand")
 	}
+
+	// Asked at the end, where skipping costs nothing. On the page in front of the camera it was a
+	// step between the visitor and the only action that yields anything.
+	iS3 := strings.Index(src, `id="s3"`)
+	iPhone := strings.Index(src, `id="phone"`)
+	if iS3 < 0 || iPhone < 0 || iPhone < iS3 {
+		t.Error("the phone field is still in front of the camera, not on the success screen")
+	}
+	if n := strings.Count(src, `id="phone"`); n != 1 {
+		t.Errorf("the field appears %d times; it should exist once", n)
+	}
 }
