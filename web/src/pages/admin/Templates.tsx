@@ -41,7 +41,7 @@ export function TemplatesPage() {
 
   return (
     <AdminPage
-      title="เทมเพลต"
+      title="Templates"
       subtitle="หน้าเว็บที่เหยื่อเห็นเมื่อเปิดลิงก์ แก้ไขและจัดการเวอร์ชัน"
       campaignCount={undefined}
       actions={

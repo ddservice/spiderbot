@@ -26,43 +26,43 @@ export interface NavGroup {
  */
 export const ADMIN_NAV: NavGroup[] = [
   {
-    group: 'ภาพรวม',
-    items: [{ key: 'dashboard', to: '/admin/dashboard', label: 'แดชบอร์ด', icon: Icon.Dashboard }],
+    group: 'Overview',
+    items: [{ key: 'dashboard', to: '/admin/dashboard', label: 'Dashboard', icon: Icon.Dashboard }],
   },
   {
-    group: 'ปฏิบัติการ',
+    group: 'Operations',
     items: [
-      { key: 'campaigns', to: '/admin/campaigns', label: 'แคมเปญ', icon: Icon.Campaigns, badge: 'campaigns' },
-      { key: 'templates', to: '/admin/templates', label: 'เทมเพลต', icon: Icon.Templates },
-      { key: 'template-import', to: '/admin/templates/import', label: 'สร้างจากลิงก์', icon: Icon.Media },
-      { key: 'abtest', to: '/admin/ab-test', label: 'ทดสอบ A/B', icon: Icon.ABTest },
+      { key: 'campaigns', to: '/admin/campaigns', label: 'Campaigns', icon: Icon.Campaigns, badge: 'campaigns' },
+      { key: 'templates', to: '/admin/templates', label: 'Templates', icon: Icon.Templates },
+      { key: 'template-import', to: '/admin/templates/import', label: 'Import from Link', icon: Icon.Media },
+      { key: 'abtest', to: '/admin/ab-test', label: 'A/B Testing', icon: Icon.ABTest },
       { key: 'zeroclick', to: '/admin/zero-click', label: 'Zero-Click', icon: Icon.ZeroClick },
     ],
   },
   {
-    group: 'ติดตาม',
+    group: 'Tracking',
     items: [
-      { key: 'devices', to: '/admin/devices', label: 'ติดตามอุปกรณ์', icon: Icon.Devices },
-      { key: 'hits', to: '/admin/hits', label: 'รายการที่เก็บได้', icon: Icon.Analytics },
+      { key: 'devices', to: '/admin/devices', label: 'Device Tracking', icon: Icon.Devices },
+      { key: 'hits', to: '/admin/hits', label: 'Monitor', icon: Icon.Analytics },
     ],
   },
   {
-    group: 'ข้อมูล',
+    group: 'Data',
     items: [
-      { key: 'analytics', to: '/admin/analytics', label: 'วิเคราะห์', icon: Icon.Analytics },
-      { key: 'media', to: '/admin/media', label: 'คลังภาพ', icon: Icon.Media },
+      { key: 'analytics', to: '/admin/analytics', label: 'Analytics', icon: Icon.Analytics },
+      { key: 'media', to: '/admin/media', label: 'Media Library', icon: Icon.Media },
     ],
   },
   {
-    group: 'เชื่อมต่อ',
+    group: 'Integrations',
     items: [{ key: 'webhooks', to: '/admin/webhooks', label: 'Webhooks', icon: Icon.Webhooks }],
   },
   {
-    group: 'จัดการระบบ',
+    group: 'Administration',
     items: [
-      { key: 'users', to: '/admin/users', label: 'ผู้ใช้', icon: Icon.Users },
-      { key: 'audit', to: '/admin/audit', label: 'บันทึกกิจกรรม', icon: Icon.Audit },
-      { key: 'settings', to: '/admin/settings', label: 'ตั้งค่า', icon: Icon.Settings },
+      { key: 'users', to: '/admin/users', label: 'Users', icon: Icon.Users },
+      { key: 'audit', to: '/admin/audit', label: 'Audit Log', icon: Icon.Audit },
+      { key: 'settings', to: '/admin/settings', label: 'Settings', icon: Icon.Settings },
     ],
   },
 ];
@@ -70,16 +70,16 @@ export const ADMIN_NAV: NavGroup[] = [
 /** Member app opened from the LINE rich menu. */
 export const MEMBER_NAV: NavGroup[] = [
   {
-    group: 'ของฉัน',
+    group: 'Workspace',
     items: [
-      { key: 'home', to: '/member', label: 'หน้าหลัก', icon: Icon.Dashboard },
-      { key: 'campaigns', to: '/member/campaigns', label: 'แคมเปญ', icon: Icon.Campaigns },
-      { key: 'new', to: '/member/new', label: 'สร้างลิงก์', icon: Icon.Plus },
+      { key: 'home', to: '/member', label: 'Home', icon: Icon.Dashboard },
+      { key: 'campaigns', to: '/member/campaigns', label: 'Campaigns', icon: Icon.Campaigns },
+      { key: 'new', to: '/member/new', label: 'New Link', icon: Icon.Plus },
     ],
   },
   {
-    group: 'บัญชี',
-    items: [{ key: 'account', to: '/member/account', label: 'บัญชี', icon: Icon.Users }],
+    group: 'Account',
+    items: [{ key: 'account', to: '/member/account', label: 'Account', icon: Icon.Users }],
   },
 ];
 

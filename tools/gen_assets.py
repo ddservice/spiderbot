@@ -15,16 +15,18 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 IMG_DIR = os.path.join(ROOT, "static", "img")
 PHOTO_DIR = os.path.join(IMG_DIR, "photos")
 
-# name -> (slug, thai label, gradient start, gradient end, accent)
+# name -> (slug, thai label, gradient start, gradient end, accent).
+# Existing files are kept: the shipped gallery photos are real Wikimedia
+# photographs, and running this script must not replace them with gradients.
 PHOTOS = [
-    ("cute-robot", "หุ่นยนต์น่ารัก", (34, 211, 238), (99, 102, 241), (255, 255, 255)),
-    ("tabby-cat", "แมวลายเสือ", (251, 191, 36), (217, 119, 6), (255, 255, 255)),
-    ("fluffy-cat", "แมวขนฟู", (244, 114, 182), (147, 51, 234), (255, 255, 255)),
-    ("baby-smiling", "เด็กน้อยยิ้ม", (253, 224, 71), (249, 115, 22), (255, 255, 255)),
-    ("doge-meme", "มีมหมา", (250, 204, 21), (234, 88, 12), (255, 255, 255)),
-    ("sunset", "พระอาทิตย์ตก", (249, 115, 22), (147, 51, 234), (255, 255, 255)),
-    ("thai-food", "อาหารไทย", (239, 68, 68), (245, 158, 11), (255, 255, 255)),
-    ("snow-mountain", "ภูเขาหิมะ", (96, 165, 250), (15, 23, 42), (255, 255, 255)),
+    ("gallery-robot", "หุ่นยนต์น่ารัก", (34, 211, 238), (99, 102, 241), (255, 255, 255)),
+    ("gallery-tabby", "แมวลายเสือ", (251, 191, 36), (217, 119, 6), (255, 255, 255)),
+    ("gallery-persian", "แมวขนฟู", (244, 114, 182), (147, 51, 234), (255, 255, 255)),
+    ("gallery-baby", "เด็กน้อยยิ้ม", (253, 224, 71), (249, 115, 22), (255, 255, 255)),
+    ("gallery-shiba", "มีมหมา", (250, 204, 21), (234, 88, 12), (255, 255, 255)),
+    ("gallery-sunset", "พระอาทิตย์ตก", (249, 115, 22), (147, 51, 234), (255, 255, 255)),
+    ("gallery-padthai", "อาหารไทย", (239, 68, 68), (245, 158, 11), (255, 255, 255)),
+    ("gallery-matterhorn", "ภูเขาหิมะ", (96, 165, 250), (15, 23, 42), (255, 255, 255)),
 ]
 
 FONT_CANDIDATES = [
@@ -94,6 +96,8 @@ def make_icon(size: int, out: str) -> None:
 def main() -> None:
     os.makedirs(PHOTO_DIR, exist_ok=True)
     for slug, label, c1, c2, accent in PHOTOS:
+        if os.path.exists(os.path.join(PHOTO_DIR, f"{slug}.webp")):
+            continue
         make_photo(slug, label, c1, c2, accent)
         print("photo:", slug)
     make_icon(192, "icon-192.png")

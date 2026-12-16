@@ -16,7 +16,7 @@ export function LegacyNotice() {
     <Shell
       groups={ADMIN_NAV}
       tabs={ADMIN_TABS}
-      brandSub="แผงควบคุมผู้ดูแลระบบ"
+      brandSub="Admin Console"
       accountName={liff.accountName}
       onLogout={() => void logout()}
     >
@@ -27,20 +27,20 @@ export function LegacyNotice() {
         </p>
       </div>
 
-      <Panel title="เปิดแผงเดิม" subtitle="ทุกฟีเจอร์ยังใช้งานได้">
+      <Panel title="Open the legacy panel" subtitle="All features are still available">
         <ul className="m-0 grid list-none gap-2 p-0">
           {[
-            ['แคมเปญ', '/admin/campaigns'],
-            ['เทมเพลต', '/admin/templates'],
-            ['ทดสอบ A/B', '/admin/ab-test'],
+            ['Campaigns', '/admin/campaigns'],
+            ['Templates', '/admin/templates'],
+            ['A/B Testing', '/admin/ab-test'],
             ['Zero-Click', '/admin/zero-click'],
-            ['ติดตามอุปกรณ์', '/admin/mobilocate'],
-            ['วิเคราะห์', '/admin/analytics'],
-            ['คลังภาพ', '/admin/photos'],
+            ['Device Tracking', '/admin/mobilocate'],
+            ['Analytics', '/admin/analytics'],
+            ['Media Library', '/admin/photos'],
             ['Webhooks', '/admin/webhooks'],
-            ['ผู้ใช้', '/admin/users'],
-            ['บันทึกกิจกรรม', '/admin/audit-log'],
-            ['ตั้งค่า', '/admin/settings'],
+            ['Users', '/admin/users'],
+            ['Audit Log', '/admin/audit-log'],
+            ['Settings', '/admin/settings'],
           ].map(([label, href]) => (
             <li key={href}>
               <a

@@ -67,7 +67,7 @@ export function UsersPage() {
 
   return (
     <AdminPage
-      title="ผู้ใช้"
+      title="Users"
       subtitle={`จัดการบัญชีและสิทธิ์ (${list.length} บัญชี)`}
       actions={
         <button

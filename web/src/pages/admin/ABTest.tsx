@@ -20,7 +20,7 @@ export function ABTestPage() {
 
   return (
     <AdminPage
-      title="ทดสอบ A/B"
+      title="A/B Testing"
       subtitle="เปรียบเทียบผลระหว่าง Group A และ Group B เพื่อเลือกหน้าที่ได้ผลกว่า"
       actions={
         <Link

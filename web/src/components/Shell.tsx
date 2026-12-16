@@ -116,7 +116,7 @@ export function Shell({
         <div className="mb-5 flex items-start gap-2.5 rounded-control bg-amber-tint px-3.5 py-2.5 text-[13.5px] text-amber">
           <Icon.Warn size={18} className="mt-0.5 shrink-0" />
           <div>
-            <strong>รอการอนุมัติ</strong>
+            <strong>Pending approval</strong>
             <div className="mt-0.5 text-[13px]">{liff.pendingMessage}</div>
           </div>
         </div>
@@ -137,7 +137,7 @@ export function Shell({
     <div className="flex min-h-screen">
       {/* Sidebar (desktop) */}
       <aside
-        aria-label="เมนูหลัก"
+        aria-label="Main menu"
         className={`fixed inset-y-0 left-0 z-20 hidden w-60 flex-col gap-0.5 overflow-y-auto border-r px-3 py-5 md:flex ${t.sidebar}`}
       >
         <div className="flex items-center gap-2.5 px-2.5 pb-4">
@@ -156,7 +156,7 @@ export function Shell({
             className={`flex w-full cursor-pointer items-center gap-2.5 rounded-control border-none bg-transparent px-3 py-2.5 text-left text-sm ${t.sidebarText} ${t.sidebarTextHover}`}
           >
             <Icon.Logout size={20} className="shrink-0" />
-            ออกจากระบบ
+            Sign out
           </button>
         )}
         <div className={`px-3 py-2.5 text-xs ${t.foot}`}>v5.0 · id-verifyth.com</div>
@@ -170,7 +170,7 @@ export function Shell({
 
       {/* Bottom tab bar (mobile) */}
       <nav
-        aria-label="เมนูหลัก (มือถือ)"
+        aria-label="Main menu (mobile)"
         className={`fixed inset-x-0 bottom-0 z-30 border-t px-1 pb-[calc(6px+env(safe-area-inset-bottom))] pt-1.5 md:hidden ${t.bottombar}`}
       >
         <div className="flex">
@@ -184,7 +184,7 @@ export function Shell({
                   className={`flex flex-1 cursor-pointer flex-col items-center gap-0.5 rounded-control border-none bg-transparent px-0.5 py-1.5 text-[11px] ${t.tabIdle}`}
                 >
                   <Icon.Menu size={22} />
-                  เมนู
+                  Menu
                 </button>
               );
             }
@@ -221,17 +221,17 @@ export function Shell({
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="เมนูทั้งหมด"
+            aria-label="All menus"
             className={`absolute inset-x-0 bottom-0 max-h-[72vh] overflow-y-auto rounded-t-2xl p-4 ${t.sheet}`}
           >
             <div className="mb-2 flex items-center justify-between px-2.5">
-              <div className={`text-sm font-bold ${t.sheetTitle}`}>เมนู</div>
+              <div className={`text-sm font-bold ${t.sheetTitle}`}>Menu</div>
               <button
                 type="button"
                 onClick={() => setSheetOpen(false)}
                 className="cursor-pointer border-none bg-transparent px-2 py-1 text-[13px] font-bold text-action"
               >
-                ปิด
+                Close
               </button>
             </div>
             {renderNav(true)}
@@ -245,7 +245,7 @@ export function Shell({
                 className={`mt-2 flex w-full cursor-pointer items-center gap-2.5 rounded-control border-none bg-transparent px-3 py-3 text-left text-[15px] ${t.sidebarText}`}
               >
                 <Icon.Logout size={20} />
-                ออกจากระบบ
+                Sign out
               </button>
             )}
           </div>

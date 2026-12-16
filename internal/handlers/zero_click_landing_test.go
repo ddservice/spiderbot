@@ -10,7 +10,7 @@ import (
 func TestSafeAssetPathStaysInsideKnownRoots(t *testing.T) {
 	ok := map[string]string{
 		"/data/uploads/abc123.webp":      "data/uploads/abc123.webp",
-		"/static/img/photos/sunset.webp": "static/img/photos/sunset.webp",
+		"/static/img/photos/gallery-sunset.webp": "static/img/photos/gallery-sunset.webp",
 		"/data/photos/2026-12-12/a.jpg":  "data/photos/2026-12-12/a.jpg",
 	}
 	for in, want := range ok {

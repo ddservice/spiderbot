@@ -46,7 +46,7 @@ export function AnalyticsPage() {
 
   return (
     <AdminPage
-      title="วิเคราะห์"
+      title="Analytics"
       subtitle="ประสิทธิภาพแคมเปญ พื้นที่ อุปกรณ์ และการส่งออกข้อมูล"
       actions={
         <>

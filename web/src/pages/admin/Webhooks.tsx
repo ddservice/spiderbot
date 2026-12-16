@@ -221,7 +221,7 @@ export function AuditPage() {
   });
 
   return (
-    <AdminPage title="บันทึกกิจกรรม" subtitle="ทุกคำขอที่เปลี่ยนข้อมูล พร้อมผู้ใช้ IP และผลลัพธ์">
+    <AdminPage title="Audit Log" subtitle="ทุกคำขอที่เปลี่ยนข้อมูล พร้อมผู้ใช้ IP และผลลัพธ์">
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <input
           value={query}

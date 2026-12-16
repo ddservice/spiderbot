@@ -56,7 +56,7 @@ export function LoginPage() {
             </div>
           </div>
 
-          <h1 className="mb-1.5 mt-0 text-[22px] font-bold tracking-[-0.015em]">เข้าสู่ระบบ</h1>
+          <h1 className="mb-1.5 mt-0 text-[22px] font-bold tracking-[-0.015em]">Sign in</h1>
           <p className="mb-6 mt-0 text-sm text-ink-2">ใช้บัญชีผู้ดูแลระบบเพื่อเข้าใช้งานแผงควบคุม</p>
 
           {liff.inClient && liff.status === 'pending' && (

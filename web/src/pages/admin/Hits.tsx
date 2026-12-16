@@ -125,7 +125,7 @@ export function HitsPage() {
 
   return (
     <AdminPage
-      title="รายการที่เก็บได้"
+      title="Monitor"
       subtitle="ทุก hit พร้อม OSINT เดียวกับที่ส่งเข้า LINE — เรียงใหม่สุดก่อน"
     >
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.4fr_1fr]">

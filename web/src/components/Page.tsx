@@ -48,7 +48,7 @@ export function AdminPage({
     <Shell
       groups={ADMIN_NAV}
       tabs={ADMIN_TABS}
-      brandSub="แผงควบคุมผู้ดูแลระบบ"
+      brandSub="Admin Console"
       campaignCount={campaignCount}
       accountName={liff.accountName}
       onLogout={() => void logout()}
@@ -77,7 +77,7 @@ export function MemberPage({
     <Shell
       groups={MEMBER_NAV}
       tabs={MEMBER_TABS}
-      brandSub="แอปสมาชิก"
+      brandSub="Member App"
       accountName={liff.accountName}
       onLogout={() => void logout()}
       tone="dark"

@@ -94,7 +94,7 @@ export function TemplateImportPage() {
 
   return (
     <AdminPage
-      title="สร้างเทมเพลตจากลิงก์"
+      title="Import Template from Link"
       subtitle="ดึงข้อมูลที่หน้าเว็บประกาศไว้สำหรับแชร์ แล้วสร้างเป็นการ์ดแชร์ของเราเอง"
     >
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_1fr]">

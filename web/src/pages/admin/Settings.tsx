@@ -75,7 +75,7 @@ export function SettingsPage() {
   const lineConfigured = health.data?.line_configured;
 
   return (
-    <AdminPage title="ตั้งค่า" subtitle="การเชื่อมต่อ LINE เซิร์ฟเวอร์ และฐานข้อมูล">
+    <AdminPage title="Settings" subtitle="การเชื่อมต่อ LINE เซิร์ฟเวอร์ และฐานข้อมูล">
       {notice && (notice.kind === 'ok' ? <FormSuccess message={notice.text} /> : <FormError message={notice.text} />)}
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">

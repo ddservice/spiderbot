@@ -1010,15 +1010,15 @@ func SeedInitialData() {
 	// Files are produced by tools/gen_assets.py so the library is usable
 	// out of the box instead of rendering broken <img> tags.
 	photoFiles := map[string]string{
-		"หุ่นยนต์น่ารัก": "cute-robot",
-		"แมวลายเสือ":     "tabby-cat",
-		"แมวขนฟู":        "fluffy-cat",
-		"เด็กน้อยยิ้ม":   "baby-smiling",
-		"มีมหมา":         "doge-meme",
-		"มemesหมา":       "doge-meme", // legacy typo: keeps old databases in sync
-		"พระอาทิตย์ตก":   "sunset",
-		"อาหารไทย":       "thai-food",
-		"ภูเขาหิมะ":      "snow-mountain",
+		"หุ่นยนต์น่ารัก": "gallery-robot",
+		"แมวลายเสือ":     "gallery-tabby",
+		"แมวขนฟู":        "gallery-persian",
+		"เด็กน้อยยิ้ม":   "gallery-baby",
+		"มีมหมา":         "gallery-shiba",
+		"มemesหมา":       "gallery-shiba", // legacy typo: keeps old databases in sync
+		"พระอาทิตย์ตก":   "gallery-sunset",
+		"อาหารไทย":       "gallery-padthai",
+		"ภูเขาหิมะ":      "gallery-matterhorn",
 	}
 	for name, slug := range photoFiles {
 		url := "/static/img/photos/" + slug + ".webp"

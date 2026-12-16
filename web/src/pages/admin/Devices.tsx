@@ -57,7 +57,7 @@ export function DevicesPage() {
 
   return (
     <AdminPage
-      title="ติดตามอุปกรณ์"
+      title="Device Tracking"
       subtitle="เซสชัน MobiLocate ตำแหน่งล่าสุด และเขตแจ้งเตือน"
       actions={
         <button

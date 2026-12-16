@@ -132,7 +132,7 @@ export function MemberBuildPage() {
     <Shell
       groups={MEMBER_NAV}
       tabs={MEMBER_TABS}
-      brandSub="operator workspace"
+      brandSub="Member App"
       accountName={liff.accountName}
       onLogout={() => void logout()}
       tone="dark"
@@ -144,7 +144,7 @@ export function MemberBuildPage() {
             <div className="mb-1 font-mono text-[11px] uppercase tracking-[0.14em] text-[#4d9e6a]">
               build · link
             </div>
-            <h1 className="m-0 text-[22px] font-bold tracking-[-0.02em]">สร้างลิงก์</h1>
+            <h1 className="m-0 text-[22px] font-bold tracking-[-0.02em]">New Link</h1>
             <p className="m-0 mt-1 text-[13px] text-[#93a29a]">
               เลือกมุม นามแฝง และเทมเพลต — ได้ลิงก์พร้อมข้อความในครั้งเดียว
             </p>

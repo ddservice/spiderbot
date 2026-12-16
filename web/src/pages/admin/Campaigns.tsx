@@ -38,7 +38,7 @@ export function CampaignsPage() {
 
   return (
     <AdminPage
-      title="แคมเปญ"
+      title="Campaigns"
       subtitle="สร้างลิงก์ติดตาม ส่งให้เป้าหมาย และดูผลที่เก็บได้"
       campaignCount={list.length}
       actions={

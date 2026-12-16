@@ -173,14 +173,14 @@ export function DashboardPage() {
     <Shell
       groups={ADMIN_NAV}
       tabs={ADMIN_TABS}
-      brandSub="แผงควบคุมผู้ดูแลระบบ"
+      brandSub="Admin Console"
       campaignCount={overview.data?.total_campaigns}
       accountName={liff.accountName}
       onLogout={() => void logout()}
     >
       <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="m-0 mb-1 text-[24px] font-bold tracking-[-0.02em]">แดชบอร์ด</h1>
+          <h1 className="m-0 mb-1 text-[24px] font-bold tracking-[-0.02em]">Dashboard</h1>
           <p className="m-0 text-[13.5px] text-ink-2">ภาพรวมระบบและเหตุการณ์ล่าสุด</p>
         </div>
         <div className="flex flex-wrap gap-2.5">

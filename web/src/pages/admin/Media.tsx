@@ -108,7 +108,7 @@ export function MediaPage() {
   };
 
   return (
-    <AdminPage title="คลังภาพ" subtitle={`ภาพสำหรับแคมเปญ Zero-Click (${all.length} รูป)`}>
+    <AdminPage title="Media Library" subtitle={`ภาพสำหรับแคมเปญ Zero-Click (${all.length} รูป)`}>
       <Panel className="mb-5">
         <h2 className="m-0 mb-3 text-base font-bold">อัปโหลดภาพ</h2>
         <form

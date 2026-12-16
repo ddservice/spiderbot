@@ -54,7 +54,7 @@ export function TemplateNewPage() {
 
   return (
     <AdminPage
-      title="สร้างเทมเพลต"
+      title="Create Template"
       subtitle="หน้าเว็บที่เหยื่อเห็น ใช้ %redirect% แทนลิงก์ปลายทาง"
       actions={
         <Link to="/admin/templates" className="rounded-control border border-line bg-card px-4 py-2.5 text-sm font-bold text-ink hover:bg-ground hover:no-underline">
@@ -163,7 +163,7 @@ export function TemplateEditPage() {
 
   return (
     <AdminPage
-      title="แก้ไขเทมเพลต"
+      title="Edit Template"
       subtitle={slug ? `/${slug}` : undefined}
       actions={
         <Link to="/admin/templates" className="rounded-control border border-line bg-card px-4 py-2.5 text-sm font-bold text-ink hover:bg-ground hover:no-underline">

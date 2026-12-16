@@ -23,7 +23,7 @@ export function MemberHomePage() {
     <Shell
       groups={MEMBER_NAV}
       tabs={MEMBER_TABS}
-      brandSub="แอปสมาชิก"
+      brandSub="Member App"
       accountName={liff.accountName}
       onLogout={() => void logout()}
     >
@@ -83,9 +83,9 @@ export function MemberCampaignsPage() {
   });
 
   return (
-    <Shell groups={MEMBER_NAV} tabs={MEMBER_TABS} brandSub="แอปสมาชิก" accountName={liff.accountName} onLogout={() => void logout()}>
+    <Shell groups={MEMBER_NAV} tabs={MEMBER_TABS} brandSub="Member App" accountName={liff.accountName} onLogout={() => void logout()}>
       <div className="mb-5">
-        <h1 className="m-0 mb-1 text-[24px] font-bold tracking-[-0.02em]">แคมเปญ</h1>
+        <h1 className="m-0 mb-1 text-[24px] font-bold tracking-[-0.02em]">Campaigns</h1>
         <p className="m-0 text-[13.5px] text-ink-2">ทั้งหมดที่บัญชีนี้เข้าถึงได้</p>
       </div>
 
