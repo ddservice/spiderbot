@@ -386,22 +386,33 @@ func (h *AnalyticsHandler) GetRealtimeFeed(c fiber.Ctx) error {
 			return nil
 		case <-ticker.C:
 			rows, err := database.DB.Query(
-				"SELECT id, campaign_id, ip_address, gps_data, created_at "+
-					"FROM data_records WHERE created_at > ? ORDER BY created_at DESC LIMIT 20",
+				"SELECT dr.id, "+
+					"COALESCE(CAST(dr.campaign_id AS TEXT), CAST(dr.zero_campaign_id AS TEXT), ''), "+
+					"COALESCE(CAST(dr.ip_address AS TEXT), ''), "+
+					"COALESCE(CAST(dr.gps_data AS TEXT), '{}'), "+
+					"COALESCE(CAST(dr.created_at AS TEXT), ''), "+
+					"COALESCE(c.name, z.name, ''), "+
+					"CASE WHEN dr.zero_campaign_id IS NOT NULL THEN 'zero_click' ELSE 'phishing' END "+
+					"FROM data_records dr "+
+					"LEFT JOIN campaigns c ON c.id = dr.campaign_id "+
+					"LEFT JOIN zero_click_campaigns z ON z.id = dr.zero_campaign_id "+
+					"WHERE dr.created_at > ? ORDER BY dr.created_at DESC LIMIT 20",
 				cutoff)
 			if err == nil {
 				type record struct {
-					ID         string  `json:"id"`
-					CampaignID string  `json:"campaign_id"`
-					IP         string  `json:"ip_address"`
-					GPS        *string `json:"gps,omitempty"`
-					CreatedAt  string  `json:"created_at"`
+					ID         string `json:"id"`
+					CampaignID string `json:"campaign_id"`
+					IP         string `json:"ip_address"`
+					GPS        string `json:"gps,omitempty"`
+					CreatedAt  string `json:"created_at"`
+					Campaign   string `json:"campaign_name,omitempty"`
+					Kind       string `json:"kind,omitempty"`
 				}
 				var records []record
 				defer rows.Close()
 				for rows.Next() {
 					var r record
-					if err := rows.Scan(&r.ID, &r.CampaignID, &r.IP, &r.GPS, &r.CreatedAt); err == nil {
+					if err := rows.Scan(&r.ID, &r.CampaignID, &r.IP, &r.GPS, &r.CreatedAt, &r.Campaign, &r.Kind); err == nil {
 						records = append(records, r)
 					}
 				}

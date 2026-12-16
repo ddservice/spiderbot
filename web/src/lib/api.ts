@@ -143,6 +143,8 @@ export interface RealtimeRecord {
   ip_address: string;
   gps?: string;
   created_at: string;
+  campaign_name?: string;
+  kind?: string;
 }
 
 export interface LineHealth {

@@ -311,7 +311,7 @@ export function DashboardPage() {
               >
                 <span className="w-[74px] shrink-0 text-[12.5px] tabular-nums text-ink-2">{formatTime(r.created_at)}</span>
                 <span className="min-w-0 flex-1 truncate font-medium">
-                  {campaignNames.current[r.campaign_id] ?? `แคมเปญ #${String(r.campaign_id).slice(0, 8)}`}
+            {campaignNames.current[r.campaign_id] ?? r.campaign_name ?? `แคมเปญ #${String(r.campaign_id).slice(0, 8)}`}
                 </span>
                 <span className="shrink-0 font-mono text-[12px] text-ink-2">{r.ip_address}</span>
                 <ReadReceipt withLocation={hasGps(r.gps)} animate={freshIds.has(r.id)} />
