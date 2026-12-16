@@ -230,6 +230,37 @@ function HitDetailView({ d }: { d: HitDetail }) {
   const gps = d.gps ?? {};
   const loc = d.location ?? {};
   const dev = d.device ?? {};
+  const devText = (key: string) => (dev[key] === undefined || dev[key] === null ? '' : String(dev[key]));
+  const osLine = [devText('os'), devText('os_version')].filter(Boolean).join(' ') || '—';
+  const browserLine = [devText('browser'), devText('browser_version')].filter(Boolean).join(' ') || '—';
+  const appLine = [devText('application'), devText('app_version')].filter(Boolean).join(' ') || '—';
+  const batteryLine = (() => {
+    const raw = devText('battery');
+    if (!raw) return '—';
+    try {
+      const b = JSON.parse(raw) as { level?: number; charging?: boolean };
+      if (typeof b.level === 'number') {
+        return `${b.level.toFixed(1)}%${b.charging ? ' · กำลังชาร์จ' : ''}`;
+      }
+    } catch {
+      // Incomplete battery payload from an older record.
+    }
+    return '—';
+  })();
+  const hardwareIds = [
+    ['IMEI', devText('imei')],
+    ['IMSI', devText('imsi')],
+    ['EID', devText('eid')],
+    ['Serial', devText('serial')],
+  ].filter(([, value]) => value);
+  const formDeviceId = (() => {
+    try {
+      const parsed = JSON.parse(d.form_data || '{}') as { fields?: Record<string, string> };
+      return parsed.fields?.device_id ?? '';
+    } catch {
+      return '';
+    }
+  })();
 
   const lat = num(gps['lat']);
   const lng = num(gps['lng']);
@@ -246,8 +277,16 @@ function HitDetailView({ d }: { d: HitDetail }) {
       </div>
 
       <Section title="อุปกรณ์">
+        <Row k="ผู้ผลิต" v={devText('manufacturer') || '—'} />
         <Row k="รุ่น" v={String(dev['model'] ?? '—')} />
-        <Row k="ระบบ" v={`${dev['os'] ?? '—'}${dev['browser'] ? ` · ${dev['browser']}` : ''}`} />
+        <Row k="ระบบ" v={osLine} />
+        <Row k="เบราว์เซอร์" v={browserLine} />
+        <Row k="แอป" v={appLine} />
+        <Row k="แบตเตอรี่" v={batteryLine} />
+        {hardwareIds.map(([label, value]) => (
+          <Row key={label} k={label} v={value} />
+        ))}
+        {formDeviceId && <Row k="IMEI / Serial (กรอก)" v={formDeviceId} />}
         <Row k="จอ" v={String(dev['screen_css'] ?? dev['screen'] ?? '—')} />
         <Row k="ภาษา" v={`${d.language || '—'}${d.timezone ? ` · ${d.timezone}` : ''}`} />
         {d.webrtc_leak && <Row k="WebRTC" v={d.webrtc_leak} />}

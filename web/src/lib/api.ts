@@ -145,6 +145,7 @@ export interface RealtimeRecord {
   created_at: string;
   campaign_name?: string;
   kind?: string;
+  device?: string;
 }
 
 export interface LineHealth {

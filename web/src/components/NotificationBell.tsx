@@ -29,7 +29,7 @@ function saveBellSeen(ids: Set<string>) {
 export function NotificationBell() {
   const navigate = useNavigate();
   const [bellUnread, setBellUnread] = useState(0);
-  const [bellLatestId, setBellLatestId] = useState<string | null>(null);
+  const [bellLatest, setBellLatest] = useState<RealtimeRecord | null>(null);
   const bellObserved = useRef<Set<string>>(new Set());
   const bellSeen = useRef<Set<string>>(loadBellSeen());
 
@@ -41,14 +41,18 @@ export function NotificationBell() {
         const payload = JSON.parse(event.data) as { records?: RealtimeRecord[] };
         const incoming = payload.records ?? [];
         const unseen: string[] = [];
+        let firstNew: RealtimeRecord | null = null;
         for (const rec of incoming) {
           if (bellObserved.current.has(rec.id)) continue;
           bellObserved.current.add(rec.id);
-          if (!bellSeen.current.has(rec.id)) unseen.push(rec.id);
+          if (!bellSeen.current.has(rec.id)) {
+            unseen.push(rec.id);
+            if (!firstNew) firstNew = rec;
+          }
         }
         if (unseen.length > 0) {
           setBellUnread((n) => n + unseen.length);
-          setBellLatestId(unseen[0]);
+          setBellLatest(firstNew);
         }
       } catch {
         /* malformed payload: ignore */
@@ -65,7 +69,11 @@ export function NotificationBell() {
     for (const id of bellObserved.current) bellSeen.current.add(id);
     saveBellSeen(bellSeen.current);
     setBellUnread(0);
-    navigate(bellLatestId ? `/admin/hits?record=${encodeURIComponent(bellLatestId)}` : '/admin/hits');
+    if (bellLatest?.kind?.startsWith('zero_click') && bellLatest.campaign_id) {
+      navigate(`/admin/zero-click?audit=${encodeURIComponent(bellLatest.campaign_id)}`);
+    } else {
+      navigate(bellLatest ? `/admin/hits?record=${encodeURIComponent(bellLatest.id)}` : '/admin/hits');
+    }
   };
 
   return (

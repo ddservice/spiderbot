@@ -43,6 +43,36 @@ function saveBellSeen(ids: Set<string>) {
   }
 }
 
+function liveDeviceSummary(raw?: string): string {
+  if (!raw) return '';
+  let d: Record<string, unknown>;
+  try {
+    d = JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    return '';
+  }
+  const pick = (key: string) => (typeof d[key] === 'string' ? (d[key] as string).trim() : '');
+  const parts: string[] = [];
+  const brand = pick('manufacturer');
+  const model = pick('model');
+  if ((brand && brand !== 'Unknown') || (model && model !== 'Unknown')) {
+    parts.push([brand, model].filter((v) => v && v !== 'Unknown').join(' '));
+  }
+  const os = [pick('os'), pick('os_version')].filter(Boolean).join(' ');
+  if (os && os !== 'unknown') parts.push(os);
+  const app = [pick('application'), pick('app_version')].filter(Boolean).join(' ');
+  if (app && app !== 'unknown') parts.push(app);
+  try {
+    const b = JSON.parse(pick('battery') || '{}') as { level?: number; charging?: boolean };
+    if (typeof b.level === 'number') {
+      parts.push(`${b.level.toFixed(0)}%${b.charging ? ' ⚡' : ''}`);
+    }
+  } catch {
+    /* older records may have no battery blob */
+  }
+  return parts.join(' · ');
+}
+
 /**
  * Admin dashboard: campaign status and the latest hits at a glance.
  *
@@ -60,7 +90,7 @@ export function DashboardPage() {
   const [feedCount, setFeedCount] = useState(0);
   const [freshIds, setFreshIds] = useState<Set<string>>(new Set());
   const [bellUnread, setBellUnread] = useState(0);
-  const [bellLatestId, setBellLatestId] = useState<string | null>(null);
+  const [bellLatest, setBellLatest] = useState<RealtimeRecord | null>(null);
   const seen = useRef<Set<string>>(new Set());
   const firstPayload = useRef(true);
   const campaignNames = useRef<Record<string, string>>({});
@@ -111,14 +141,18 @@ export function DashboardPage() {
         // once per page session, and only if the operator has not acknowledged
         // it via the bell before.
         const unseen: string[] = [];
+        let firstNew: RealtimeRecord | null = null;
         for (const rec of incoming) {
           if (bellObserved.current.has(rec.id)) continue;
           bellObserved.current.add(rec.id);
-          if (!bellSeen.current.has(rec.id)) unseen.push(rec.id);
+          if (!bellSeen.current.has(rec.id)) {
+            unseen.push(rec.id);
+            if (!firstNew) firstNew = rec;
+          }
         }
         if (unseen.length > 0) {
           setBellUnread((n) => n + unseen.length);
-          setBellLatestId(unseen[0]);
+          setBellLatest(firstNew);
         }
 
         const isFirst = firstPayload.current;
@@ -156,7 +190,11 @@ export function DashboardPage() {
     for (const id of bellObserved.current) bellSeen.current.add(id);
     saveBellSeen(bellSeen.current);
     setBellUnread(0);
-    navigate(bellLatestId ? `/admin/hits?record=${encodeURIComponent(bellLatestId)}` : '/admin/hits');
+    if (bellLatest?.kind?.startsWith('zero_click') && bellLatest.campaign_id) {
+      navigate(`/admin/zero-click?audit=${encodeURIComponent(bellLatest.campaign_id)}`);
+    } else {
+      navigate(bellLatest ? `/admin/hits?record=${encodeURIComponent(bellLatest.id)}` : '/admin/hits');
+    }
   };
 
   // Cache campaign names for the feed rows.
@@ -310,8 +348,15 @@ export function DashboardPage() {
                 className={`flex items-center gap-2.5 rounded-control px-2.5 py-2 text-[13px] transition-colors hover:bg-ground ${freshIds.has(r.id) ? 'row-fresh' : ''}`}
               >
                 <span className="w-[74px] shrink-0 text-[12.5px] tabular-nums text-ink-2">{formatTime(r.created_at)}</span>
-                <span className="min-w-0 flex-1 truncate font-medium">
-            {campaignNames.current[r.campaign_id] ?? r.campaign_name ?? `แคมเปญ #${String(r.campaign_id).slice(0, 8)}`}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">
+                    {campaignNames.current[r.campaign_id] ?? r.campaign_name ?? `แคมเปญ #${String(r.campaign_id).slice(0, 8)}`}
+                  </span>
+                  {liveDeviceSummary(r.device) && (
+                    <span className="block truncate text-[11.5px] text-ink-3">
+                      {liveDeviceSummary(r.device)}
+                    </span>
+                  )}
                 </span>
                 <span className="shrink-0 font-mono text-[12px] text-ink-2">{r.ip_address}</span>
                 <ReadReceipt withLocation={hasGps(r.gps)} animate={freshIds.has(r.id)} />

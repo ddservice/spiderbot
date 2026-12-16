@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AdminPage } from '../../components/Page';
 import { Icon } from '../../components/Icons';
@@ -145,7 +146,12 @@ export function ZeroClickPage() {
   const [message, setMessage] = useState('');
   const [phone, setPhone] = useState('');
   const [photoId, setPhotoId] = useState('');
-  const [auditId, setAuditId] = useState('');
+  const [params] = useSearchParams();
+  const auditParam = params.get('audit') ?? '';
+  const [auditId, setAuditId] = useState(auditParam);
+  useEffect(() => {
+    if (auditParam) setAuditId(auditParam);
+  }, [auditParam]);
   const [made, setMade] = useState<{ campaign: ZeroCampaign; share: string } | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
 
