@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Shell } from '../../components/Shell';
+import { NotificationBell } from '../../components/NotificationBell';
 import { ADMIN_NAV, ADMIN_TABS } from '../../components/nav';
 import { Icon } from '../../components/Icons';
 import {
@@ -19,29 +20,6 @@ import {
 import { api, type Campaign, type DashboardStats, type LineHealth, type RealtimeRecord } from '../../lib/api';
 import { useLogout } from '../../lib/auth';
 import { useLiff } from '../../lib/liff';
-
-const BELL_SEEN_KEY = 'spider_bell_seen_v1';
-
-/** ids the operator has already acknowledged through the bell */
-function loadBellSeen(): Set<string> {
-  try {
-    const raw = window.localStorage.getItem(BELL_SEEN_KEY);
-    if (!raw) return new Set();
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return new Set();
-    return new Set(parsed.filter((v): v is string => typeof v === 'string'));
-  } catch {
-    return new Set();
-  }
-}
-
-function saveBellSeen(ids: Set<string>) {
-  try {
-    window.localStorage.setItem(BELL_SEEN_KEY, JSON.stringify(Array.from(ids).slice(-500)));
-  } catch {
-    /* private mode / storage full: the badge still works for this session */
-  }
-}
 
 function liveDeviceSummary(raw?: string): string {
   if (!raw) return '';
@@ -84,21 +62,13 @@ function liveDeviceSummary(raw?: string): string {
 export function DashboardPage() {
   const logout = useLogout();
   const liff = useLiff();
-  const navigate = useNavigate();
   const [records, setRecords] = useState<RealtimeRecord[]>([]);
   const [feedState, setFeedState] = useState<'connecting' | 'live' | 'down'>('connecting');
   const [feedCount, setFeedCount] = useState(0);
   const [freshIds, setFreshIds] = useState<Set<string>>(new Set());
-  const [bellUnread, setBellUnread] = useState(0);
-  const [bellLatest, setBellLatest] = useState<RealtimeRecord | null>(null);
   const seen = useRef<Set<string>>(new Set());
   const firstPayload = useRef(true);
   const campaignNames = useRef<Record<string, string>>({});
-  // Two sets because they answer different questions:
-  //   bellObserved = records this page has already counted (never count twice)
-  //   bellSeen     = records the operator acknowledged by clicking the bell
-  const bellObserved = useRef<Set<string>>(new Set());
-  const bellSeen = useRef<Set<string>>(loadBellSeen());
 
   const stats = useQuery({
     queryKey: ['admin', 'dashboard'],
@@ -137,24 +107,6 @@ export function DashboardPage() {
         setFeedCount(payload.count ?? incoming.length);
         setFeedState('live');
 
-        // Bell/unread is independent of the visual feed: a record is counted
-        // once per page session, and only if the operator has not acknowledged
-        // it via the bell before.
-        const unseen: string[] = [];
-        let firstNew: RealtimeRecord | null = null;
-        for (const rec of incoming) {
-          if (bellObserved.current.has(rec.id)) continue;
-          bellObserved.current.add(rec.id);
-          if (!bellSeen.current.has(rec.id)) {
-            unseen.push(rec.id);
-            if (!firstNew) firstNew = rec;
-          }
-        }
-        if (unseen.length > 0) {
-          setBellUnread((n) => n + unseen.length);
-          setBellLatest(firstNew);
-        }
-
         const isFirst = firstPayload.current;
         firstPayload.current = false;
 
@@ -186,17 +138,6 @@ export function DashboardPage() {
     };
   }, []);
 
-  const openMonitor = () => {
-    for (const id of bellObserved.current) bellSeen.current.add(id);
-    saveBellSeen(bellSeen.current);
-    setBellUnread(0);
-    if (bellLatest?.kind?.startsWith('zero_click') && bellLatest.campaign_id) {
-      navigate(`/admin/zero-click?audit=${encodeURIComponent(bellLatest.campaign_id)}`);
-    } else {
-      navigate(bellLatest ? `/admin/hits?record=${encodeURIComponent(bellLatest.id)}` : '/admin/hits');
-    }
-  };
-
   // Cache campaign names for the feed rows.
   useEffect(() => {
     if (!campaigns.data) return;
@@ -222,20 +163,7 @@ export function DashboardPage() {
           <p className="m-0 text-[13.5px] text-ink-2">ภาพรวมระบบและเหตุการณ์ล่าสุด</p>
         </div>
         <div className="flex flex-wrap gap-2.5">
-          <button
-            type="button"
-            onClick={openMonitor}
-            aria-label="การแจ้งเตือน — เปิดหน้า Monitor"
-            title={bellUnread > 0 ? `${bellUnread} รายการใหม่` : 'เปิดหน้า Monitor'}
-            className="relative inline-flex cursor-pointer items-center justify-center rounded-control border border-line bg-card px-3.5 py-2.5 text-ink transition-colors hover:border-line-strong hover:bg-ground"
-          >
-            <Icon.Bell size={18} />
-            {bellUnread > 0 && (
-              <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red px-1.5 text-[11px] font-bold leading-none text-white">
-                {bellUnread > 99 ? '99+' : bellUnread}
-              </span>
-            )}
-          </button>
+          <NotificationBell />
           <button
             type="button"
             onClick={() => {

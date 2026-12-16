@@ -487,6 +487,9 @@ const zcLandingHTML = `<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <meta property="og:image" content="{{ORIGIN}}/z/img/{{CODE}}">
 <meta property="og:description" content="{{CAPTION}}">
 <meta property="og:title" content="{{TITLE}}">
@@ -499,7 +502,7 @@ const zcLandingHTML = `<!DOCTYPE html>
   .cap{
     position:fixed;left:0;right:0;bottom:0;padding:14px 16px calc(14px + env(safe-area-inset-bottom));
     background:linear-gradient(to top,rgba(0,0,0,.72),rgba(0,0,0,0));
-    color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Noto Sans Thai",sans-serif;
+    color:#fff;font-family:"IBM Plex Sans","IBM Plex Sans Thai",-apple-system,BlinkMacSystemFont,sans-serif;
     font-size:14px;line-height:1.5;pointer-events:none;
   }
   .cap:empty{display:none}
