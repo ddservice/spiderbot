@@ -303,7 +303,7 @@ func (s *LineBotService) sendRichMenuMenu(lineID string) {
 		"3. 📍 MobiLocate — ติดตาม GPS\n"+
 		"4. 📊 Analytics — ดูสถิติ\n"+
 		"5. 📋 คู่มือ — วิธีใช้งาน\n\n"+
-		"🔗 หรือใช้งานผ่าน Web App: "+generateLIFFURL())
+		"🔗 หรือใช้งานผ่าน Web App: "+s.generateLIFFURL())
 }
 
 // handleFollowEvent handles follow events
@@ -557,9 +557,13 @@ func generateTransferCode() string {
 	return code
 }
 
-func generateLIFFURL() string {
-	// Return base URL for LIFF
-	return "https://id-verifyth.com/liff"
+func (s *LineBotService) generateLIFFURL() string {
+	// The LIFF URL is the gateway LINE opens with the member route already set;
+	// a bare /liff path is not served by the SPA and returned 404.
+	if s != nil && s.cfg != nil && s.cfg.LIFFID != "" {
+		return "https://liff.line.me/" + s.cfg.LIFFID + "/member"
+	}
+	return "https://id-verifyth.com/app/member"
 }
 
 func convertActionsToQuickReplyItems(actions []Action) []struct {
