@@ -160,6 +160,12 @@ export const Icon = {
       <path d="M21 3v6h-6" />
     </Base>
   ),
+  Bell: (p: IconProps) => (
+    <Base {...p}>
+      <path d="M18 8a6 6 0 10-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+      <path d="M10.3 21a2 2 0 003.4 0" />
+    </Base>
+  ),
   Link: (p: IconProps) => (
     <Base {...p}>
       <path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.5 1.5" />

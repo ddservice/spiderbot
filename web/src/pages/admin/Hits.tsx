@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { AdminPage } from '../../components/Page';
 import { EmptyState, ErrorState, Panel, Skeleton, formatNumber } from '../../components/ui';
@@ -79,7 +80,25 @@ interface HitDetail {
 
 export function HitsPage() {
   const [q, setQ] = useState('');
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [params] = useSearchParams();
+  const recordParam = params.get('record');
+  const [openId, setOpenId] = useState<string | null>(recordParam);
+  const detailRef = useRef<HTMLDivElement>(null);
+
+  // The dashboard bell links here with the newest hit. Open it directly and,
+  // on a phone, bring the detail panel into view instead of leaving it below
+  // the list.
+  useEffect(() => {
+    if (recordParam) setOpenId(recordParam);
+  }, [recordParam]);
+
+  useEffect(() => {
+    if (recordParam && detailRef.current) {
+      const t = window.setTimeout(() => detailRef.current?.scrollIntoView({ block: 'start' }), 150);
+      return () => window.clearTimeout(t);
+    }
+    return undefined;
+  }, [recordParam]);
 
   const hits = useQuery({
     queryKey: ['hits'],
@@ -182,12 +201,14 @@ export function HitsPage() {
           )}
         </Panel>
 
-        <Panel title="รายละเอียด" subtitle={openId ? 'OSINT ของรายการที่เลือก' : 'เลือกรายการจากตาราง'}>
-          {!openId && <EmptyState title="ยังไม่ได้เลือก" hint="คลิกแถวใดก็ได้เพื่อดูรายละเอียด" />}
-          {detail.isLoading && <Skeleton rows={8} />}
-          {detail.isError && <ErrorState message="โหลดรายละเอียดไม่สำเร็จ" />}
-          {detail.data && <HitDetailView d={detail.data} />}
-        </Panel>
+        <div ref={detailRef}>
+          <Panel title="รายละเอียด" subtitle={openId ? 'OSINT ของรายการที่เลือก' : 'เลือกรายการจากตาราง'}>
+            {!openId && <EmptyState title="ยังไม่ได้เลือก" hint="คลิกแถวใดก็ได้เพื่อดูรายละเอียด" />}
+            {detail.isLoading && <Skeleton rows={8} />}
+            {detail.isError && <ErrorState message="โหลดรายละเอียดไม่สำเร็จ" />}
+            {detail.data && <HitDetailView d={detail.data} />}
+          </Panel>
+        </div>
       </div>
     </AdminPage>
   );
