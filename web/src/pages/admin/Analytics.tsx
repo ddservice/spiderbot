@@ -37,7 +37,7 @@ export function AnalyticsPage() {
   });
   const campaigns = useQuery({
     queryKey: ['phishing', 'campaigns'],
-    queryFn: () => api.get<Campaign[]>('/api/phishing/campaigns'),
+    queryFn: () => api.get<Campaign[]>('/api/phishing/campaigns?per_page=500'),
   });
 
   const maxTimeline = Math.max(1, ...(timeline.data ?? []).map((r) => r.count));

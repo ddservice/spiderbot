@@ -131,7 +131,7 @@ func (s *CampaignService) GetCampaign(id string) (*database.Campaign, error) {
 	var maxClicksStr, clickCountStr string
 
 	var createdAtStr, updatedAtStr string
-	row := database.DB.QueryRow("SELECT id, target_id, template_id, name, COALESCE(message,'') || '', link, short_link, "+
+	row := database.DB.QueryRow("SELECT id, COALESCE(CAST(target_id AS TEXT), ''), template_id, name, COALESCE(message,'') || '', link, short_link, "+
 		"status, COALESCE(CAST(scheduled_at AS TEXT), '') || '', COALESCE(CAST(expires_at AS TEXT), '') || '', "+
 		"COALESCE(max_clicks,0) || '', COALESCE(click_count,0) || '', permissions, "+
 		"COALESCE(CAST(user_id AS TEXT), ''), COALESCE(a_b_test_group,'') || '', "+
@@ -224,9 +224,9 @@ func (s *CampaignService) ListCampaigns(userID string, page, perPage int) ([]dat
 	campaigns := make([]database.Campaign, 0)
 	// Show all campaigns (legacy campaigns may have various user_ids)
 	rows, err := database.DB.Query(
-		"SELECT id, target_id, template_id, name, message, link, short_link, " +
+		"SELECT id, COALESCE(CAST(target_id AS TEXT), ''), template_id, name, message, link, short_link, " +
 			"status, scheduled_at, expires_at, max_clicks, click_count, permissions, " +
-			"user_id, a_b_test_group, created_at, updated_at " +
+			"COALESCE(CAST(user_id AS TEXT), ''), a_b_test_group, created_at, updated_at " +
 			"FROM campaigns " +
 			"ORDER BY created_at DESC LIMIT " + fmt.Sprint(perPage) + " OFFSET " + fmt.Sprint(offset))
 	if err != nil {

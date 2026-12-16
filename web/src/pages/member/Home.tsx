@@ -13,7 +13,7 @@ export function MemberHomePage() {
   const logout = useLogout();
   const campaigns = useQuery({
     queryKey: ['member', 'campaigns'],
-    queryFn: () => api.get<Campaign[]>('/api/phishing/campaigns'),
+    queryFn: () => api.get<Campaign[]>('/api/phishing/campaigns?per_page=500'),
   });
 
   const list = campaigns.data ?? [];
@@ -79,7 +79,7 @@ export function MemberCampaignsPage() {
   const logout = useLogout();
   const campaigns = useQuery({
     queryKey: ['member', 'campaigns'],
-    queryFn: () => api.get<Campaign[]>('/api/phishing/campaigns'),
+    queryFn: () => api.get<Campaign[]>('/api/phishing/campaigns?per_page=500'),
   });
 
   return (

@@ -14,7 +14,7 @@ export function CampaignsPage() {
 
   const campaigns = useQuery({
     queryKey: ['phishing', 'campaigns'],
-    queryFn: () => api.get<Campaign[]>('/api/phishing/campaigns'),
+    queryFn: () => api.get<Campaign[]>('/api/phishing/campaigns?per_page=500'),
   });
   const targets = useQuery({ queryKey: ['targets'], queryFn: () => api.get<Target[]>('/api/phishing/targets') });
   const templates = useQuery({ queryKey: ['templates'], queryFn: () => api.get<Template[]>('/api/phishing/templates') });

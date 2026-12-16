@@ -106,6 +106,9 @@ export function UsersPage() {
                     <td className="border-b border-ground px-2.5 py-2.5 text-[12.5px] text-ink-2">
                       {u.email || '—'}
                       {u.phone ? <div className="text-[11.5px]">{u.phone}</div> : null}
+                      <div className={`text-[11.5px] ${u.line_id ? 'text-action' : 'text-ink-3'}`}>
+                        {u.line_id ? 'LINE: ผูกแล้ว' : 'LINE: ยังไม่ผูก'}
+                      </div>
                     </td>
                     <td className="border-b border-ground px-2.5 py-2.5">
                       <span className="rounded bg-purple-tint px-2 py-1 text-xs font-bold text-purple">{u.role}</span>

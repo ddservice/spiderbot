@@ -684,7 +684,7 @@ func (h *AdminAPIHandler) GetDashboard(c fiber.Ctx) error {
 
 func (h *AdminAPIHandler) ListUsers(c fiber.Ctx) error {
 	db := database.DB.DB
-	rows, err := db.Query(`SELECT id, name, phone, email, username, role, status,
+	rows, err := db.Query(`SELECT id, name, phone, email, COALESCE(line_id, ''), username, role, status,
 		COALESCE(CAST(created_at AS TEXT), ''), COALESCE(CAST(updated_at AS TEXT), '') FROM users WHERE status != 'deleted' ORDER BY created_at DESC`)
 	if err != nil {
 		return c.JSON(fiber.Map{"success": false, "error": "Database error: " + err.Error()})
@@ -693,9 +693,9 @@ func (h *AdminAPIHandler) ListUsers(c fiber.Ctx) error {
 
 	users := make([]database.User, 0)
 	for rows.Next() {
-		var idStr, uName, username, role, status, createdAtStr, updatedAtStr string
+		var idStr, uName, lineID, username, role, status, createdAtStr, updatedAtStr string
 		var phone, email *string
-		if err := rows.Scan(&idStr, &uName, &phone, &email, &username, &role, &status,
+		if err := rows.Scan(&idStr, &uName, &phone, &email, &lineID, &username, &role, &status,
 			&createdAtStr, &updatedAtStr); err != nil {
 			continue
 		}
@@ -710,6 +710,7 @@ func (h *AdminAPIHandler) ListUsers(c fiber.Ctx) error {
 		if email != nil {
 			u.Email = *email
 		}
+		u.LineID = lineID
 		u.Username = username
 		u.Role = role
 		u.Status = status

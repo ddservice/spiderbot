@@ -159,7 +159,7 @@ export function ZeroClickPage() {
   const targets = useQuery({ queryKey: ['targets'], queryFn: () => api.get<Target[]>('/api/phishing/targets') });
   const landingCampaigns = useQuery({
     queryKey: ['phishing', 'campaigns', 'for-landing'],
-    queryFn: () => api.get<Campaign[]>('/api/phishing/campaigns?per_page=100'),
+    queryFn: () => api.get<Campaign[]>('/api/phishing/campaigns?per_page=500'),
   });
   const campaigns = useQuery({
     queryKey: ['zero-click', 'campaigns'],
