@@ -26,7 +26,7 @@ export function LoginPage() {
 
     const user = username.trim();
     if (!user || !password) {
-      setError('กรุณากรอกชื่อผู้ใช้และรหัสผ่าน');
+      setError("Please enter your username and password.");
       return;
     }
 
@@ -36,11 +36,11 @@ export function LoginPage() {
     } catch (err) {
       if (err instanceof HttpError) {
         setError(
-          err.status === 401 ? 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง' : err.message
+          err.status === 401 ? "The username or password is incorrect." : err.message
         );
         return;
       }
-      setError('เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ ลองใหม่อีกครั้ง');
+      setError("Failed to connect to server. Try again");
     }
   };
 
@@ -52,12 +52,12 @@ export function LoginPage() {
             <Brand size={40} />
             <div>
               <div className="text-[17px] font-bold leading-tight tracking-[-0.01em]">SPIDER-BOT v5</div>
-              <div className="mt-0.5 text-[12.5px] text-ink-2">แผงควบคุมผู้ดูแลระบบ</div>
+              <div className="mt-0.5 text-[12.5px] text-ink-2">Admin control panel</div>
             </div>
           </div>
 
           <h1 className="mb-1.5 mt-0 text-[22px] font-bold tracking-[-0.015em]">Sign in</h1>
-          <p className="mb-6 mt-0 text-sm text-ink-2">ใช้บัญชีผู้ดูแลระบบเพื่อเข้าใช้งานแผงควบคุม</p>
+          <p className="mb-6 mt-0 text-sm text-ink-2">Use the administrator account to access the control panel.</p>
 
           {liff.inClient && liff.status === 'pending' && (
             <div className="mb-4 rounded-control bg-amber-tint px-3 py-2.5 text-[13.5px] text-amber">
@@ -74,7 +74,7 @@ export function LoginPage() {
           <form onSubmit={submit} noValidate>
             <div className="mb-4">
               <label htmlFor="username" className="mb-1.5 block text-[13.5px] font-medium">
-                ชื่อผู้ใช้
+                Username
               </label>
               <input
                 id="username"
@@ -84,14 +84,14 @@ export function LoginPage() {
                 spellCheck={false}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="กรอกชื่อผู้ใช้"
+                placeholder="Enter username"
                 className="w-full rounded-control border border-line bg-card px-3 py-2.5 text-[15px] text-ink transition-colors placeholder:text-[#6b7280] hover:border-line-strong focus:border-action focus:outline-none focus:ring-[3px] focus:ring-tint"
               />
             </div>
 
             <div className="mb-4">
               <label htmlFor="password" className="mb-1.5 block text-[13.5px] font-medium">
-                รหัสผ่าน
+                Password
               </label>
               <div className="relative">
                 <input
@@ -100,13 +100,13 @@ export function LoginPage() {
                   autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="กรอกรหัสผ่าน"
+                  placeholder="Enter password"
                   className="w-full rounded-control border border-line bg-card px-3 py-2.5 pr-11 text-[15px] text-ink transition-colors placeholder:text-[#6b7280] hover:border-line-strong focus:border-action focus:outline-none focus:ring-[3px] focus:ring-tint"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
                   className="absolute right-1.5 top-1/2 -translate-y-1/2 cursor-pointer rounded border-none bg-transparent p-2 text-ink-2 hover:text-ink"
                 >
                   {showPassword ? <Icon.EyeOff size={18} /> : <Icon.Eye size={18} />}
@@ -119,20 +119,20 @@ export function LoginPage() {
               disabled={login.isPending}
               className="w-full cursor-pointer rounded-control border-none bg-action py-3 text-[15px] font-bold text-white transition-colors hover:bg-action-hover active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {login.isPending ? 'กำลังเข้าสู่ระบบ…' : 'เข้าสู่ระบบ'}
+              {login.isPending ? "Logging in…" : "Login"}
             </button>
           </form>
         </div>
 
         {liff.configured && liff.inClient && (
           <p className="mt-4 text-center text-[12.5px] text-ink-2">
-            เปิดจาก LINE อยู่ ระบบจะใช้บัญชี LINE ของคุณโดยอัตโนมัติเมื่อได้รับสิทธิ์
+            is opened from LINE. Your LINE account will be automatically used when permission is granted.
           </p>
         )}
 
         {!liff.configured && (
           <p className="mt-4 text-center text-[12.5px] text-ink-3">
-            LINE ยังไม่ได้ตั้งค่าบนเซิร์ฟเวอร์นี้
+            LINE is not yet set up on this server.
           </p>
         )}
       </main>

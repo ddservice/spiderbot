@@ -29,27 +29,27 @@ export function MemberHomePage() {
     >
       <div className="mb-5">
         <h1 className="m-0 mb-1 text-[24px] font-bold tracking-[-0.02em]">
-          สวัสดี{liff.accountName ? ` ${liff.accountName}` : ''}
+          Hello{liff.accountName ? ` ${liff.accountName}` : ''}
         </h1>
-        <p className="m-0 text-[13.5px] text-ink-2">จัดการลิงก์และติดตามผลของแคมเปญคุณ</p>
+        <p className="m-0 text-[13.5px] text-ink-2">Manage your links and track the results of your campaigns.</p>
       </div>
 
-      <section aria-label="สรุป" className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
-        <Stat label="แคมเปญ" value={formatNumber(list.length)} />
-        <Stat label="คลิกทั้งหมด" value={formatNumber(totalClicks)} />
-        <Stat label="ช่องทาง" value="LINE" />
+      <section aria-label="Summary" className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
+        <Stat label="Campaign" value={formatNumber(list.length)} />
+        <Stat label="Click all" value={formatNumber(totalClicks)} />
+        <Stat label="channel" value="LINE" />
       </section>
 
-      <Panel title="แคมเปญล่าสุด" subtitle="3 รายการล่าสุด">
+      <Panel title="Latest campaign" subtitle="Latest 3 items">
         {campaigns.isLoading && <Skeleton rows={3} />}
-        {campaigns.isError && <ErrorState message="โหลดไม่สำเร็จ" onRetry={() => void campaigns.refetch()} />}
+        {campaigns.isError && <ErrorState message="Failed to load" onRetry={() => void campaigns.refetch()} />}
         {campaigns.data && list.length === 0 && (
           <EmptyState
-            title="ยังไม่มีแคมเปญ"
-            hint="สร้างลิงก์แรกได้ในเมนู สร้างลิงก์"
+            title="There is no campaign yet."
+            hint="Create your first link in the Create Link menu."
             action={
               <Link to="/member/new" className="font-bold text-action">
-                สร้างลิงก์
+                Create a link
               </Link>
             }
           />
@@ -86,22 +86,22 @@ export function MemberCampaignsPage() {
     <Shell groups={MEMBER_NAV} tabs={MEMBER_TABS} brandSub="Member App" accountName={liff.accountName} onLogout={() => void logout()}>
       <div className="mb-5">
         <h1 className="m-0 mb-1 text-[24px] font-bold tracking-[-0.02em]">Campaigns</h1>
-        <p className="m-0 text-[13.5px] text-ink-2">ทั้งหมดที่บัญชีนี้เข้าถึงได้</p>
+        <p className="m-0 text-[13.5px] text-ink-2">Everything this account has access to</p>
       </div>
 
       <Panel>
         {campaigns.isLoading && <Skeleton rows={5} />}
-        {campaigns.isError && <ErrorState message="โหลดไม่สำเร็จ" onRetry={() => void campaigns.refetch()} />}
-        {campaigns.data && campaigns.data.length === 0 && <EmptyState title="ยังไม่มีแคมเปญ" />}
+        {campaigns.isError && <ErrorState message="Failed to load" onRetry={() => void campaigns.refetch()} />}
+        {campaigns.data && campaigns.data.length === 0 && <EmptyState title="There is no campaign yet." />}
         {campaigns.data && campaigns.data.length > 0 && (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-[13.5px]">
               <thead>
                 <tr>
-                  <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">ชื่อ</th>
-                  <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">สถานะ</th>
-                  <th scope="col" className="border-b border-line px-2.5 py-2 text-right text-[12.5px] font-medium text-ink-2">คลิก</th>
-                  <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">สร้างเมื่อ</th>
+                  <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">Name</th>
+                  <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">Status</th>
+                  <th scope="col" className="border-b border-line px-2.5 py-2 text-right text-[12.5px] font-medium text-ink-2">Click</th>
+                  <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">Created</th>
                 </tr>
               </thead>
               <tbody>

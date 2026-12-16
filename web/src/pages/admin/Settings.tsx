@@ -60,14 +60,14 @@ export function SettingsPage() {
   const save = useMutation({
     mutationFn: (payload: Record<string, unknown>) => api.put('/api/admin/settings', payload),
     onSuccess: () => {
-      setNotice({ kind: 'ok', text: 'บันทึกการตั้งค่าแล้ว' });
+      setNotice({ kind: 'ok', text: "Settings saved." });
       setChannelSecret('');
       setAccessToken('');
       void qc.invalidateQueries({ queryKey: ['line', 'health'] });
       window.setTimeout(() => setNotice(null), 4000);
     },
     onError: (err) => {
-      setNotice({ kind: 'err', text: 'บันทึกไม่สำเร็จ: ' + err.message });
+      setNotice({ kind: 'err', text: "Failed to save:" + err.message });
       window.setTimeout(() => setNotice(null), 5000);
     },
   });
@@ -75,14 +75,14 @@ export function SettingsPage() {
   const lineConfigured = health.data?.line_configured;
 
   return (
-    <AdminPage title="Settings" subtitle="การเชื่อมต่อ LINE เซิร์ฟเวอร์ และฐานข้อมูล">
+    <AdminPage title="Settings" subtitle="Connecting to LINE server and database">
       {notice && (notice.kind === 'ok' ? <FormSuccess message={notice.text} /> : <FormError message={notice.text} />)}
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <Panel title="การเชื่อมต่อ LINE" subtitle="ใช้สำหรับแจ้งเตือนเหตุการณ์และ Rich Menu">
+        <Panel title="LINE connection" subtitle="Used for event notifications and Rich Menu.">
           <p className="m-0 mb-4">
             <span className={`inline-block rounded-full px-2.5 py-[3px] text-xs font-bold ${lineConfigured ? 'bg-tint text-action' : 'bg-amber-tint text-amber'}`}>
-              {health.isLoading ? 'กำลังตรวจ…' : lineConfigured ? 'เชื่อมต่อแล้ว' : 'ยังไม่ได้ตั้งค่า'}
+              {health.isLoading ? "Checking..." : lineConfigured ? "Connected" : "Not yet set"}
             </span>
           </p>
 
@@ -99,24 +99,24 @@ export function SettingsPage() {
             <Field label="Channel ID" htmlFor="lineChannelId">
               <TextInput id="lineChannelId" value={channelId} onChange={(e) => setChannelId(e.target.value)} placeholder="2000000000" />
             </Field>
-            <Field label="Channel Secret" hint="เว้นว่าง = คงค่าเดิม (เซิร์ฟเวอร์ไม่ส่งค่ากลับมา)" htmlFor="lineChannelSecret">
+            <Field label="Channel Secret" hint="Blank = Keep the value (the server does not return the value)" htmlFor="lineChannelSecret">
               <TextInput id="lineChannelSecret" type="password" autoComplete="new-password" value={channelSecret} onChange={(e) => setChannelSecret(e.target.value)} />
             </Field>
-            <Field label="Access Token" hint="ต้องเป็น token ของ Messaging API ช่องเดียวกับ Channel ID" htmlFor="lineAccessToken">
+            <Field label="Access Token" hint="Must be the Messaging API token in the same field as the Channel ID." htmlFor="lineAccessToken">
               <TextInput id="lineAccessToken" type="password" autoComplete="new-password" value={accessToken} onChange={(e) => setAccessToken(e.target.value)} />
             </Field>
             <button type="submit" disabled={save.isPending} className="cursor-pointer rounded-control border-none bg-action px-4 py-2.5 text-sm font-bold text-white hover:bg-action-hover disabled:opacity-60">
-              {save.isPending ? 'กำลังบันทึก…' : 'บันทึก LINE'}
+              {save.isPending ? "Recording..." : "LINE record"}
             </button>
           </form>
 
           <p className="mb-0 mt-4 text-[12.5px] text-ink-2">
-            LIFF: {health.data?.liff_configured ? 'ตั้งค่าแล้ว' : 'ยังไม่ได้ตั้งค่า (ต้องใช้แอปสมาชิก)'}
+            LIFF: {health.data?.liff_configured ? "Already set" : "Not yet set (Member app required)"}
           </p>
         </Panel>
 
         <div>
-          <Panel title="เซิร์ฟเวอร์" subtitle="ค่าพื้นฐานของแอปพลิเคชัน" className="mb-5">
+          <Panel title="Server" subtitle="Basic application values" className="mb-5">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -135,12 +135,12 @@ export function SettingsPage() {
                 </Field>
               </div>
               <button type="submit" disabled={save.isPending} className="cursor-pointer rounded-control border-none bg-action px-4 py-2.5 text-sm font-bold text-white hover:bg-action-hover disabled:opacity-60">
-                บันทึก
+                Save
               </button>
             </form>
           </Panel>
 
-          <Panel title="ฐานข้อมูล" subtitle="PostgreSQL ที่แอปเชื่อมต่ออยู่ในปัจจุบัน">
+          <Panel title="Database" subtitle="PostgreSQL that the app is currently connected to.">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -159,7 +159,7 @@ export function SettingsPage() {
                 </Field>
               </div>
               <button type="submit" disabled={save.isPending} className="cursor-pointer rounded-control border-none bg-action px-4 py-2.5 text-sm font-bold text-white hover:bg-action-hover disabled:opacity-60">
-                บันทึก
+                Save
               </button>
             </form>
           </Panel>
@@ -169,11 +169,11 @@ export function SettingsPage() {
       {settings.isLoading && <Panel className="mt-5"><Skeleton rows={3} /></Panel>}
       {settings.isError && (
         <Panel className="mt-5">
-          <ErrorState message="โหลดการตั้งค่าไม่สำเร็จ (อาจต้องใช้สิทธิ์ admin)" onRetry={() => void settings.refetch()} />
+          <ErrorState message="Failed to load settings. (May require admin rights)" onRetry={() => void settings.refetch()} />
         </Panel>
       )}
       {settings.data && Object.keys(settings.data).length === 0 && (
-        <Panel className="mt-5"><EmptyState title="ยังไม่มีการตั้งค่าที่บันทึกไว้" hint="ค่าเริ่มต้นมาจาก environment variables" /></Panel>
+        <Panel className="mt-5"><EmptyState title="There are no settings saved yet." hint="Default values come from environment variables." /></Panel>
       )}
     </AdminPage>
   );

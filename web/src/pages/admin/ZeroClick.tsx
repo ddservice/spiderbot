@@ -21,6 +21,7 @@ import { api } from '../../lib/api';
 interface Photo {
   id: string;
   name_th?: string;
+  name_en?: string;
   primary_category?: string;
   emotion_tags?: string[];
   viral_score?: number;
@@ -71,7 +72,7 @@ const CHANNELS = [
   {
     key: 'telegram',
     label: 'Telegram',
-    hint: 'เลือกแชท',
+    hint: "Select Chat",
     accent: '#6d28d9',
     tint: 'bg-purple-tint text-purple border-purple',
     idle: 'border-line bg-card',
@@ -154,7 +155,7 @@ export function ZeroClickPage() {
       setCopied(label);
       window.setTimeout(() => setCopied(null), 1800);
     } catch {
-      window.prompt('คัดลอก:', text);
+      window.prompt("Copy:", text);
     }
   };
 
@@ -167,7 +168,7 @@ export function ZeroClickPage() {
 
   const finalText = useMemo(() => {
     const link = made ? absolute(made.share) : '';
-    const body = message.trim() || 'ดูภาพนี้สิ';
+  const body = message.trim() || 'Check out this image';
     return link ? `${body}\n${link}` : body;
   }, [made, message]);
 
@@ -176,13 +177,13 @@ export function ZeroClickPage() {
   return (
     <AdminPage
       title="Zero-Click"
-      subtitle="ส่งภาพหรือลิงก์ผ่าน LINE, SMS, Telegram แล้ววัดผลด้วย pixel และคลิก"
+      subtitle="Send images or links via LINE, SMS, Telegram and measure results with pixels and clicks."
     >
       {!made && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.1fr_1fr]">
           {/* left: compose */}
           <div className="space-y-5">
-            <Panel title="1 · ช่องทาง" subtitle="เลือกแอปที่ใช้ส่ง ระบบจะปรับปุ่มและช่องกรอกให้">
+            <Panel title="1 · Channel" subtitle="Choose the sending app. The buttons and fields adapt to the channel.">
               <div className="grid grid-cols-3 gap-2.5">
                 {CHANNELS.map((c) => {
                   const on = c.key === channel;
@@ -202,7 +203,7 @@ export function ZeroClickPage() {
               </div>
               {channel === 'sms' && (
                 <div className="mt-4">
-                  <Field label="เบอร์ผู้รับ" hint="อย่างน้อย 9 หลัก ระบบจะเตรียมให้แอปข้อความ" htmlFor="zcPhone">
+              <Field label="Recipient number" hint="At least 9 digits; the Messages app will be pre-filled." htmlFor="zcPhone">
                     <TextInput
                       id="zcPhone"
                       type="tel"
@@ -216,47 +217,47 @@ export function ZeroClickPage() {
               )}
             </Panel>
 
-            <Panel title="2 · เป้าหมายและข้อความ" subtitle="ชื่อสำหรับค้นหาภายหลัง และข้อความที่จะแสดงในแชท">
-              <Field label="ชื่อรายการ" hint="ใช้แยกงานและค้นหาผลย้อนหลัง" htmlFor="zcName">
+            <Panel title="2 · Target and message" subtitle="A name for later search and the message shown in the chat.">
+              <Field label="Campaign name" hint="Used to organise work and find past results." htmlFor="zcName">
                 <TextInput
                   id="zcName"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="เช่น ลูกค้า A 12 ธ.ค."
+                  placeholder="For example, Customer A 12 Dec."
                 />
               </Field>
-              <Field label="เป้าหมาย (Target)" htmlFor="zcTarget">
+              <Field label="Target" htmlFor="zcTarget">
                 {targets.isLoading ? (
                   <Skeleton rows={1} />
                 ) : (
                   <Select id="zcTarget" value={targetId} onChange={(e) => setTargetId(e.target.value)}>
-                    <option value="">เลือกเป้าหมาย</option>
+                    <option value="">Choose a goal</option>
                     {(targets.data ?? []).map((t) => (
                       <option key={t.id} value={t.id}>{t.name}</option>
                     ))}
                   </Select>
                 )}
               </Field>
-              <Field label="ข้อความกำกับ" hint="ไม่บังคับ — บางช่องทางส่งข้อความพร้อมภาพไม่ได้" htmlFor="zcMessage">
+              <Field label="Message" hint="Optional — some channels cannot include an image with text." htmlFor="zcMessage">
                 <textarea
                   id="zcMessage"
                   rows={3}
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
-                  placeholder="เช่น ดูภาพนี้สิ น่ารักมาก"
+                  placeholder="For example, look at this picture, it's so cute."
                   className="min-h-[76px] w-full resize-y rounded-control border border-line bg-card px-3 py-2.5 text-[15px] placeholder:text-[#6b7280] focus:border-action focus:outline-none focus:ring-[3px] focus:ring-tint"
                 />
               </Field>
             </Panel>
 
-            <Panel title="3 · ภาพ" subtitle="ภาพคือสิ่งที่ผู้รับเห็นก่อนตัดสินใจแตะ">
+            <Panel title="3 · Image" subtitle="The image the recipient sees before deciding to open.">
               {photos.isLoading && <Skeleton rows={3} />}
-              {photos.isError && <ErrorState message="โหลดคลังภาพไม่สำเร็จ" onRetry={() => void photos.refetch()} />}
+              {photos.isError && <ErrorState message="Failed to load photo gallery." onRetry={() => void photos.refetch()} />}
               {photos.data && photos.data.length === 0 && (
                 <EmptyState
-                  title="คลังภาพว่าง"
-                  hint="อัปโหลดภาพที่เมนู คลังภาพ ก่อนส่ง"
-                  action={<a href="/app/admin/media" className="font-bold text-action">ไปที่คลังภาพ</a>}
+                  title="Photo library is empty"
+                  hint="Upload images to the Gallery menu before sending."
+                  action={<a href="/app/admin/media" className="font-bold text-action">Go to gallery</a>}
                 />
               )}
               {photos.data && photos.data.length > 0 && (
@@ -269,14 +270,14 @@ export function ZeroClickPage() {
                         key={p.id}
                         type="button"
                         onClick={() => setPhotoId(on ? '' : p.id)}
-                        title={p.name_th ?? ''}
+                        title={p.name_en ?? p.name_th ?? ''}
                         className={`relative aspect-square cursor-pointer overflow-hidden rounded-control border-2 transition-colors ${on ? 'border-action' : 'border-line hover:border-line-strong'}`}
                       >
                         {src ? (
-                          <img src={src} alt={p.name_th ?? ''} loading="lazy" className="h-full w-full object-cover" />
+                          <img src={src} alt={p.name_en ?? p.name_th ?? ''} loading="lazy" className="h-full w-full object-cover" />
                         ) : (
                           <span className="flex h-full items-center justify-center bg-ground text-[11px] text-ink-2">
-                            {(p.primary_category ?? 'ภาพ').slice(0, 8)}
+                            {(p.primary_category ?? "picture").slice(0, 8)}
                           </span>
                         )}
                         {on && (
@@ -294,22 +295,22 @@ export function ZeroClickPage() {
 
           {/* right: preview + action */}
           <div className="space-y-5">
-            <Panel title="ตัวอย่างในแชท" subtitle="สิ่งที่ผู้รับจะเห็น">
+            <Panel title="Example in chat" subtitle="What the recipient will see">
               <div className="rounded-card border border-line bg-ground p-3">
                 <div className="flex gap-2.5">
                   <div className="h-[92px] w-[92px] shrink-0 overflow-hidden rounded-lg bg-card">
                     {activePhoto ? (
                       <img src={activePhoto} alt="" className="h-full w-full object-cover" />
                     ) : (
-                      <div className="flex h-full items-center justify-center text-[11px] text-ink-3">ไม่มีภาพ</div>
+                      <div className="flex h-full items-center justify-center text-[11px] text-ink-3">No picture</div>
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[13px] font-medium text-ink">
-                      {message.trim() || 'ข้อความกำกับ'}
+                      {message.trim() || "Directed message"}
                     </div>
                     <div className="mt-1.5 truncate font-mono text-[11px] text-ink-2">
-                      {'ลิงก์จะแสดงหลังสร้าง'}
+                      {"The link will be displayed after creation."}
                     </div>
                   </div>
                 </div>
@@ -319,7 +320,7 @@ export function ZeroClickPage() {
                 <div className="mt-3 rounded-control bg-card p-2.5 text-[12px] text-ink-2">
                   <span className="font-bold text-action">pixel:</span>{' '}
                   <span className="font-mono break-all">{trackedImage}</span>
-                  <div className="mt-1">ทุกครั้งที่ภาพถูกโหลด ระบบบันทึก IP อุปกรณ์ และเวลา</div>
+                  <div className="mt-1">Every time an image is loaded, the system records the IP, device, and time.</div>
                 </div>
               )}
 
@@ -329,25 +330,25 @@ export function ZeroClickPage() {
                 onClick={() => create.mutate()}
                 className="mt-4 w-full cursor-pointer rounded-control border-none bg-action py-3 text-[15px] font-bold text-white hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {create.isPending ? 'กำลังสร้าง…' : 'สร้างและเตรียมส่ง'}
+                {create.isPending ? "Creating..." : "Create and prepare to send"}
               </button>
               {create.error && <p className="mb-0 mt-2 text-[13px] text-red">{create.error.message}</p>}
               {!canCreate && (
-                <p className="mb-0 mt-2 text-[12.5px] text-ink-2">กรอกชื่อรายการหรือข้อความก่อน</p>
+                <p className="mb-0 mt-2 text-[12.5px] text-ink-2">Enter the name of the item or message first.</p>
               )}
             </Panel>
 
-            <Panel title="ผลที่ผ่านมา" subtitle={`${(campaigns.data ?? []).length} รายการ`}>
+            <Panel title="Recent results" subtitle={`${(campaigns.data ?? []).length} items`}>
               {campaigns.isLoading && <Skeleton rows={3} />}
-              {campaigns.data && campaigns.data.length === 0 && <EmptyState title="ยังไม่มีรายการ" />}
+              {campaigns.data && campaigns.data.length === 0 && <EmptyState title="No campaigns yet." />}
               {campaigns.data && campaigns.data.length > 0 && (
                 <div className="max-h-[240px] overflow-y-auto">
                   <table className="w-full border-collapse text-[13px]">
                     <thead>
                       <tr>
-                        <th scope="col" className="border-b border-line px-2 py-1.5 text-left text-[12px] font-medium text-ink-2">ชื่อ</th>
+                        <th scope="col" className="border-b border-line px-2 py-1.5 text-left text-[12px] font-medium text-ink-2">Name</th>
                         <th scope="col" className="border-b border-line px-2 py-1.5 text-right text-[12px] font-medium text-ink-2">Pixel</th>
-                        <th scope="col" className="border-b border-line px-2 py-1.5 text-right text-[12px] font-medium text-ink-2">คลิก</th>
+                        <th scope="col" className="border-b border-line px-2 py-1.5 text-right text-[12px] font-medium text-ink-2">Click</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -373,14 +374,14 @@ export function ZeroClickPage() {
       {/* result: the send step */}
       {made && (
         <div className="mx-auto max-w-[640px] space-y-5">
-          <Panel title="พร้อมส่ง" subtitle={`${channel.toUpperCase()} · ${made.campaign.name}`}>
+          <Panel title="Ready to send" subtitle={`${channel.toUpperCase()} · ${made.campaign.name}`}>
             <div className="mb-3 rounded-control bg-ground p-3">
-              <div className="mb-1 text-[12px] text-ink-2">ลิงก์ติดตาม</div>
+              <div className="mb-1 text-[12px] text-ink-2">Tracking link</div>
               <div className="break-all font-mono text-[13px]">{made.share ? absolute(made.share) : '—'}</div>
             </div>
 
             <div className="mb-4 rounded-control bg-ground p-3">
-              <div className="mb-1 text-[12px] text-ink-2">ข้อความที่จะส่ง</div>
+              <div className="mb-1 text-[12px] text-ink-2">Message to send</div>
               <pre className="m-0 whitespace-pre-wrap break-words font-sans text-[13.5px] leading-relaxed">{finalText}</pre>
             </div>
 
@@ -390,14 +391,14 @@ export function ZeroClickPage() {
                 onClick={() => void copy('link', made.share ? absolute(made.share) : '')}
                 className="flex-1 cursor-pointer rounded-control border border-line bg-card px-3 py-2.5 text-[13px] font-bold hover:bg-ground"
               >
-                {copied === 'link' ? 'คัดลอกแล้ว' : 'คัดลอกลิงก์'}
+                {copied === 'link' ? "Copied" : "Copy link"}
               </button>
               <button
                 type="button"
                 onClick={() => void copy('msg', finalText)}
                 className="flex-1 cursor-pointer rounded-control border border-line bg-card px-3 py-2.5 text-[13px] font-bold hover:bg-ground"
               >
-                {copied === 'msg' ? 'คัดลอกแล้ว' : 'คัดลอกข้อความ'}
+                {copied === 'msg' ? "Copied" : "Copy text"}
               </button>
             </div>
 
@@ -408,12 +409,12 @@ export function ZeroClickPage() {
               className="mt-2 flex w-full items-center justify-center gap-2 rounded-control border-none py-3 text-[15px] font-bold text-white hover:no-underline"
               style={{ backgroundColor: CHANNELS.find((c) => c.key === channel)?.accent }}
             >
-              เปิด {channel === 'line' ? 'LINE' : channel === 'sms' ? 'แอปข้อความ' : 'Telegram'} เพื่อส่ง
+              open {channel === 'line' ? 'LINE' : channel === 'sms' ? "Message app" : 'Telegram'} to send
             </a>
 
             {channel === 'line' && (
               <p className="mb-0 mt-3 text-center text-[12px] text-ink-2">
-                LINE เปิดให้เลือกผู้รับเองทุกครั้ง · ภาพจะถูกส่งเป็นลิงก์ที่แตะแล้วแสดงภาพพร้อม pixel
+                LINE allows you to choose the recipient yourself every time. · Images are sent as a link that, if tapped, will display the image along with the pixels.
               </p>
             )}
 
@@ -425,7 +426,7 @@ export function ZeroClickPage() {
               }}
               className="mt-4 w-full cursor-pointer rounded-control border border-line bg-card px-3 py-2.5 text-[13px] font-bold text-ink hover:bg-ground"
             >
-              สร้างรายการใหม่
+              Create a new item
             </button>
           </Panel>
         </div>

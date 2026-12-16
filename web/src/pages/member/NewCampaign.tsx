@@ -10,7 +10,7 @@ import { useLogout } from '../../lib/auth';
 
 /**
  * Member link builder, mirroring the documented workflow
- * (เลือก Target → เลือก Template → สร้างลิงก์ → ส่ง/คัดลอก).
+ * (pick Target → pick Template → create a link → send/copy).
  */
 export function MemberNewPage() {
   const liff = useLiff();
@@ -53,7 +53,7 @@ export function MemberNewPage() {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      window.prompt('คัดลอกลิงก์นี้:', shareUrl);
+      window.prompt("Copy this link:", shareUrl);
     }
   };
 
@@ -61,11 +61,11 @@ export function MemberNewPage() {
     <Shell groups={MEMBER_NAV} tabs={MEMBER_TABS} brandSub="Member App" accountName={liff.accountName} onLogout={() => void logout()}>
       <div className="mb-5">
         <h1 className="m-0 mb-1 text-[24px] font-bold tracking-[-0.02em]">New Link</h1>
-        <p className="m-0 text-[13.5px] text-ink-2">เลือกเป้าหมายและเทมเพลต ระบบจะสร้างลิงก์ติดตามให้</p>
+        <p className="m-0 text-[13.5px] text-ink-2">Choose a goal and template. The system will generate a tracking link for you.</p>
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <Panel title="รายละเอียด" subtitle="กรอกข้อมูลเพื่อสร้างแคมเปญ">
+        <Panel title="Details" subtitle="Fill in information to create a campaign.">
           {create.error && (
             <div className="mb-4 rounded-control bg-red-tint px-3 py-2.5 text-[13.5px] text-red">
               {create.error.message}
@@ -79,27 +79,27 @@ export function MemberNewPage() {
             }}
           >
             <div className="mb-4">
-              <label htmlFor="name" className="mb-1.5 block text-[13.5px] font-medium">ชื่อแคมเปญ</label>
+              <label htmlFor="name" className="mb-1.5 block text-[13.5px] font-medium">Campaign name</label>
               <input
                 id="name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="เช่น ลูกค้า A 11 ธ.ค."
+                placeholder="For example, Customer A 11 Dec."
                 className="w-full rounded-control border border-line px-3 py-2.5 text-[15px] placeholder:text-[#6b7280] focus:border-action focus:outline-none focus:ring-[3px] focus:ring-tint"
               />
             </div>
 
             <div className="mb-4">
-              <label htmlFor="target" className="mb-1.5 block text-[13.5px] font-medium">เป้าหมาย (Target)</label>
+              <label htmlFor="target" className="mb-1.5 block text-[13.5px] font-medium">Target</label>
               {targets.isLoading && <Skeleton rows={1} />}
-              {targets.isError && <ErrorState message="โหลดเป้าหมายไม่สำเร็จ" onRetry={() => void targets.refetch()} />}
+              {targets.isError && <ErrorState message="Target failed to load." onRetry={() => void targets.refetch()} />}
               <select
                 id="target"
                 value={targetId}
                 onChange={(e) => setTargetId(e.target.value)}
                 className="w-full cursor-pointer rounded-control border border-line bg-card px-3 py-2.5 text-[15px] focus:border-action focus:outline-none focus:ring-[3px] focus:ring-tint"
               >
-                <option value="">เลือกเป้าหมาย</option>
+                <option value="">Choose a goal</option>
                 {(targets.data ?? []).map((t) => (
                   <option key={t.id} value={t.id}>{t.name}</option>
                 ))}
@@ -107,16 +107,16 @@ export function MemberNewPage() {
             </div>
 
             <div className="mb-5">
-              <label htmlFor="template" className="mb-1.5 block text-[13.5px] font-medium">เทมเพลต</label>
+              <label htmlFor="template" className="mb-1.5 block text-[13.5px] font-medium">Template</label>
               {templates.isLoading && <Skeleton rows={1} />}
-              {templates.isError && <ErrorState message="โหลดเทมเพลตไม่สำเร็จ" onRetry={() => void templates.refetch()} />}
+              {templates.isError && <ErrorState message="Failed to load template." onRetry={() => void templates.refetch()} />}
               <select
                 id="template"
                 value={templateId}
                 onChange={(e) => setTemplateId(e.target.value)}
                 className="w-full cursor-pointer rounded-control border border-line bg-card px-3 py-2.5 text-[15px] focus:border-action focus:outline-none focus:ring-[3px] focus:ring-tint"
               >
-                <option value="">เลือกเทมเพลต</option>
+                <option value="">Choose a template</option>
                 {activeTemplates.map((t) => (
                   <option key={t.id} value={t.id}>{t.name} ({t.category})</option>
                 ))}
@@ -129,17 +129,17 @@ export function MemberNewPage() {
               className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-control border-none bg-action py-3 text-[15px] font-bold text-white transition-colors hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Icon.Link size={18} />
-              {create.isPending ? 'กำลังสร้าง…' : 'สร้างลิงก์'}
+              {create.isPending ? "Creating..." : "Create a link"}
             </button>
           </form>
         </Panel>
 
-        <Panel title="ลิงก์ที่สร้าง" subtitle="คัดลอกหรือเปิดดูหน้าเว็บของเหยื่อ">
-          {!created && <EmptyState title="ยังไม่มีลิงก์" hint="กด สร้างลิงก์ เมื่อกรอกข้อมูลครบ" />}
+        <Panel title="Created link" subtitle="Copy or view the victim's web page.">
+          {!created && <EmptyState title="No link yet" hint="Press Create link when filling in all the information." />}
           {created && (
             <div>
               <div className="mb-3 rounded-control bg-ground p-3">
-                <div className="mb-1 text-[12.5px] text-ink-2">ลิงก์ติดตาม</div>
+          <div className="mb-1 text-[12.5px] text-ink-2">Tracking link</div>
                 <div className="break-all font-mono text-[13px]">{shareUrl}</div>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -149,7 +149,7 @@ export function MemberNewPage() {
                   className="inline-flex cursor-pointer items-center gap-2 rounded-control border border-line bg-card px-4 py-2.5 text-sm font-bold hover:bg-ground"
                 >
                   <Icon.Copy size={18} />
-                  {copied ? 'คัดลอกแล้ว' : 'คัดลอกลิงก์'}
+                  {copied ? "Copied" : "Copy link"}
                 </button>
                 <a
                   href={created.short_link}
@@ -158,11 +158,11 @@ export function MemberNewPage() {
                   className="inline-flex items-center gap-2 rounded-control border border-line bg-card px-4 py-2.5 text-sm font-bold text-ink hover:bg-ground hover:no-underline"
                 >
                   <Icon.Eye size={18} />
-                  เปิดดูหน้าเว็บ
+                  Open and view web pages
                 </a>
               </div>
               <p className="mb-0 mt-3 text-[12.5px] text-ink-2">
-                ส่งลิงก์นี้ให้เป้าหมายทาง LINE ระบบจะบันทึกข้อมูลเมื่อเป้าหมายเปิดและอนุญาต
+                Send this link to the target via LINE. The system will record the information when the target opens and approves it.
               </p>
             </div>
           )}

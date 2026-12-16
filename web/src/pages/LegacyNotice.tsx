@@ -21,9 +21,9 @@ export function LegacyNotice() {
       onLogout={() => void logout()}
     >
       <div className="mb-5">
-        <h1 className="m-0 mb-1 text-[24px] font-bold tracking-[-0.02em]">หน้านี้ยังอยู่ที่แผงเดิม</h1>
+        <h1 className="m-0 mb-1 text-[24px] font-bold tracking-[-0.02em]">This page is still in the original panel.</h1>
         <p className="m-0 text-[13.5px] text-ink-2">
-          แดชบอร์ดย้ายมาที่นี่แล้ว หน้าที่เหลือยังใช้แผงเดิมได้ตามปกติระหว่างการย้าย
+          The dashboard has moved here. The remaining pages can still use the same panel during the move.
         </p>
       </div>
 

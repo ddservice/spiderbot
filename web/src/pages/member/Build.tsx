@@ -98,7 +98,7 @@ export function MemberBuildPage() {
   const make = useMutation({
     mutationFn: (templateId: string) =>
       api.post<MadeLink>('/api/bait/link', {
-        name: targetName.trim() || 'ไม่มีชื่อ',
+        name: targetName.trim() || "no name",
         target_id: (targets.data ?? [])[0]?.id ?? '',
         template_id: templateId,
         bait_category: bait,
@@ -119,7 +119,7 @@ export function MemberBuildPage() {
       setCopied(kind);
       window.setTimeout(() => setCopied(null), 1800);
     } catch {
-      window.prompt('คัดลอก:', text);
+      window.prompt("Copy:", text);
     }
   };
 
@@ -146,7 +146,7 @@ export function MemberBuildPage() {
             </div>
             <h1 className="m-0 text-[22px] font-bold tracking-[-0.02em]">New Link</h1>
             <p className="m-0 mt-1 text-[13px] text-[#93a29a]">
-              เลือกมุม นามแฝง และเทมเพลต — ได้ลิงก์พร้อมข้อความในครั้งเดียว
+              Choose angles, aliases and templates — get links with text in one go.
             </p>
           </div>
         </div>
@@ -157,7 +157,7 @@ export function MemberBuildPage() {
             <section className={`${S.panel} mb-3 p-4`}>
               <div className="mb-3 flex items-baseline justify-between">
                 <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#4d9e6a]">01 · framing</span>
-                <span className="text-[11.5px] text-[#5b6f65]">{library.data?.length ?? 0} มุม</span>
+                <span className="text-[11.5px] text-[#5b6f65]">{library.data?.length ?? 0} angle</span>
               </div>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {(library.data ?? []).map((b) => {
@@ -187,12 +187,12 @@ export function MemberBuildPage() {
             {/* 2 · name + preview */}
             <section className={`${S.panel} mb-3 p-4`}>
               <div className="mb-3 font-mono text-[11px] uppercase tracking-[0.12em] text-[#4d9e6a]">02 · target</div>
-              <label htmlFor="tname" className={S.label}>ชื่อที่ใช้ในข้อความ</label>
+              <label htmlFor="tname" className={S.label}>Name used in the message</label>
               <input
                 id="tname"
                 value={targetName}
                 onChange={(e) => setTargetName(e.target.value)}
-                placeholder="เช่น คุณสมชาย, ลูกค้า A"
+                placeholder="For example, Mr. Somchai, Customer A"
                 className={S.input}
                 autoComplete="off"
               />
@@ -213,7 +213,7 @@ export function MemberBuildPage() {
                       }
                       className="cursor-pointer border-none bg-transparent p-0 text-[11.5px] font-bold text-[#4ade80]"
                     >
-                      สลับข้อความ ({variant + 1})
+                      Toggle text ({variant + 1})
                     </button>
                   ) : null}
                 </div>
@@ -227,15 +227,15 @@ export function MemberBuildPage() {
             <section className={`${S.panel} mb-4 p-4`}>
               <div className="mb-3 flex items-baseline justify-between">
                 <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#4d9e6a]">03 · page</span>
-                <span className="text-[11.5px] text-[#5b6f65]">{active.length} เทมเพลต</span>
+                <span className="text-[11.5px] text-[#5b6f65]">{active.length} Template</span>
               </div>
 
-              {templates.isLoading && <div className="py-3 text-[13px] text-[#5b6f65]">กำลังโหลด…</div>}
+              {templates.isLoading && <div className="py-3 text-[13px] text-[#5b6f65]">Loading…</div>}
               {templates.isError && (
                 <div className="py-3 text-[13px] text-[#f87171]">
-                  โหลดเทมเพลตไม่สำเร็จ{' '}
+                  Failed to load template.{' '}
                   <button type="button" onClick={() => void templates.refetch()} className="font-bold underline">
-                    ลองใหม่
+                    Try again
                   </button>
                 </div>
               )}
@@ -266,7 +266,7 @@ export function MemberBuildPage() {
                 <p className="mb-0 mt-3 text-[13px] text-[#f87171]">{make.error.message}</p>
               )}
               {!canBuild && !make.isPending && (
-                <p className="mb-0 mt-3 text-[12.5px] text-[#5b6f65]">กรอกชื่อก่อน แล้วแตะเทมเพลตเพื่อสร้างลิงก์</p>
+                <p className="mb-0 mt-3 text-[12.5px] text-[#5b6f65]">Enter a name first, then tap the template to create the link.</p>
               )}
             </section>
           </>
@@ -279,7 +279,7 @@ export function MemberBuildPage() {
               <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#123326] text-[#4ade80]">
                 <Icon.Check size={15} />
               </span>
-              <span className="text-[14px] font-bold text-[#4ade80]">ลิงก์พร้อมส่ง</span>
+              <span className="text-[14px] font-bold text-[#4ade80]">Link ready to send</span>
             </div>
 
             <div className="mb-3 rounded-lg border border-[#1e2a24] bg-[#0b1310] p-3">
@@ -296,15 +296,15 @@ export function MemberBuildPage() {
 
             <div className="grid grid-cols-2 gap-2">
               <button type="button" onClick={() => void copy('link', result.link)} className={S.btnGhost}>
-                {copied === 'link' ? 'คัดลอกแล้ว' : 'คัดลอกลิงก์'}
+                {copied === 'link' ? "Copied" : "Copy link"}
               </button>
               <button type="button" onClick={() => void copy('message', result.message)} className={S.btnGhost}>
-                {copied === 'message' ? 'คัดลอกแล้ว' : 'คัดลอกข้อความ'}
+                {copied === 'message' ? "Copied" : "Copy text"}
               </button>
             </div>
 
             <button type="button" onClick={shareToLine} className={`${S.btnPrimary} mt-2`}>
-              ส่งเข้า LINE
+              Send to LINE
             </button>
             <button
               type="button"
@@ -314,7 +314,7 @@ export function MemberBuildPage() {
               }}
               className={`${S.btnGhost} mt-2 w-full text-center`}
             >
-              สร้างลิงก์ใหม่
+              Create a new link
             </button>
 
             <p className="mb-0 mt-3 text-center font-mono text-[11px] text-[#4d5f56]">

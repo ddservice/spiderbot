@@ -462,7 +462,7 @@ func main() {
 
 	if webui.Built() {
 		for _, p := range []string{
-			"/admin", "/admin/", "/admin/dashboard", "/admin/campaigns",
+			"/admin", "/admin/", "/admin/login", "/admin/dashboard", "/admin/campaigns",
 			"/admin/campaigns/new", "/admin/templates", "/admin/templates/new",
 			"/admin/templates/:slug/edit", "/admin/photos", "/admin/mobilocate",
 			"/admin/analytics", "/admin/zero-click", "/admin/settings",

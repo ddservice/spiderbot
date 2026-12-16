@@ -8,23 +8,23 @@ import { Icon } from './Icons';
 // ── Status pill ──
 
 const STATUS_MAP: Record<string, { cls: string; label: string }> = {
-  active: { cls: 'bg-tint text-action', label: 'ใช้งาน' },
-  pending: { cls: 'bg-amber-tint text-amber', label: 'รอตรวจ' },
-  expired: { cls: 'bg-gray-tint text-ink-2', label: 'หมดอายุ' },
-  deleted: { cls: 'bg-gray-tint text-ink-2 line-through', label: 'ลบแล้ว' },
-  paused: { cls: 'bg-gray-tint text-ink-2', label: 'หยุดชั่วคราว' },
-  suspended: { cls: 'bg-red-tint text-red', label: 'ระงับ' },
-  connected: { cls: 'bg-tint text-action', label: 'เชื่อมต่อแล้ว' },
-  tracking: { cls: 'bg-tint text-action', label: 'ติดตามอยู่' },
-  disconnected: { cls: 'bg-gray-tint text-ink-2', label: 'ตัดการเชื่อมต่อ' },
-  completed: { cls: 'bg-tint text-action', label: 'เสร็จสิ้น' },
-  stopped: { cls: 'bg-gray-tint text-ink-2', label: 'หยุดแล้ว' },
+  active: { cls: 'bg-tint text-action', label: "use" },
+  pending: { cls: 'bg-amber-tint text-amber', label: "Waiting for inspection" },
+  expired: { cls: 'bg-gray-tint text-ink-2', label: "Expired" },
+  deleted: { cls: 'bg-gray-tint text-ink-2 line-through', label: "Deleted" },
+  paused: { cls: 'bg-gray-tint text-ink-2', label: "pause" },
+  suspended: { cls: 'bg-red-tint text-red', label: "Suspended" },
+  connected: { cls: 'bg-tint text-action', label: "Connected" },
+  tracking: { cls: 'bg-tint text-action', label: 'Tracking' },
+  disconnected: { cls: 'bg-gray-tint text-ink-2', label: "disconnect" },
+  completed: { cls: 'bg-tint text-action', label: "Finished" },
+  stopped: { cls: 'bg-gray-tint text-ink-2', label: "It has stopped." },
 };
 
 export function StatusPill({ status }: { status?: string }) {
   const v = STATUS_MAP[status ?? ''] ?? {
     cls: 'bg-gray-tint text-ink-2',
-    label: status || 'ไม่ทราบ',
+    label: status || "Don't know",
   };
   return (
     <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-[3px] text-xs font-bold ${v.cls}`}>
@@ -73,7 +73,7 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
           onClick={onRetry}
           className="mt-2 cursor-pointer border-none bg-transparent p-0 font-bold text-action"
         >
-          ลองใหม่
+          Try again
         </button>
       )}
     </div>
@@ -98,7 +98,7 @@ export function ReadReceipt({ withLocation, animate }: ReceiptProps) {
   return (
     <span
       className="shrink-0"
-      title={withLocation ? 'เหยื่อเปิดแล้ว + ให้พิกัด' : 'เหยื่อเปิดแล้ว'}
+      title={withLocation ? "The bait is now open + give coordinates" : "The bait is now open."}
     >
       {withLocation ? <Icon.CheckDouble {...common} /> : <Icon.Check {...common} />}
     </span>
@@ -159,19 +159,19 @@ export function Panel({
 
 export function formatNumber(n: number | null | undefined): string {
   if (n === null || n === undefined || Number.isNaN(n)) return '—';
-  return Number(n).toLocaleString('th-TH');
+  return Number(n).toLocaleString('en-GB');
 }
 
 export function formatTime(value: string | Date | null | undefined): string {
   if (!value) return '—';
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return String(value);
-  return d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
 
 export function formatDate(value: string | Date | null | undefined): string {
   if (!value) return '—';
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return String(value);
-  return d.toLocaleDateString('th-TH', { day: '2-digit', month: 'short', year: 'numeric' });
+  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 }

@@ -181,14 +181,14 @@ export function DashboardPage() {
       <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="m-0 mb-1 text-[24px] font-bold tracking-[-0.02em]">Dashboard</h1>
-          <p className="m-0 text-[13.5px] text-ink-2">ภาพรวมระบบและเหตุการณ์ล่าสุด</p>
+          <p className="m-0 text-[13.5px] text-ink-2">System overview and recent events</p>
         </div>
         <div className="flex flex-wrap gap-2.5">
           <button
             type="button"
             onClick={openMonitor}
-            aria-label="การแจ้งเตือน — เปิดหน้า Monitor"
-            title={bellUnread > 0 ? `${bellUnread} รายการใหม่` : 'เปิดหน้า Monitor'}
+            aria-label="Notifications — Open the Monitor page."
+            title={bellUnread > 0 ? `${bellUnread} new ${bellUnread === 1 ? 'hit' : 'hits'}` : "Open the Monitor page."}
             className="relative inline-flex cursor-pointer items-center justify-center rounded-control border border-line bg-card px-3.5 py-2.5 text-ink transition-colors hover:border-line-strong hover:bg-ground"
           >
             <Icon.Bell size={18} />
@@ -208,35 +208,35 @@ export function DashboardPage() {
             className="inline-flex cursor-pointer items-center gap-2 rounded-control border border-line bg-card px-4 py-2.5 text-sm font-bold text-ink transition-colors hover:border-line-strong hover:bg-ground"
           >
             <Icon.Refresh size={18} />
-            รีเฟรช
+            Refresh
           </button>
           <Link
             to="/admin/campaigns"
             className="inline-flex items-center gap-2 rounded-control bg-action px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-action-hover hover:no-underline"
           >
             <Icon.Plus size={18} />
-            สร้างแคมเปญ
+            Create a campaign
           </Link>
         </div>
       </div>
 
       {lineHealth.data && !lineHealth.data.line_configured && (
         <Alert>
-          LINE ยังไม่ได้ตั้งค่า การแจ้งเตือนจะยังทำงานไม่ครบ{' '}
+          LINE has not been set up yet. Notifications will not work properly.{' '}
           <Link to="/admin/settings" className="font-bold text-amber underline">
-            ไปตั้งค่า
+            Go to settings
           </Link>
         </Alert>
       )}
 
       {/* Stats */}
-      <section aria-label="สถิติรวม" className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
-        <StatCard label="แคมเปญทั้งหมด" note="แคมเปญที่สร้างในระบบ" q={overview} pick={(d) => formatNumber(d.total_campaigns)} />
-        <StatCard label="คลิกทั้งหมด" note="จำนวนครั้งที่เหยื่อเปิดลิงก์" q={overview} pick={(d) => formatNumber(d.total_clicks)} />
-        <StatCard label="เซสชันที่ใช้งาน" note="MobiLocate ที่เชื่อมต่ออยู่" q={stats} pick={(d) => formatNumber(d.active_sessions)} />
+      <section aria-label="Overall statistics" className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+        <StatCard label="Total campaigns" note="Campaigns in the system" q={overview} pick={(d) => formatNumber(d.total_campaigns)} />
+        <StatCard label="Total clicks" note="Number of link opens." q={overview} pick={(d) => formatNumber(d.total_clicks)} />
+        <StatCard label="Active sessions" note="Connected MobiLocate devices" q={stats} pick={(d) => formatNumber(d.active_sessions)} />
         <StatCard
-          label="อัตราแปลงผล"
-          note="เฉลี่ยต่อแคมเปญ"
+          label="Conversion rate"
+          note="Average per campaign"
           q={overview}
           pick={(d) => `${(d.avg_conversion ?? 0).toFixed(1)}%`}
         />
@@ -245,25 +245,25 @@ export function DashboardPage() {
       <div className="mb-6 grid grid-cols-1 gap-5 lg:grid-cols-[1.2fr_1fr]">
         {/* Campaigns */}
         <Panel
-          title="แคมเปญล่าสุด"
-          subtitle="5 รายการล่าสุด"
+          title="Recent campaigns"
+          subtitle="Latest 5"
           action={
             <Link to="/admin/campaigns" className="text-[13px] font-bold text-action">
-              ดูทั้งหมด →
+              View all →
             </Link>
           }
         >
           {campaigns.isLoading && <Skeleton rows={4} />}
           {campaigns.isError && (
-            <ErrorState message="โหลดแคมเปญไม่สำเร็จ" onRetry={() => void campaigns.refetch()} />
+            <ErrorState message="Failed to load campaigns." onRetry={() => void campaigns.refetch()} />
           )}
           {campaigns.data && campaigns.data.length === 0 && (
             <EmptyState
-              title="ยังไม่มีแคมเปญ"
-              hint="สร้างแคมเปญแรกเพื่อเริ่มเก็บข้อมูล"
+              title="No campaigns yet."
+              hint="Create your first campaign to start collecting data."
               action={
                 <Link to="/admin/campaigns" className="font-bold text-action">
-                  สร้างแคมเปญ
+                  Create a campaign
                 </Link>
               }
             />
@@ -273,9 +273,9 @@ export function DashboardPage() {
               <table className="w-full border-collapse text-[13.5px]">
                 <thead>
                   <tr>
-                    <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">ชื่อ</th>
-                    <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">สถานะ</th>
-                    <th scope="col" className="border-b border-line px-2.5 py-2 text-right text-[12.5px] font-medium text-ink-2">คลิก</th>
+                    <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">Name</th>
+                    <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">Status</th>
+                    <th scope="col" className="border-b border-line px-2.5 py-2 text-right text-[12.5px] font-medium text-ink-2">Clicks</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -296,12 +296,12 @@ export function DashboardPage() {
         </Panel>
 
         {/* Live hits */}
-        <Panel title="เหตุการณ์สด" subtitle="hit ใน 5 นาทีที่ผ่านมา อัปเดตอัตโนมัติ">
+        <Panel title="Live events" subtitle="Hits in the last 5 minutes · auto-update">
           <div className="flex max-h-[420px] flex-col gap-0.5 overflow-y-auto">
             {records.length === 0 && (
               <EmptyState
-                title={feedState === 'down' ? 'การเชื่อมต่อหลุด กำลังลองใหม่…' : 'ยังไม่มี hit ใน 5 นาทีที่ผ่านมา'}
-                hint={feedState === 'down' ? undefined : 'ลิงก์ที่ส่งแล้วยังรอผู้รับเปิด'}
+                title={feedState === 'down' ? "Connection lost. Reconnecting…" : "No hits in the last 5 minutes."}
+                hint={feedState === 'down' ? undefined : "A sent link is still waiting to be opened."}
               />
             )}
             {records.map((r) => (
@@ -311,7 +311,7 @@ export function DashboardPage() {
               >
                 <span className="w-[74px] shrink-0 text-[12.5px] tabular-nums text-ink-2">{formatTime(r.created_at)}</span>
                 <span className="min-w-0 flex-1 truncate font-medium">
-                  {campaignNames.current[r.campaign_id] ?? `แคมเปญ #${String(r.campaign_id).slice(0, 8)}`}
+                  {campaignNames.current[r.campaign_id] ?? `Campaign #${String(r.campaign_id).slice(0, 8)}`}
                 </span>
                 <span className="shrink-0 font-mono text-[12px] text-ink-2">{r.ip_address}</span>
                 <ReadReceipt withLocation={hasGps(r.gps)} animate={freshIds.has(r.id)} />
@@ -320,27 +320,27 @@ export function DashboardPage() {
           </div>
           <div className="mt-2.5 flex items-center gap-1.5 text-xs text-ink-2">
             <span className={`h-[7px] w-[7px] shrink-0 rounded-full ${feedState === 'live' ? 'bg-brand' : 'bg-[#c3c8cb]'}`} />
-            {feedState === 'live' && `เชื่อมต่อสด · ${feedCount} เหตุการณ์ใน 5 นาที`}
-            {feedState === 'connecting' && 'กำลังเชื่อมต่อ…'}
-            {feedState === 'down' && 'การเชื่อมต่อหลุด กำลังลองใหม่…'}
+            {feedState === 'live' && `Live · ${feedCount} events in the last 5 minutes`}
+            {feedState === 'connecting' && "Connecting…"}
+            {feedState === 'down' && "Connection lost. Reconnecting…"}
           </div>
           <div className="mt-2 flex items-center gap-2 text-[11.5px] text-ink-3">
             <ReadReceipt withLocation />
-            เปิดแล้ว + ให้พิกัด
+            Opened · location shared
             <ReadReceipt />
-            เปิดแล้ว
+            Opened
           </div>
         </Panel>
       </div>
 
       {/* Recent campaigns table is covered above; this keeps a compact list of
           hits per campaign available for the next phase. */}
-      <Panel title="สรุปด่วน" subtitle="ตัวเลขที่ใช้บ่อย">
+      <Panel title="Quick summary" subtitle="At a glance">
         <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <QuickFact label="ข้อมูลที่เก็บได้" value={formatNumber(overview.data?.total_data_records)} />
-          <QuickFact label="คลิก" value={formatNumber(overview.data?.total_clicks)} />
-          <QuickFact label="แคมเปญ" value={formatNumber(overview.data?.total_campaigns)} />
-          <QuickFact label="อัปเดต" value={formatDate(new Date())} />
+          <QuickFact label="Captured" value={formatNumber(overview.data?.total_data_records)} />
+          <QuickFact label="Clicks" value={formatNumber(overview.data?.total_clicks)} />
+          <QuickFact label="Campaigns" value={formatNumber(overview.data?.total_campaigns)} />
+          <QuickFact label="Updated" value={formatDate(new Date())} />
         </dl>
       </Panel>
     </Shell>
@@ -368,7 +368,7 @@ function StatCard<T>({
           onClick={() => q.refetch()}
           className="cursor-pointer border-none bg-transparent p-0 text-[13px] font-bold text-action"
         >
-          โหลดไม่สำเร็จ ลองใหม่
+          Failed to load, try again.
         </button>
       )}
       {q.data !== undefined && (
