@@ -207,7 +207,7 @@ func ParseUserAgent(ua string) map[string]string {
 		result["browser"] = "Opera"
 	} else if strings.Contains(uaLower, "chrome/") && !strings.Contains(uaLower, "edg/") {
 		result["browser"] = "Chrome"
-	} else if strings.Contains(uaLower, "safari/") && !strings.Contains(uaLower, "chrome/") {
+	} else if strings.Contains(uaLower, "safari") && !strings.Contains(uaLower, "chrome/") {
 		result["browser"] = "Safari"
 	} else if strings.Contains(uaLower, "trident/") || strings.Contains(uaLower, "msie ") {
 		result["browser"] = "Internet Explorer"

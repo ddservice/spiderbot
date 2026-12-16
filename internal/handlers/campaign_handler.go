@@ -784,6 +784,7 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 				deviceInfo["platform_hint"] = plat
 			}
 			if pv, ok := hints["platformVersion"].(string); ok && pv != "" {
+				pv = strings.ReplaceAll(pv, "_", ".")
 				deviceInfo["platform_version"] = pv
 				deviceInfo["os_version"] = pv
 			}
