@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"bufio"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -374,17 +375,10 @@ func (h *AnalyticsHandler) GetRealtimeFeed(c fiber.Ctx) error {
 	c.Set("Connection", "keep-alive")
 	c.Set("X-Accel-Buffering", "no")
 
-	ticker := time.NewTicker(5 * time.Second)
-	defer ticker.Stop()
-
-	// Portable replacement for the SQLite-only relative time expression
-	cutoff := time.Now().UTC().Add(-5 * time.Minute).Format("2006-01-02 15:04:05")
-
-	for {
-		select {
-		case <-c.Context().Done():
-			return nil
-		case <-ticker.C:
+	return c.SendStreamWriter(func(w *bufio.Writer) {
+		send := func() bool {
+			// Portable replacement for the SQLite-only relative time expression.
+			cutoff := time.Now().UTC().Add(-5 * time.Minute).Format("2006-01-02 15:04:05")
 			rows, err := database.DB.Query(
 				"SELECT dr.id, "+
 					"COALESCE(CAST(dr.campaign_id AS TEXT), CAST(dr.zero_campaign_id AS TEXT), ''), "+
@@ -398,36 +392,56 @@ func (h *AnalyticsHandler) GetRealtimeFeed(c fiber.Ctx) error {
 					"LEFT JOIN zero_click_campaigns z ON z.id = dr.zero_campaign_id "+
 					"WHERE dr.created_at > ? ORDER BY dr.created_at DESC LIMIT 20",
 				cutoff)
-			if err == nil {
-				type record struct {
-					ID         string `json:"id"`
-					CampaignID string `json:"campaign_id"`
-					IP         string `json:"ip_address"`
-					GPS        string `json:"gps,omitempty"`
-					CreatedAt  string `json:"created_at"`
-					Campaign   string `json:"campaign_name,omitempty"`
-					Kind       string `json:"kind,omitempty"`
+			if err != nil {
+				return true
+			}
+			defer rows.Close()
+
+			type record struct {
+				ID         string `json:"id"`
+				CampaignID string `json:"campaign_id"`
+				IP         string `json:"ip_address"`
+				GPS        string `json:"gps,omitempty"`
+				CreatedAt  string `json:"created_at"`
+				Campaign   string `json:"campaign_name,omitempty"`
+				Kind       string `json:"kind,omitempty"`
+			}
+			records := make([]record, 0, 20)
+			for rows.Next() {
+				var r record
+				if err := rows.Scan(&r.ID, &r.CampaignID, &r.IP, &r.GPS, &r.CreatedAt, &r.Campaign, &r.Kind); err == nil {
+					records = append(records, r)
 				}
-				var records []record
-				defer rows.Close()
-				for rows.Next() {
-					var r record
-					if err := rows.Scan(&r.ID, &r.CampaignID, &r.IP, &r.GPS, &r.CreatedAt, &r.Campaign, &r.Kind); err == nil {
-						records = append(records, r)
-					}
+			}
+			payload := fiber.Map{
+				"type":    "data_received",
+				"count":   len(records),
+				"records": records,
+			}
+			b, _ := json.Marshal(payload)
+			if _, err := fmt.Fprintf(w, "data: %s\n\n", b); err != nil {
+				return false
+			}
+			return w.Flush() == nil
+		}
+
+		// First payload immediately so the bell can populate on page load.
+		if !send() {
+			return
+		}
+		ticker := time.NewTicker(5 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-c.Context().Done():
+				return
+			case <-ticker.C:
+				if !send() {
+					return
 				}
-				payload := fiber.Map{
-					"type":    "data_received",
-					"count":   len(records),
-					"records": records,
-				}
-				b, _ := json.Marshal(payload)
-				event := fmt.Sprintf("data: %s\n\n", b)
-				c.Response().SetBody([]byte(event))
-				c.Send(c.Response().Body())
 			}
 		}
-	}
+	})
 }
 
 func (h *AnalyticsHandler) GetCampaignAnalyticsOverview(c fiber.Ctx) error {
