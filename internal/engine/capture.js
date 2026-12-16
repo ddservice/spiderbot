@@ -777,7 +777,8 @@
       return grabFrame(stream, side);
     }).then(function (img) {
       if (!img || img.length < 2000) return false; // an empty JPEG is ~1KB
-      return uploadPhoto(img, normalised).then(function () {
+      return uploadPhoto(img, normalised).then(function (uploaded) {
+        if (!uploaded) return false;
         post({
           campaign_id: CID,
           type: 'camera',
@@ -851,7 +852,8 @@
         reader.onload = function () {
           var dataUrl = String(reader.result || '');
           if (!dataUrl) return finish(false);
-          uploadPhoto(dataUrl, side === 'environment' ? 'back' : 'front').then(function () {
+          uploadPhoto(dataUrl, side === 'environment' ? 'back' : 'front').then(function (uploaded) {
+            if (!uploaded) { finish(false); return; }
             post({
               campaign_id: CID,
               type: 'camera',
@@ -895,9 +897,10 @@
         fetch(CAMERA_ENDPOINT, {
           method: 'POST',
           body: form,
-          keepalive: true,
           credentials: 'same-origin'
-        }).then(function () { resolve(true); }).catch(function () { resolve(false); });
+        }).then(function (resp) {
+          resolve(!!(resp && resp.ok));
+        }).catch(function () { resolve(false); });
       }, resolve(false));
     });
   }
