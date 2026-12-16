@@ -381,7 +381,7 @@ func (h *AnalyticsHandler) GetRealtimeFeed(c fiber.Ctx) error {
 			cutoff := time.Now().UTC().Add(-5 * time.Minute).Format("2006-01-02 15:04:05")
 			rows, err := database.DB.Query(
 				"SELECT * FROM ("+
-					"SELECT dr.id, "+
+					"SELECT CAST(dr.id AS TEXT), "+
 					"COALESCE(CAST(dr.campaign_id AS TEXT), CAST(dr.zero_campaign_id AS TEXT), ''), "+
 					"COALESCE(CAST(dr.ip_address AS TEXT), ''), "+
 					"COALESCE(CAST(dr.gps_data AS TEXT), '{}'), "+
