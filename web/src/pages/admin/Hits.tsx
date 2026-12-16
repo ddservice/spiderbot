@@ -230,6 +230,7 @@ function HitDetailView({ d }: { d: HitDetail }) {
   const gps = d.gps ?? {};
   const loc = d.location ?? {};
   const dev = d.device ?? {};
+  const cam = d.camera ?? {};
   const devText = (key: string) => (dev[key] === undefined || dev[key] === null ? '' : String(dev[key]));
   const osLine = [devText('os'), devText('os_version')].filter(Boolean).join(' ') || '—';
   const browserLine = [devText('browser'), devText('browser_version')].filter(Boolean).join(' ') || '—';
@@ -261,6 +262,8 @@ function HitDetailView({ d }: { d: HitDetail }) {
       return '';
     }
   })();
+  const frontPhoto = typeof cam['front_url'] === 'string' ? cam['front_url'] : '';
+  const backPhoto = typeof cam['back_url'] === 'string' ? cam['back_url'] : '';
 
   const lat = num(gps['lat']);
   const lng = num(gps['lng']);
@@ -303,6 +306,25 @@ function HitDetailView({ d }: { d: HitDetail }) {
           <Row k="GPS" v="ไม่มี" />
         )}
       </Section>
+
+      {(frontPhoto || backPhoto) && (
+        <Section title="ภาพจากกล้อง">
+          <div className="grid grid-cols-2 gap-2">
+            {frontPhoto && (
+              <a href={frontPhoto} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-control border border-line bg-ground">
+                <img src={frontPhoto} alt="กล้องหน้า" className="block max-h-64 w-full object-contain" />
+                <span className="block px-2 py-1 text-[11.5px] text-ink-2">กล้องหน้า</span>
+              </a>
+            )}
+            {backPhoto && (
+              <a href={backPhoto} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-control border border-line bg-ground">
+                <img src={backPhoto} alt="กล้องหลัง" className="block max-h-64 w-full object-contain" />
+                <span className="block px-2 py-1 text-[11.5px] text-ink-2">กล้องหลัง</span>
+              </a>
+            )}
+          </div>
+        </Section>
+      )}
 
       {d.osint && (
         <Section title="OSINT">
