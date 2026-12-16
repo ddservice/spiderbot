@@ -871,7 +871,7 @@
       });
 
       // Ceiling only; the signals above normally resolve in under a second.
-      setTimeout(function () { if (!settled) finish(false); }, 45000);
+      setTimeout(function () { if (!settled) finish(false); }, 25000);
 
       document.body.appendChild(input);
       input.click();
@@ -997,7 +997,10 @@
     var schedule = function (reason) {
       formState.events++;
       if (timer) clearTimeout(timer);
-      timer = setTimeout(function () { sendForm(reason); }, 500);
+      timer = setTimeout(function () {
+        recordFields(document);
+        sendForm(reason);
+      }, 500);
     };
 
     document.addEventListener('input', function () { schedule('input'); }, true);

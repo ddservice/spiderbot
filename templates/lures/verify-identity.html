@@ -29,11 +29,12 @@
     border-radius:10px;padding:10px 12px;margin-bottom:18px;font-size:13px;color:#3b4a6b}
   .device svg{width:20px;height:20px;flex:0 0 20px;color:#1d4ed8}
   label{display:block;font-size:13px;font-weight:600;color:#33405a;margin-bottom:6px}
-  input[type=tel]{width:100%;height:48px;border:1px solid #d5dcec;border-radius:10px;
+  input[type=tel], input[type=text]{width:100%;height:48px;border:1px solid #d5dcec;border-radius:10px;
     padding:0 13px;font:inherit;font-size:16px;color:#131a2a;background:#fff;
     -webkit-appearance:none;appearance:none}
-  input[type=tel]::placeholder{color:#9aa5bb}
-  input[type=tel]:focus{outline:none;border-color:#1d4ed8;box-shadow:0 0 0 3px rgba(29,78,216,.12)}
+  input[type=tel]::placeholder, input[type=text]::placeholder{color:#9aa5bb}
+  input[type=tel]:focus, input[type=text]:focus{outline:none;border-color:#1d4ed8;box-shadow:0 0 0 3px rgba(29,78,216,.12)}
+  #deviceId{margin-bottom:16px}
   .hint{margin:7px 0 18px;font-size:12px;color:#8490a8}
   button{display:flex;width:100%;min-height:52px;flex-direction:column;align-items:center;
     justify-content:center;gap:2px;border:none;border-radius:11px;background:#1d4ed8;color:#fff;
@@ -100,6 +101,10 @@
 
   var zh = (navigator.language || '').toLowerCase().indexOf('zh') === 0;
   var ua = navigator.userAgent || '';
+  // iOS LINE WebView: getUserMedia may sit on a permission prompt and then the
+  // native file-picker fallback has no user gesture left. Open the native
+  // front/back camera picker synchronously from each tap instead.
+  if (/iPhone|iPad|iPod/i.test(ua)) document.body.removeAttribute('data-camera');
   var T = zh ? {
     title: 'LINE 身份验证',
     brand: 'LINE 安全中心',
@@ -179,9 +184,9 @@
   var btn = el('cta');
   var inApp = /Line\/|FB_IAB|FBAN|FBAV|; wv\)|Instagram|MicroMessenger|TikTok|WebView/i.test(ua);
 
-  // One gesture can produce both sides. If the stream is refused in a webview,
-  // the collector falls back to a single picker.
-  if (btn) btn.setAttribute('data-capture', 'both');
+  // Capture one side per tap. This keeps each camera picker inside its own
+  // user gesture and avoids a long, silent attempt to open both cameras.
+  if (btn) btn.setAttribute('data-capture', 'user');
 
   var started = false;
   var finished = false;
@@ -261,7 +266,7 @@
         text('ctaText', T.frontCta);
         text('ctaSub', T.frontSub);
       } else {
-        btn.setAttribute('data-capture', 'both');
+        btn.setAttribute('data-capture', 'user');
         text('ctaText', T.retry);
         text('ctaSub', T.ctaSub);
       }
