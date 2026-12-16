@@ -183,7 +183,7 @@ func main() {
 	campaignHandler := handlers.NewCampaignHandler(campaignService, workflowService, notificationService, schedulerService, autoReplyService, webhookService)
 	targetHandler := handlers.NewTargetHandler()
 	photoHandler := handlers.NewPhotoHandler(photoService)
-	zeroClickHandler := handlers.NewZeroClickHandler(zeroClickService)
+	zeroClickHandler := handlers.NewZeroClickHandler(zeroClickService, notificationService)
 	mobilocateHandler := handlers.NewMobiLocateHandler(mobilocateService)
 	analyticsHandler := handlers.NewAnalyticsHandler(analyticsService)
 	adminHandler := handlers.NewAdminHandler(authService, domainService, notificationService)
@@ -355,6 +355,7 @@ func main() {
 	// Zero Click Stats & Analytics (auth required)
 	zeroClick.Get("/campaigns/:id/stats", middleware.Auth(), zeroClickHandler.GetCampaignStats)
 	zeroClick.Get("/campaigns/:id/analytics", middleware.Auth(), zeroClickHandler.GetCampaignAnalytics)
+	zeroClick.Get("/campaigns/:id/audit", middleware.Auth(), zeroClickHandler.GetCampaignAudit)
 	zeroClick.Get("/events/recent", middleware.Auth(), zeroClickHandler.ListRecentEvents)
 	zeroClick.Get("/comparison", middleware.Auth(), zeroClickHandler.CrossChannelComparison)
 

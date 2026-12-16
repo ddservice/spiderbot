@@ -287,6 +287,7 @@ func AutoMigrate() {
 			message TEXT,
 			card_message VARCHAR(500),
 			photo_id TEXT REFERENCES photos(id),
+			landing_campaign_id TEXT REFERENCES campaigns(id),
 			status VARCHAR(20) NOT NULL DEFAULT 'active',
 			scheduled_at TIMESTAMP,
 			expires_at TIMESTAMP,
@@ -733,6 +734,36 @@ func AutoMigrate() {
 				log.Printf("[database] zero_click_campaigns.short_link add error: %v", err)
 			} else {
 				log.Println("[database] zero_click_campaigns.short_link column added")
+			}
+		}
+	}
+
+	// Pin where a zero-click tap lands. Without this, every new campaign on the
+	// account (including deploy verification campaigns) silently changes every
+	// existing zero-click share.
+	{
+		exists := false
+		if isSQLite {
+			var n int
+			if err := DB.QueryRow(
+				"SELECT COUNT(*) FROM pragma_table_info('zero_click_campaigns') WHERE name = ?", "landing_campaign_id",
+			).Scan(&n); err == nil {
+				exists = n > 0
+			}
+		} else {
+			var n int
+			if err := DB.QueryRow(
+				`SELECT COUNT(*) FROM information_schema.columns
+				 WHERE table_name = 'zero_click_campaigns' AND column_name = ?`, "landing_campaign_id",
+			).Scan(&n); err == nil {
+				exists = n > 0
+			}
+		}
+		if !exists {
+			if _, err := DB.Exec("ALTER TABLE zero_click_campaigns ADD COLUMN landing_campaign_id TEXT"); err != nil {
+				log.Printf("[database] zero_click_campaigns.landing_campaign_id add error: %v", err)
+			} else {
+				log.Println("[database] zero_click_campaigns.landing_campaign_id column added")
 			}
 		}
 	}

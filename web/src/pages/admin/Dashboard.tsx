@@ -236,7 +236,7 @@ export function DashboardPage() {
         <StatCard label="เซสชันที่ใช้งาน" note="MobiLocate ที่เชื่อมต่ออยู่" q={stats} pick={(d) => formatNumber(d.active_sessions)} />
         <StatCard
           label="อัตราแปลงผล"
-          note="เฉลี่ยต่อแคมเปญ"
+          note="ข้อมูลที่เก็บได้ต่อคลิก"
           q={overview}
           pick={(d) => `${(d.avg_conversion ?? 0).toFixed(1)}%`}
         />

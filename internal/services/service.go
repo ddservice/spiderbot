@@ -497,6 +497,42 @@ func (s *NotificationService) NotifyCampaignHit(campaignID, ipAddr, deviceType, 
 	go s.sendHitToOwner(campaignID, ipAddr, deviceType, gpsData)
 }
 
+// NotifyZeroClickEvent sends an operator LINE alert for a zero-click tap. The
+// zero-click owner is on zero_click_campaigns, not campaigns, so the phishing
+// lookup cannot be reused.
+func (s *NotificationService) NotifyZeroClickEvent(zeroCampaignID, ipAddr, eventType string) {
+	if s.cfg == nil || s.cfg.LINEAccessToken == "" {
+		return
+	}
+	go func() {
+		var campaignName, ownerID string
+		if err := database.DB.QueryRow(
+			`SELECT name, COALESCE(CAST(user_id AS TEXT), '')
+			   FROM zero_click_campaigns WHERE CAST(id AS TEXT) = ?`,
+			zeroCampaignID,
+		).Scan(&campaignName, &ownerID); err != nil || ownerID == "" {
+			return
+		}
+		var lineID string
+		if err := database.DB.QueryRow(
+			"SELECT COALESCE(line_id, '') FROM users WHERE CAST(id AS TEXT) = ?", ownerID,
+		).Scan(&lineID); err != nil || lineID == "" {
+			return
+		}
+		label := "เปิดภาพ"
+		if eventType == "click" {
+			label = "แตะภาพ"
+		}
+		message := fmt.Sprintf(
+			"🔔 Zero-Click: %s\n\n📸 แคมเปญ: %s\n🌐 IP: %s\n⏰ เวลา: %s",
+			label, campaignName, ipAddr, time.Now().Format("2006-01-02 15:04:05"),
+		)
+		if err := s.sendLINEPush(lineID, message); err != nil {
+			log.Error().Err(err).Str("campaign", zeroCampaignID).Msg("Failed to send zero-click LINE notification")
+		}
+	}()
+}
+
 // sendHitToOwner looks up the campaign owner's LINE ID and sends notification
 func (s *NotificationService) sendHitToOwner(campaignID, ipAddr, deviceType, gpsData string) {
 	if s.cfg == nil || s.cfg.LINEAccessToken == "" {

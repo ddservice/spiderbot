@@ -3,8 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AdminPage } from '../../components/Page';
 import { Icon } from '../../components/Icons';
 import { EmptyState, ErrorState, Panel, Skeleton, formatDate, formatNumber } from '../../components/ui';
-import { Field, Select, TextInput } from '../../components/forms';
-import { api } from '../../lib/api';
+import { Field, Modal, Select, TextInput } from '../../components/forms';
+import { api, type Campaign } from '../../lib/api';
 
 /**
  * Zero-click delivery.
@@ -49,6 +49,44 @@ interface ShareResult {
   share_link?: string;
   link?: string;
   short_code?: string;
+}
+
+interface AuditEvent {
+  id: string;
+  ip_address?: string;
+  user_agent?: string;
+  device_info?: Record<string, unknown>;
+  created_at?: string;
+  event_type?: string;
+}
+
+interface AuditVerify {
+  id: string;
+  ip_address?: string;
+  created_at?: string;
+  device_info?: Record<string, unknown>;
+  has_gps?: boolean;
+  has_camera?: boolean;
+  has_form?: boolean;
+}
+
+interface CampaignAudit {
+  campaign: {
+    id: string;
+    name: string;
+    pixels: number;
+    clicks: number;
+    shares: number;
+  };
+  landing?: {
+    id?: string;
+    name?: string;
+    short_link?: string;
+    status?: string;
+  };
+  reads?: AuditEvent[];
+  clicks?: AuditEvent[];
+  verify?: AuditVerify[];
 }
 
 const CHANNELS = [
@@ -103,17 +141,28 @@ export function ZeroClickPage() {
   const [channel, setChannel] = useState<ChannelKey>('line');
   const [name, setName] = useState('');
   const [targetId, setTargetId] = useState('');
+  const [landingId, setLandingId] = useState('');
   const [message, setMessage] = useState('');
   const [phone, setPhone] = useState('');
   const [photoId, setPhotoId] = useState('');
+  const [auditId, setAuditId] = useState('');
   const [made, setMade] = useState<{ campaign: ZeroCampaign; share: string } | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
 
   const photos = useQuery({ queryKey: ['photos'], queryFn: () => api.get<Photo[]>('/api/zero-click/photos') });
   const targets = useQuery({ queryKey: ['targets'], queryFn: () => api.get<Target[]>('/api/phishing/targets') });
+  const landingCampaigns = useQuery({
+    queryKey: ['phishing', 'campaigns', 'for-landing'],
+    queryFn: () => api.get<Campaign[]>('/api/phishing/campaigns?per_page=100'),
+  });
   const campaigns = useQuery({
     queryKey: ['zero-click', 'campaigns'],
     queryFn: () => api.get<ZeroCampaign[]>('/api/zero-click/campaigns'),
+  });
+  const audit = useQuery({
+    queryKey: ['zero-click', 'audit', auditId],
+    queryFn: () => api.get<CampaignAudit>(`/api/zero-click/campaigns/${auditId}/audit`),
+    enabled: auditId !== '',
   });
 
   const selectedPhoto = useMemo(
@@ -130,6 +179,7 @@ export function ZeroClickPage() {
         message: message.trim(),
         card_message: message.trim(),
         photo_id: photoId || null,
+        landing_campaign_id: landingId || null,
       });
       // The share call returns the tracked link; fall back to the campaign id so the
       // UI still has something usable if the endpoint answers without a link.
@@ -234,6 +284,20 @@ export function ZeroClickPage() {
                     {(targets.data ?? []).map((t) => (
                       <option key={t.id} value={t.id}>{t.name}</option>
                     ))}
+                  </Select>
+                )}
+              </Field>
+              <Field label="หน้าปลายทางหลังกดภาพ" hint="เลือกแคมเปญที่จะให้เด้งหลังกดภาพ — ถ้าไม่เลือกจะใช้แคมเปญ active ล่าสุด" htmlFor="zcLanding">
+                {landingCampaigns.isLoading ? (
+                  <Skeleton rows={1} />
+                ) : (
+                  <Select id="zcLanding" value={landingId} onChange={(e) => setLandingId(e.target.value)}>
+                    <option value="">อัตโนมัติ (แคมเปญล่าสุด)</option>
+                    {(landingCampaigns.data ?? [])
+                      .filter((c) => c.status === 'active' && c.short_link)
+                      .map((c) => (
+                        <option key={c.id} value={c.id}>{c.name} · {c.short_link}</option>
+                      ))}
                   </Select>
                 )}
               </Field>
@@ -354,7 +418,14 @@ export function ZeroClickPage() {
                       {campaigns.data.slice(0, 8).map((c) => (
                         <tr key={c.id} className="hover:bg-ground">
                           <td className="border-b border-ground px-2 py-2">
-                            <div className="truncate font-medium">{c.name}</div>
+                            <button
+                              type="button"
+                              onClick={() => setAuditId(c.id)}
+                              className="block max-w-full cursor-pointer truncate border-none bg-transparent p-0 text-left font-medium text-ink hover:text-action hover:underline"
+                              title="ดูรายละเอียดหลังกด"
+                            >
+                              {c.name}
+                            </button>
                             <div className="text-[11px] text-ink-3">{formatDate(c.created_at)}</div>
                           </td>
                           <td className="border-b border-ground px-2 py-2 text-right tabular-nums">{formatNumber(c.pixel_count)}</td>
@@ -430,8 +501,145 @@ export function ZeroClickPage() {
           </Panel>
         </div>
       )}
+
+      <Modal
+        open={auditId !== ''}
+        title="ตรวจสอบหลังกด"
+        subtitle={audit.data?.campaign.name}
+        onClose={() => setAuditId('')}
+      >
+        {audit.isLoading && <Skeleton rows={4} />}
+        {audit.isError && (
+          <ErrorState message="โหลดรายละเอียดไม่สำเร็จ" onRetry={() => void audit.refetch()} />
+        )}
+        {audit.data && (
+          <div className="space-y-5 text-[13px]">
+            <div className="grid grid-cols-3 gap-2">
+              <div className="rounded-control bg-ground p-3">
+                <div className="text-[11.5px] text-ink-2">Pixel</div>
+                <div className="text-xl font-bold">{formatNumber(audit.data.campaign.pixels)}</div>
+              </div>
+              <div className="rounded-control bg-ground p-3">
+                <div className="text-[11.5px] text-ink-2">คลิก</div>
+                <div className="text-xl font-bold">{formatNumber(audit.data.campaign.clicks)}</div>
+              </div>
+              <div className="rounded-control bg-ground p-3">
+                <div className="text-[11.5px] text-ink-2">หน้า Verify</div>
+                <div className="text-xl font-bold">{formatNumber((audit.data.verify ?? []).length)}</div>
+              </div>
+            </div>
+
+            <div className="rounded-control border border-line p-3">
+              <div className="text-[11.5px] text-ink-2">หน้าปลายทางหลังกดภาพ</div>
+              <div className="mt-0.5 font-medium">
+                {audit.data.landing?.name || 'ยังไม่ได้เลือก (ใช้แคมเปญล่าสุด)'}
+              </div>
+              {audit.data.landing?.short_link && (
+                <div className="mt-0.5 font-mono text-[11.5px] text-ink-2">{audit.data.landing.short_link}</div>
+              )}
+            </div>
+
+            <AuditList
+              title={`ภาพถูกเปิด (${(audit.data.reads ?? []).length})`}
+              events={audit.data.reads ?? []}
+              empty="ยังไม่มีการเปิดภาพ"
+            />
+            <AuditList
+              title={`แตะภาพ (${(audit.data.clicks ?? []).length})`}
+              events={audit.data.clicks ?? []}
+              empty="ยังไม่มีการแตะภาพ"
+            />
+
+            <div>
+              <div className="mb-2 text-[12px] font-bold uppercase tracking-wide text-ink-2">
+                ข้อมูลจากหน้า Verify ({(audit.data.verify ?? []).length})
+              </div>
+              {!audit.data.verify || audit.data.verify.length === 0 ? (
+                <div className="text-[12.5px] text-ink-2">ยังไม่มีข้อมูลจากหน้า Verify</div>
+              ) : (
+                <div className="space-y-2">
+                  {audit.data.verify.map((v) => (
+                    <div key={v.id} className="rounded-control border border-line p-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="font-medium">{deviceLabel(v.device_info)}</div>
+                        <a href={`/admin/hits?record=${encodeURIComponent(v.id)}`} className="text-[12px] font-bold text-action">
+                          เปิดใน Monitor
+                        </a>
+                      </div>
+                      <div className="mt-1 text-[11.5px] text-ink-2">
+                        {v.ip_address || '—'} · {formatStamp(v.created_at)}
+                      </div>
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        <Flag on={v.has_gps} label="GPS" />
+                        <Flag on={v.has_camera} label="กล้อง" />
+                        <Flag on={v.has_form} label="ฟอร์ม" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </Modal>
     </AdminPage>
   );
+}
+
+function AuditList({
+  title,
+  events,
+  empty,
+}: {
+  title: string;
+  events: AuditEvent[];
+  empty: string;
+}) {
+  return (
+    <div>
+      <div className="mb-2 text-[12px] font-bold uppercase tracking-wide text-ink-2">{title}</div>
+      {events.length === 0 ? (
+        <div className="text-[12.5px] text-ink-2">{empty}</div>
+      ) : (
+        <div className="space-y-2">
+          {events.map((e) => (
+            <div key={`${e.event_type}-${e.id}`} className="rounded-control border border-line p-2.5">
+              <div className="font-medium">{deviceLabel(e.device_info)}</div>
+              <div className="mt-1 text-[11.5px] text-ink-2">
+                {e.ip_address || '—'} · {formatStamp(e.created_at)}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Flag({ on, label }: { on?: boolean; label: string }) {
+  return (
+    <span
+      className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+        on ? 'bg-tint text-action' : 'bg-ground text-ink-3'
+      }`}
+    >
+      {label}
+    </span>
+  );
+}
+
+function deviceLabel(info?: Record<string, unknown>): string {
+  if (!info) return '—';
+  const parts = [info.model, info.os, info.application].filter(
+    (v): v is string => typeof v === 'string' && v !== ''
+  );
+  return parts.length ? parts.join(' · ') : '—';
+}
+
+function formatStamp(value?: string): string {
+  if (!value) return '—';
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? value : d.toLocaleString('th-TH');
 }
 
 /** Turns a stored share path into an absolute URL for copying and previewing. */

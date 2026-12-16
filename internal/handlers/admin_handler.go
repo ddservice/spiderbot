@@ -380,7 +380,8 @@ func (h *AnalyticsHandler) GetRealtimeFeed(c fiber.Ctx) error {
 			// Portable replacement for the SQLite-only relative time expression.
 			cutoff := time.Now().UTC().Add(-5 * time.Minute).Format("2006-01-02 15:04:05")
 			rows, err := database.DB.Query(
-				"SELECT dr.id, "+
+				"SELECT * FROM ("+
+					"SELECT dr.id, "+
 					"COALESCE(CAST(dr.campaign_id AS TEXT), CAST(dr.zero_campaign_id AS TEXT), ''), "+
 					"COALESCE(CAST(dr.ip_address AS TEXT), ''), "+
 					"COALESCE(CAST(dr.gps_data AS TEXT), '{}'), "+
@@ -390,8 +391,17 @@ func (h *AnalyticsHandler) GetRealtimeFeed(c fiber.Ctx) error {
 					"FROM data_records dr "+
 					"LEFT JOIN campaigns c ON c.id = dr.campaign_id "+
 					"LEFT JOIN zero_click_campaigns z ON z.id = dr.zero_campaign_id "+
-					"WHERE dr.created_at > ? ORDER BY dr.created_at DESC LIMIT 20",
-				cutoff)
+					"WHERE dr.created_at > ? "+
+					"UNION ALL "+
+					"SELECT CAST(e.id AS TEXT), CAST(e.campaign_id AS TEXT), "+
+					"COALESCE(CAST(e.ip_address AS TEXT), ''), '{}', "+
+					"COALESCE(CAST(e.created_at AS TEXT), ''), "+
+					"COALESCE(z.name, ''), 'zero_click_click' "+
+					"FROM zero_click_events e "+
+					"LEFT JOIN zero_click_campaigns z ON z.id = e.campaign_id "+
+					"WHERE e.event_type = 'click' AND e.created_at > ? "+
+					") AS feed ORDER BY 5 DESC LIMIT 20",
+				cutoff, cutoff)
 			if err != nil {
 				return true
 			}
@@ -449,13 +459,20 @@ func (h *AnalyticsHandler) GetCampaignAnalyticsOverview(c fiber.Ctx) error {
 	var totalClicks int
 	var avgConversion float64
 	var totalDataRecords int
+	var campaignDataRecords int
 	err := database.DB.QueryRow(
 		"SELECT COUNT(*), COALESCE(SUM(click_count),0), "+
-			"COALESCE(AVG(CAST(click_count AS FLOAT) / NULLIF(max_clicks, 0) * 100), 0), "+
+			"(SELECT COUNT(*) FROM data_records WHERE campaign_id IS NOT NULL), "+
 			"(SELECT COUNT(*) FROM data_records) FROM campaigns",
-	).Scan(&totalCampaigns, &totalClicks, &avgConversion, &totalDataRecords)
+	).Scan(&totalCampaigns, &totalClicks, &campaignDataRecords, &totalDataRecords)
 	if err != nil {
 		return c.JSON(fiber.Map{"success": false, "error": "Database error: " + err.Error()})
+	}
+	if totalClicks > 0 {
+		avgConversion = float64(campaignDataRecords) / float64(totalClicks) * 100
+		if avgConversion > 100 {
+			avgConversion = 100
+		}
 	}
 
 	return c.JSON(fiber.Map{

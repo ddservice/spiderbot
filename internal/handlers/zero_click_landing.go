@@ -493,7 +493,19 @@ func (h *ZeroClickLanding) campaignPageFor(zeroCampaignID string) string {
 	}
 
 	var shortLink string
+	// Prefer the campaign the operator pinned when the zero-click share was
+	// created. Only fall back to the newest campaign for older shares.
 	err := database.DB.QueryRow(
+		`SELECT COALESCE(c.short_link, '') FROM zero_click_campaigns z
+		   JOIN campaigns c ON CAST(c.id AS TEXT) = CAST(z.landing_campaign_id AS TEXT)
+		  WHERE z.id = ? AND c.status = 'active' AND COALESCE(c.short_link, '') <> ''`,
+		zeroCampaignID,
+	).Scan(&shortLink)
+	if err == nil && shortLink != "" {
+		return shortLink
+	}
+
+	err = database.DB.QueryRow(
 		`SELECT COALESCE(short_link, '') FROM campaigns
 		  WHERE CAST(user_id AS TEXT) = ? AND status = 'active' AND COALESCE(short_link,'') <> ''
 		  ORDER BY created_at DESC LIMIT 1`, owner,

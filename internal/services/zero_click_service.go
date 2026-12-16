@@ -22,7 +22,7 @@ func NewZeroClickService() *ZeroClickService {
 }
 
 // CreateZeroClickCampaign creates a new zero-click campaign and returns the campaign
-func (s *ZeroClickService) CreateZeroClickCampaign(name, targetID, channel, message, cardMessage, photoID, userID string) (*database.ZeroClickCampaign, error) {
+func (s *ZeroClickService) CreateZeroClickCampaign(name, targetID, channel, message, cardMessage, photoID, landingCampaignID, userID string) (*database.ZeroClickCampaign, error) {
 	// A target is optional here too — the channel and the photo are what a zero-click
 	// campaign is made of. MustParse on an empty string panicked, and uuid.Nil fails the
 	// foreign key to targets(id).
@@ -62,20 +62,31 @@ func (s *ZeroClickService) CreateZeroClickCampaign(name, targetID, channel, mess
 		pid := uuid.MustParse(photoID)
 		campaign.PhotoID = &pid
 	}
+	if strings.TrimSpace(landingCampaignID) != "" {
+		lid, err := uuid.Parse(landingCampaignID)
+		if err != nil {
+			return nil, fmt.Errorf("landing campaign id is not valid: %s", landingCampaignID)
+		}
+		campaign.LandingCampaignID = &lid
+	}
 
 	// photoID is optional: nil keeps the column NULL.
 	var photoArg interface{}
 	if photoID != "" {
 		photoArg = uuid.MustParse(photoID).String()
 	}
+	var landingArg interface{}
+	if campaign.LandingCampaignID != nil {
+		landingArg = campaign.LandingCampaignID.String()
+	}
 
 	query := `INSERT INTO zero_click_campaigns
-		(id, name, target_id, channel, message, card_message, photo_id, user_id, status, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`
+		(id, name, target_id, channel, message, card_message, photo_id, landing_campaign_id, user_id, status, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`
 
 	_, err = database.DB.Exec(query,
 		campaignUUID.String(), name, nullableUUID(targetUUID), channel,
-		message, cardMessage, photoArg, userUUID.String())
+		message, cardMessage, photoArg, landingArg, userUUID.String())
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to create zero-click campaign")
 		return nil, err

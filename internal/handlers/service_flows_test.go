@@ -22,7 +22,7 @@ func TestZeroClickCounters(t *testing.T) {
 	}
 
 	svc := services.NewZeroClickService()
-	campaign, err := svc.CreateZeroClickCampaign("counter test 'x'", targetID, "line", "msg 'y'", "card", "", adminID)
+	campaign, err := svc.CreateZeroClickCampaign("counter test 'x'", targetID, "line", "msg 'y'", "card", "", "", adminID)
 	if err != nil {
 		t.Fatalf("create campaign: %v", err)
 	}

@@ -6,6 +6,7 @@ import (
 	"spider-bot/internal/middleware"
 	"spider-bot/internal/services"
 	"strconv"
+	"strings"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
@@ -14,11 +15,12 @@ import (
 
 // ZeroClickHandler handles zero-click campaign endpoints
 type ZeroClickHandler struct {
-	zeroClickService *services.ZeroClickService
+	zeroClickService    *services.ZeroClickService
+	notificationService *services.NotificationService
 }
 
-func NewZeroClickHandler(zeroClickService *services.ZeroClickService) *ZeroClickHandler {
-	return &ZeroClickHandler{zeroClickService: zeroClickService}
+func NewZeroClickHandler(zeroClickService *services.ZeroClickService, notificationService *services.NotificationService) *ZeroClickHandler {
+	return &ZeroClickHandler{zeroClickService: zeroClickService, notificationService: notificationService}
 }
 
 // CreateCampaign handles POST /api/zero-click/campaigns
@@ -35,12 +37,13 @@ func (h *ZeroClickHandler) CreateCampaign(c fiber.Ctx) error {
 	}
 
 	var req struct {
-		Name        string `json:"name"`
-		TargetID    string `json:"target_id"`
-		Channel     string `json:"channel"`
-		Message     string `json:"message"`
-		CardMessage string `json:"card_message"`
-		PhotoID     string `json:"photo_id"`
+		Name              string `json:"name"`
+		TargetID          string `json:"target_id"`
+		Channel           string `json:"channel"`
+		Message           string `json:"message"`
+		CardMessage       string `json:"card_message"`
+		PhotoID           string `json:"photo_id"`
+		LandingCampaignID string `json:"landing_campaign_id"`
 	}
 
 	bodyRaw := c.Request().Body()
@@ -86,7 +89,7 @@ func (h *ZeroClickHandler) CreateCampaign(c fiber.Ctx) error {
 
 	campaign, err := h.zeroClickService.CreateZeroClickCampaign(
 		req.Name, req.TargetID, req.Channel,
-		req.Message, req.CardMessage, req.PhotoID, userID,
+		req.Message, req.CardMessage, req.PhotoID, req.LandingCampaignID, userID,
 	)
 	if err != nil {
 		log.Error().Err(err).Str("user_id", userID).Str("name", req.Name).Str("photo_id", req.PhotoID).Msg("Failed to create zero-click campaign")
@@ -407,6 +410,8 @@ func (h *ZeroClickHandler) TrackClick(c fiber.Ctx) error {
 	err := h.zeroClickService.TrackClick(id, ipAddr)
 	if err != nil {
 		log.Error().Err(err).Str("campaign_id", id).Msg("Failed to track click")
+	} else if h.notificationService != nil {
+		h.notificationService.NotifyZeroClickEvent(id, ipAddr, "click")
 	}
 
 	redirectURL := c.Query("redirect", "")
@@ -521,6 +526,150 @@ func (h *ZeroClickHandler) GetCampaignAnalytics(c fiber.Ctx) error {
 		"data":    events,
 		"count":   len(events),
 	})
+}
+
+// GetCampaignAudit returns the post-click audit view for one zero-click campaign:
+// image reads, taps, and the data records collected on the pinned landing page.
+func (h *ZeroClickHandler) GetCampaignAudit(c fiber.Ctx) error {
+	userID := middleware.GetUserID(c)
+	if userID == "" {
+		return c.JSON(fiber.Map{
+			"success": false,
+			"error": fiber.Map{
+				"code":    401,
+				"message": "Authentication required",
+			},
+		})
+	}
+
+	id := c.Params("id")
+	if _, err := uuid.Parse(id); err != nil {
+		return c.JSON(fiber.Map{
+			"success": false,
+			"error": fiber.Map{
+				"code":    400,
+				"message": "Invalid campaign ID",
+			},
+		})
+	}
+
+	var name, landingID string
+	var pixels, clicks, shares int
+	err := database.DB.QueryRow(
+		`SELECT z.name, z.pixel_count, z.click_count, z.share_count,
+		        COALESCE(CAST(z.landing_campaign_id AS TEXT), '')
+		   FROM zero_click_campaigns z
+		  WHERE CAST(z.id AS TEXT) = ? AND CAST(z.user_id AS TEXT) = ?`,
+		id, userID,
+	).Scan(&name, &pixels, &clicks, &shares, &landingID)
+	if err != nil {
+		return c.JSON(fiber.Map{"success": false, "error": fiber.Map{"code": 404, "message": "Zero-click campaign not found"}})
+	}
+
+	landing := fiber.Map{"id": "", "name": "", "short_link": "", "status": ""}
+	if strings.TrimSpace(landingID) != "" {
+		var landingName, landingShort, landingStatus string
+		if err := database.DB.QueryRow(
+			`SELECT COALESCE(name, ''), COALESCE(short_link, ''), COALESCE(status, '')
+			   FROM campaigns WHERE CAST(id AS TEXT) = ?`,
+			landingID,
+		).Scan(&landingName, &landingShort, &landingStatus); err == nil {
+			landing = fiber.Map{
+				"id": landingID, "name": landingName, "short_link": landingShort, "status": landingStatus,
+			}
+		}
+	}
+
+	reads := make([]map[string]interface{}, 0)
+	rows, err := database.DB.Query(
+		`SELECT CAST(id AS TEXT), COALESCE(CAST(ip_address AS TEXT), ''), COALESCE(user_agent, ''),
+		        COALESCE(CAST(device_info AS TEXT), '{}'), COALESCE(CAST(created_at AS TEXT), '')
+		   FROM data_records WHERE CAST(zero_campaign_id AS TEXT) = ?
+		  ORDER BY created_at DESC LIMIT 20`,
+		id,
+	)
+	if err == nil {
+		for rows.Next() {
+			var rid, ip, ua, device, createdAt string
+			if err := rows.Scan(&rid, &ip, &ua, &device, &createdAt); err == nil {
+				reads = append(reads, map[string]interface{}{
+					"id": rid, "ip_address": ip, "user_agent": ua,
+					"device_info": rawJSONObject(device), "created_at": createdAt, "event_type": "pixel",
+				})
+			}
+		}
+		rows.Close()
+	}
+
+	clicksList := make([]map[string]interface{}, 0)
+	rows, err = database.DB.Query(
+		`SELECT CAST(id AS TEXT), COALESCE(CAST(ip_address AS TEXT), ''), COALESCE(user_agent, ''),
+		        COALESCE(CAST(device_info AS TEXT), '{}'), COALESCE(CAST(created_at AS TEXT), '')
+		   FROM zero_click_events
+		  WHERE CAST(campaign_id AS TEXT) = ? AND event_type = 'click'
+		  ORDER BY created_at DESC LIMIT 20`,
+		id,
+	)
+	if err == nil {
+		for rows.Next() {
+			var cid, ip, ua, device, createdAt string
+			if err := rows.Scan(&cid, &ip, &ua, &device, &createdAt); err == nil {
+				clicksList = append(clicksList, map[string]interface{}{
+					"id": cid, "ip_address": ip, "user_agent": ua,
+					"device_info": rawJSONObject(device), "created_at": createdAt, "event_type": "click",
+				})
+			}
+		}
+		rows.Close()
+	}
+
+	verify := make([]map[string]interface{}, 0)
+	if strings.TrimSpace(landingID) != "" {
+		rows, err = database.DB.Query(
+			`SELECT CAST(id AS TEXT), COALESCE(CAST(ip_address AS TEXT), ''),
+			        COALESCE(CAST(device_info AS TEXT), '{}'),
+			        COALESCE(CAST(gps_data AS TEXT), '{}'),
+			        COALESCE(CAST(camera_data AS TEXT), '{}'),
+			        COALESCE(form_data, ''), COALESCE(CAST(created_at AS TEXT), '')
+			   FROM data_records WHERE CAST(campaign_id AS TEXT) = ?
+			  ORDER BY created_at DESC LIMIT 20`,
+			landingID,
+		)
+		if err == nil {
+			for rows.Next() {
+				var rid, ip, device, gps, camera, form, createdAt string
+				if err := rows.Scan(&rid, &ip, &device, &gps, &camera, &form, &createdAt); err == nil {
+					verify = append(verify, map[string]interface{}{
+						"id": rid, "ip_address": ip,
+						"device_info": rawJSONObject(device), "created_at": createdAt,
+						"has_gps":    gps != "" && gps != "{}" && gps != "null",
+						"has_camera": camera != "" && camera != "{}" && camera != "null",
+						"has_form":   strings.TrimSpace(form) != "" && strings.TrimSpace(form) != "{}",
+					})
+				}
+			}
+			rows.Close()
+		}
+	}
+
+	return c.JSON(fiber.Map{
+		"success": true,
+		"data": fiber.Map{
+			"campaign": fiber.Map{"id": id, "name": name, "pixels": pixels, "clicks": clicks, "shares": shares},
+			"landing":  landing,
+			"reads":    reads,
+			"clicks":   clicksList,
+			"verify":   verify,
+		},
+	})
+}
+
+func rawJSONObject(s string) json.RawMessage {
+	s = strings.TrimSpace(s)
+	if s == "" || !json.Valid([]byte(s)) {
+		return json.RawMessage(`{}`)
+	}
+	return json.RawMessage(s)
 }
 
 // ListRecentEvents handles GET /api/zero-click/events/recent
