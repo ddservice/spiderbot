@@ -124,6 +124,11 @@ code, body, _ = http('GET', f'/api/phishing/campaigns/{camp_id}/analytics', cook
 an = json.loads(body).get('data', {})
 check('analytics counts', an.get('ClickCount', 0) >= 1 and an.get('DataCount', 0) >= 3, json.dumps(an))
 
+# 7. remove the verification campaign so deploy checks do not clutter the dashboard.
+if camp_id:
+    code, body, _ = http('DELETE', f'/api/phishing/campaigns/{camp_id}', cookie=cookie)
+    check('cleanup test campaign', code == 200, body.decode()[:80])
+
 fails = [r for r in results if not r[1]]
 print(f"\nTOTAL: {len(results)} checks, {len(fails)} failed")
 sys.exit(1 if fails else 0)
