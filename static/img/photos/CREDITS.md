@@ -33,3 +33,16 @@ preview: lingerie, pin-up and film-noir portraits.
 | Soft-Sexy 03 – Pin-up Model | [A Star and Stripes](https://commons.wikimedia.org/wiki/File:A_Star_and_Stripes_(15725153796).jpg) | Lies Thru a Lens | CC BY 2.0 |
 | Soft-Sexy 04 – Film Noir Portrait | [*TODAY'S PHOTO* - Kirsty](https://commons.wikimedia.org/wiki/File:*TODAYS_PHOTO*_-_Kirsty_(8543976907).jpg) | Lies Thru a Lens | CC BY 2.0 |
 | Soft-Sexy 05 – Blonde Lingerie | [0-blonde-with-thong](https://commons.wikimedia.org/wiki/File:0-blonde-with-thong.JPG) | David Shankbone | CC BY-SA 3.0 |
+
+## Asian set (uploaded to the Media Library, not in this folder)
+
+Uploaded on 2026-12-16 for the Chinese/Asian target set.
+
+| Library name | Source | Author | License |
+|---|---|---|---|
+| Asian 01 – Chinese Selfie | [A woman taking selfie on Luoyang Bridge](https://commons.wikimedia.org/wiki/File:A_woman_taking_selfie_on_Luoyang_Bridge,_Quanzhou_(20201001150243).jpg) | N509FZ | CC BY-SA 4.0 |
+| Asian 02 – Chinese Qipao | [Jiajia in qipao](https://commons.wikimedia.org/wiki/File:Jiajia_in_qipao_(434614454).jpg) | Jakob Montrasio | CC BY 2.0 |
+| Asian 03 – Chinese Bikini | [A bikini which in yellow](https://commons.wikimedia.org/wiki/File:A_bikini_which_in_yellow.jpg) | PQ77wd | CC BY-SA 4.0 |
+| Asian 04 – Singapore Bikini | [Lovely model - Tricia from Singapore -Bikini](https://commons.wikimedia.org/wiki/File:Lovely_model_-_Tricia_from_Singapore_-Bikini.jpg) | Ted Ollikkala | CC BY 2.0 |
+| Asian 05 – Japanese Pool Model | [Japanese pool photo session model](https://commons.wikimedia.org/wiki/File:Japanese_pool_photo_session_model_IMG_0818.jpg) | Bject | CC BY-SA 4.0 |
+| Asian 06 – Thai Swimsuit | [Miss Grand Thailand 2025 Best in Swimsuit](https://commons.wikimedia.org/wiki/File:The_last_two_contestants_in_the_Best_Performance_category_in_the_Miss_Grand_Thailand_2025%27s_Best_in_Swimsuit_sub-contest.jpg) | GrandTV | CC BY 3.0 |

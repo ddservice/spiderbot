@@ -97,6 +97,9 @@ func (h *ZeroClickLanding) Page(c fiber.Ctx) error {
 	// & or # would otherwise truncate the link the recipient taps.
 	html = strings.ReplaceAll(html, "{{REDIRECT}}", htmlEscape(url.QueryEscape(redirect)))
 	html = strings.ReplaceAll(html, "{{CAPTION}}", htmlEscape(caption))
+	lang, title := landingLanguage(caption)
+	html = strings.ReplaceAll(html, "{{LANG}}", lang)
+	html = strings.ReplaceAll(html, "{{TITLE}}", htmlEscape(title))
 	html = strings.ReplaceAll(html, "{{CODE}}", htmlEscape(c.Params("code")))
 
 	// The collector needs the campaign code to file the visit.
@@ -243,6 +246,21 @@ func htmlEscape(s string) string {
 		"&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "'", "&#39;",
 	)
 	return r.Replace(s)
+}
+
+// landingLanguage picks the page language and title from the campaign caption.
+// A Chinese caption should not get a Thai browser title (and vice versa) on the
+// landing that is supposed to look like a shared photo.
+func landingLanguage(caption string) (lang, title string) {
+	for _, r := range caption {
+		switch {
+		case r >= 0x4E00 && r <= 0x9FFF:
+			return "zh-Hans", "照片"
+		case r >= 0x0E00 && r <= 0x0E7F:
+			return "th", "ภาพ"
+		}
+	}
+	return "en", "Photo"
 }
 
 // zcCollector is the fingerprint a zero-click page sends without being touched.
@@ -426,14 +444,14 @@ const zcCollector = `
 
 // zcLandingHTML is deliberately plain: one image, no chrome.
 const zcLandingHTML = `<!DOCTYPE html>
-<html lang="th">
+<html lang="{{LANG}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta property="og:image" content="/z/img/{{CODE}}">
-<meta property="og:title" content="ภาพ">
-<title>ภาพ</title>
+<meta property="og:title" content="{{TITLE}}">
+<title>{{TITLE}}</title>
 <style>
   html,body{margin:0;padding:0;background:#000;height:100%}
   body{display:flex;align-items:center;justify-content:center;min-height:100vh;min-height:100dvh}
