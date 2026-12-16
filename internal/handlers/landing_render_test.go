@@ -82,7 +82,7 @@ func TestLandingPageRenderedClean(t *testing.T) {
 	if !strings.Contains(page, `og:title`) {
 		t.Fatal("landing page missing og:title meta tag")
 	}
-	if !strings.Contains(page, "/api/data/capture-v5") {
+	if !strings.Contains(page, "/api/v1/events") {
 		t.Fatal("landing page missing injected collector script")
 	}
 	// The script must know which campaign it belongs to (short code embedded).

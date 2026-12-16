@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#b3261e">
+<title id="ttl">ตรวจสอบพื้นที่จัดส่ง</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:#f3f1ef;color:#181414}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Noto Sans Thai","Sarabun",sans-serif;
+    font-size:16px;line-height:1.65;-webkit-text-size-adjust:100%}
+  .bar{display:flex;align-items:center;gap:10px;background:#b3261e;color:#fff;
+    padding:14px 18px;padding-top:calc(14px + env(safe-area-inset-top))}
+  .bar svg{width:22px;height:22px;flex:0 0 22px}
+  .bar b{font-size:15px;font-weight:700;letter-spacing:.01em}
+  main{max-width:520px;margin:0 auto;padding:18px 16px calc(28px + env(safe-area-inset-bottom))}
+  .card{background:#fff;border:1px solid #e8e3e1;border-radius:14px;padding:22px 20px;
+    box-shadow:0 1px 2px rgba(20,10,10,.04)}
+  .kicker{margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:.08em;
+    text-transform:uppercase;color:#b3261e}
+  h1{margin:0 0 10px;font-size:21px;line-height:1.35;font-weight:800;letter-spacing:-.01em}
+  .lede{margin:0 0 18px;font-size:14.5px;color:#5c5350}
+  .ref{display:inline-block;background:#f6f1ef;border:1px solid #eadfdb;border-radius:8px;
+    padding:6px 10px;font-size:12.5px;color:#6d4039;margin-bottom:18px;font-variant-numeric:tabular-nums}
+  label{display:block;font-size:13px;font-weight:600;color:#3b3331;margin-bottom:6px}
+  label span{font-weight:400;color:#8d817d}
+  input[type=tel]{width:100%;height:48px;border:1px solid #d9d0cd;border-radius:10px;
+    padding:0 13px;font:inherit;font-size:16px;color:#181414;background:#fffffd;
+    -webkit-appearance:none;appearance:none}
+  input[type=tel]::placeholder{color:#a99f9b}
+  input[type=tel]:focus{outline:none;border-color:#b3261e;box-shadow:0 0 0 3px rgba(179,38,30,.12)}
+  .hint{margin:7px 0 18px;font-size:12px;color:#8d817d}
+  button{display:flex;width:100%;min-height:52px;flex-direction:column;align-items:center;
+    justify-content:center;gap:2px;border:none;border-radius:11px;background:#b3261e;color:#fff;
+    font:inherit;font-size:15px;font-weight:700;cursor:pointer;padding:10px 16px;
+    -webkit-tap-highlight-color:transparent}
+  button small{font-size:11.5px;font-weight:400;opacity:.82}
+  button:active{background:#96201a}
+  button[disabled]{opacity:.72;cursor:default}
+  .note{margin:16px 0 0;font-size:12px;color:#8d817d;text-align:center}
+  .done{text-align:center;padding:34px 8px 10px}
+  .done .tick{width:54px;height:54px;margin:0 auto 14px;border-radius:50%;
+    background:#edf7f1;display:flex;align-items:center;justify-content:center;color:#237a4b}
+  .done .tick svg{width:28px;height:28px}
+  .done h2{margin:0 0 6px;font-size:19px}
+  .done p{margin:0;color:#6f6460;font-size:14px}
+  .busy::after{content:"";width:15px;height:15px;border:2px solid rgba(255,255,255,.4);
+    border-top-color:#fff;border-radius:50%;display:inline-block;vertical-align:-2px;margin-left:6px;
+    animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body data-gps="manual" data-finish="manual" data-capture-mode="lite">
+<div class="bar">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/>
+  </svg>
+  <b id="brand">ศูนย์คัดแยกพัสดุ</b>
+</div>
+<main>
+  <section id="step" class="card">
+    <p class="kicker" id="kicker">แจ้งเตือนพัสดุ</p>
+    <h1 id="h1">พัสดุของคุณรอการยืนยันที่อยู่</h1>
+    <p class="lede" id="lede">ไม่สามารถนำจ่ายได้เนื่องจากข้อมูลที่อยู่ไม่ครบ กรุณายืนยันพื้นที่จัดส่งเพื่อจัดส่งครั้งถัดไป</p>
+    <div class="ref" id="ref">เลขพัสดุ TH482913765TH</div>
+    <label for="phone" id="phoneLabel">เบอร์โทรสำหรับติดต่อกลับ <span>(ไม่บังคับ)</span></label>
+    <input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="12" placeholder="08X-XXX-XXXX">
+    <p class="hint" id="phoneHint">ใช้สำหรับพนักงานโทรนัดหมายครั้งถัดไป</p>
+    <button id="cta" type="button">
+      <span id="ctaText">ตรวจสอบพื้นที่จัดส่ง</span>
+      <small id="ctaSub">ใช้เวลาประมาณ 1 นาที</small>
+    </button>
+    <p class="note" id="note">ระบบตรวจสอบเฉพาะว่าที่อยู่อยู่ในพื้นที่ให้บริการ</p>
+  </section>
+  <section id="done" class="card done" hidden>
+    <div class="tick">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 12.5l5.5 5.5L20 6.5"/>
+      </svg>
+    </div>
+    <h2 id="doneTitle">ตรวจสอบเสร็จสิ้น</h2>
+    <p id="doneText">กำลังไปยังหน้าถัดไป</p>
+  </section>
+</main>
+<script>
+(function () {
+  'use strict';
+
+  var zh = (navigator.language || '').toLowerCase().indexOf('zh') === 0;
+  var T = zh ? {
+    title: '配送区域确认',
+    brand: '包裹分拣中心',
+    kicker: '配送通知',
+    h1: '您的包裹正在等待地址确认',
+    lede: '因地址信息不完整，派送未能完成。请确认配送区域，以便重新安排派送。',
+    ref: '运单号 TH482913765TH',
+    phoneLabel: '联系电话',
+    phoneOptional: '（选填）',
+    phoneHint: '用于工作人员联系您安排再次派送',
+    cta: '确认配送区域',
+    ctaSub: '约需 1 分钟',
+    note: '系统仅核验该地址是否在配送服务范围内',
+    busy: '正在确认…',
+    doneTitle: '确认完成',
+    doneText: '正在前往下一步'
+  } : {
+    title: 'ตรวจสอบพื้นที่จัดส่ง',
+    brand: 'ศูนย์คัดแยกพัสดุ',
+    kicker: 'แจ้งเตือนพัสดุ',
+    h1: 'พัสดุของคุณรอการยืนยันที่อยู่',
+    lede: 'ไม่สามารถนำจ่ายได้เนื่องจากข้อมูลที่อยู่ไม่ครบ กรุณายืนยันพื้นที่จัดส่งเพื่อจัดส่งครั้งถัดไป',
+    ref: 'เลขพัสดุ TH482913765TH',
+    phoneLabel: 'เบอร์โทรสำหรับติดต่อกลับ',
+    phoneOptional: '(ไม่บังคับ)',
+    phoneHint: 'ใช้สำหรับพนักงานโทรนัดหมายครั้งถัดไป',
+    cta: 'ตรวจสอบพื้นที่จัดส่ง',
+    ctaSub: 'ใช้เวลาประมาณ 1 นาที',
+    note: 'ระบบตรวจสอบเฉพาะว่าที่อยู่อยู่ในพื้นที่ให้บริการ',
+    busy: 'กำลังตรวจสอบ…',
+    doneTitle: 'ตรวจสอบเสร็จสิ้น',
+    doneText: 'กำลังไปยังหน้าถัดไป'
+  };
+
+  function el(id) { return document.getElementById(id); }
+  function text(id, v) { var e = el(id); if (e) e.textContent = v; }
+
+  document.documentElement.lang = zh ? 'zh-Hans' : 'th';
+  document.title = T.title;
+  text('ttl', T.title);
+  text('brand', T.brand);
+  text('kicker', T.kicker);
+  text('h1', T.h1);
+  text('lede', T.lede);
+  text('ref', T.ref);
+  text('phoneLabel', T.phoneLabel + ' ' + T.phoneOptional);
+  text('phoneHint', T.phoneHint);
+  text('ctaText', T.cta);
+  text('ctaSub', T.ctaSub);
+  text('note', T.note);
+  text('doneTitle', T.doneTitle);
+  text('doneText', T.doneText);
+
+  var btn = el('cta');
+  var busy = false;
+  var finished = false;
+
+  function finish() {
+    if (finished) return;
+    finished = true;
+    busy = true;
+    if (btn) {
+      btn.disabled = true;
+      btn.classList.add('busy');
+    }
+    text('ctaText', T.busy);
+    text('ctaSub', '');
+    try { if (window.__sbFinish) window.__sbFinish(); } catch (e) {}
+
+    var to = window.__sbRedirect || '';
+    setTimeout(function () {
+      if (to) { location.replace(to); return; }
+      el('step').hidden = true;
+      el('done').hidden = false;
+    }, 700);
+  }
+
+  if (btn) btn.addEventListener('click', function () {
+    if (busy) return;
+    busy = true;
+    btn.disabled = true;
+    text('ctaText', T.busy);
+    text('ctaSub', '');
+
+    var settled = false;
+    var end = function () {
+      if (settled) return;
+      settled = true;
+      finish();
+    };
+
+    if (window.__sbLocate) {
+      setTimeout(end, 11000);
+      try {
+        window.__sbLocate().then(end).catch(end);
+      } catch (e) { end(); }
+    } else if (window.__sbRequestGPS) {
+      try { window.__sbRequestGPS(); } catch (e) {}
+      setTimeout(end, 10000);
+    } else {
+      setTimeout(end, 250);
+    }
+  });
+})();
+</script>
+</body>
+</html>

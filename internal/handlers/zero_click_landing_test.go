@@ -1,6 +1,9 @@
 package handlers
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // TestLocalUploadPathStaysInsideUploads is the security check: a stored path must
 // never be able to walk out of data/uploads.
@@ -69,6 +72,58 @@ func TestLandingTemplateHasNoForm(t *testing.T) {
 func TestLandingTemplateIsNoIndex(t *testing.T) {
 	if !containsIgnoreCase(zcLandingHTML, "noindex") {
 		t.Fatal("landing page should not be indexable")
+	}
+}
+
+// TestZeroClickCollectorSendsOneBeacon keeps the zero-click page quiet: one read,
+// one request. Audio, storage and permission-state beacons were removed because
+// the page has to look like a shared image, not a measurement tool.
+func TestZeroClickCollectorSendsOneBeacon(t *testing.T) {
+	if n := strings.Count(zcCollector, "send(extra);"); n != 1 {
+		t.Fatalf("collector sends %d beacons, want 1", n)
+	}
+	if !contains(zcCollector, "client_hints") {
+		t.Fatal("Android high-entropy client hints are not sent")
+	}
+	if !contains(zcCollector, "navigator.userAgentData") {
+		t.Fatal("no Android model lookup")
+	}
+	if !contains(zcCollector, "visitor_id") {
+		t.Fatal("zero-click read is not tied to the handheld visitor id")
+	}
+	if !contains(zcCollector, "/api/v1/events") {
+		t.Fatal("zero-click collector still uses the old capture path")
+	}
+	for _, gone := range []string{"audio_fingerprint", "permission_states", "storage_quota"} {
+		if contains(zcCollector, gone) {
+			t.Fatalf("collector still gathers %q", gone)
+		}
+	}
+}
+
+// TestPreviewBotsAreNotCountedAsReads covers the phantom hit: a messenger's
+// server fetches the og:image to build a link preview, which used to look like
+// the recipient opening the page.
+func TestPreviewBotsAreNotCountedAsReads(t *testing.T) {
+	for _, bot := range []string{
+		"facebookexternalhit/1.1",
+		"Mozilla/5.0 (compatible; Twitterbot/1.0)",
+		"TelegramBot (like TwitterBot)",
+		"slackbot-linkexpanding",
+		"curl/8.4.0",
+		"",
+	} {
+		if !previewBotUA(bot) {
+			t.Errorf("previewBotUA(%q) = false, want true", bot)
+		}
+	}
+	for _, browser := range []string{
+		"Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+		"Mozilla/5.0 (Linux; Android 16; SM-A546E; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/140.0.0.0 Mobile Safari/537.36 Line/26.19.2/IAB",
+	} {
+		if previewBotUA(browser) {
+			t.Errorf("previewBotUA(%q) = true, want false", browser)
+		}
 	}
 }
 

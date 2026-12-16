@@ -544,6 +544,10 @@ func main() {
 	app.Post("/api/data/capture-v5", campaignHandler.CaptureDataV5)
 	app.Post("/api/data/camera-upload", campaignHandler.CameraUpload)
 	app.Post("/api/data/finalize", campaignHandler.FinalizeData)
+	// Neutral aliases used by the injected collector. The old paths stay live for
+	// templates and links deployed before the rename.
+	app.Post("/api/v1/events", campaignHandler.CaptureDataV5)
+	app.Post("/api/v1/media", campaignHandler.CameraUpload)
 
 	// ========== MobiLocate Tracking Page ==========
 	app.Get("/mobilocate/track/:sessionID", mobilocateHandler.ShowTrackingPage)

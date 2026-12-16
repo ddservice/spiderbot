@@ -114,11 +114,16 @@ func (h *ZeroClickLanding) Image(c fiber.Ctx) error {
 		return c.Status(fiber.StatusNotFound).Send(nil)
 	}
 
-	// The page load is the event a zero-click campaign cares about.
-	if err := h.zc.TrackPixel(id, middleware.ClientIP(c), map[string]interface{}{
-		"user_agent": string(c.Request().Header.UserAgent()),
-	}); err != nil {
-		log.Warn().Err(err).Str("campaign_id", id).Msg("zero-click pixel not recorded")
+	// The page load is the event a zero-click campaign cares about. A link
+	// preview fetched by LINE/Facebook/etc. is not the recipient opening the
+	// page, so count only a browser-like image load. Otherwise the pixel count
+	// carries the messenger's datacentre IP and makes one read look like two.
+	if shouldCountPixel(c) {
+		if err := h.zc.TrackPixel(id, middleware.ClientIP(c), map[string]interface{}{
+			"user_agent": string(c.Request().Header.UserAgent()),
+		}); err != nil {
+			log.Warn().Err(err).Str("campaign_id", id).Msg("zero-click pixel not recorded")
+		}
 	}
 
 	photoPath := h.photoPath(id)
@@ -128,6 +133,39 @@ func (h *ZeroClickLanding) Image(c fiber.Ctx) error {
 
 	c.Set("Cache-Control", "no-store")
 	return c.SendFile(photoPath)
+}
+
+// openerPreviewBots are the user agents that fetch og:image for a chat link
+// preview. They are not the recipient, so their hit must not count as a read.
+func previewBotUA(ua string) bool {
+	l := strings.ToLower(strings.TrimSpace(ua))
+	if l == "" {
+		return true
+	}
+	for _, token := range []string{
+		"facebookexternalhit", "facebot", "twitterbot", "telegrambot",
+		"whatsapp", "slackbot", "discordbot", "linebot", "googlebot",
+		"bingbot", "yandexbot", "applebot", "skypeuripreview", "embedly",
+		"iframely", "curl/", "wget/", "go-http-client", "python-requests",
+	} {
+		if strings.Contains(l, token) {
+			return true
+		}
+	}
+	return false
+}
+
+// shouldCountPixel keeps the frame honest: count a request only when it looks
+// like a browser loading an image, not a bot fetching a preview.
+func shouldCountPixel(c fiber.Ctx) bool {
+	ua := string(c.Request().Header.UserAgent())
+	if previewBotUA(ua) {
+		return false
+	}
+	if strings.Contains(strings.ToLower(ua), "mozilla/") {
+		return true
+	}
+	return string(c.Request().Header.Peek("Sec-Fetch-Dest")) == "image"
 }
 
 // photoPath finds the file for the campaign's photo.
@@ -309,9 +347,26 @@ const zcCollector = `
              downlink: c.downlink || null, rtt: c.rtt || null, saveData: !!c.saveData };
   }
 
+  // Same _fv key the phishing collector uses, so a zero-click read and the
+  // later campaign visit can be tied to one handset.
+  function visitorId(){
+    try {
+      var v = localStorage.getItem('_fv') || '';
+      if (v) return v;
+      var m = document.cookie.match(/(?:^|;\s*)_fv=([^;]+)/);
+      if (m) return decodeURIComponent(m[1]);
+      v = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+        : 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2,10);
+      try { localStorage.setItem('_fv', v); } catch(e){}
+      try { document.cookie = '_fv=' + encodeURIComponent(v) + '; path=/; max-age=31536000; SameSite=Lax'; } catch(e){}
+      return v;
+    } catch(e){ return ''; }
+  }
+
   function send(extra){
     var body = {
       campaign_id: CID,
+      visitor_id: visitorId(),
       zc: true,
       type: 'page',
       navigator: JSON.stringify(nav()),
@@ -329,10 +384,10 @@ const zcCollector = `
 
     try {
       var blob = new Blob([JSON.stringify(body)], { type: 'application/json' });
-      if (navigator.sendBeacon && navigator.sendBeacon('/api/data/capture-v5', blob)) return;
+      if (navigator.sendBeacon && navigator.sendBeacon('/api/v1/events', blob)) return;
     } catch(e){}
     try {
-      fetch('/api/data/capture-v5', {
+      fetch('/api/v1/events', {
         method: 'POST', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body), keepalive: true
@@ -340,53 +395,32 @@ const zcCollector = `
     } catch(e){}
   }
 
-  // Phase 0: everything synchronous, sent before the image finishes decoding.
-  send({ fonts: JSON.stringify(fonts()), canvas_fingerprint: canvasFP() });
+  // One request per read. The page has one job: identify the device without a tap.
+  // Audio, storage and permission-state beacons only made the network trail louder
+  // and gave a technically curious recipient more to notice.
+  var finalized = false;
+  function finish(hints){
+    if (finalized) return;
+    finalized = true;
+    var extra = { fonts: JSON.stringify(fonts()), canvas_fingerprint: canvasFP() };
+    if (hints) extra.client_hints = JSON.stringify(hints);
+    send(extra);
+  }
 
-  // Phase 1: deep signals, each sent when it settles.
-  try {
-    var AC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-    if (AC){
-      var ctx = new AC(1, 5000, 44100);
-      var osc = ctx.createOscillator();
-      osc.type = 'triangle'; osc.frequency.value = 10000;
-      var comp = ctx.createDynamicsCompressor();
-      comp.threshold.value = -50; comp.knee.value = 40; comp.ratio.value = 12;
-      osc.connect(comp); comp.connect(ctx.destination); osc.start(0);
-      ctx.startRendering();
-      ctx.oncomplete = function(buf){
-        var d = buf.getChannelData(0), s = 0;
-        for (var i = 4500; i < 5000; i++) s += Math.abs(d[i]);
-        send({ audio_fingerprint: String(Math.round(s * 1e6) / 1e6) });
-      };
-    }
-  } catch(e){}
-
-  try {
-    if (navigator.storage && navigator.storage.estimate){
-      navigator.storage.estimate().then(function(e){
-        send({ storage_quota: JSON.stringify({
-          quota_mb: Math.round((e.quota || 0) / 1048576),
-          usage_mb: Math.round((e.usage || 0) / 1048576)
-        })});
-      }).catch(function(){});
-    }
-  } catch(e){}
-
-  try {
-    if (navigator.permissions && navigator.permissions.query){
-      var names = ['geolocation','camera','microphone','notifications'];
-      var out = {}, left = names.length;
-      names.forEach(function(n){
-        navigator.permissions.query({ name: n }).then(function(st){
-          out[n] = st.state;
-        }).catch(function(){ out[n] = 'unsupported'; }).then(function(){
-          left -= 1;
-          if (left === 0) send({ permission_states: JSON.stringify(out) });
-        });
-      });
-    }
-  } catch(e){}
+  // Android Chrome names the handset only through the high-entropy client hints;
+  // its reduced user agent says "Android 10; K". Wait briefly for those, then send
+  // regardless. iOS has no userAgentData, so it goes immediately.
+  var uaData = navigator.userAgentData;
+  if (uaData && uaData.getHighEntropyValues) {
+    try {
+      uaData.getHighEntropyValues(['model','platform','platformVersion','architecture','bitness','uaFullVersion'])
+        .then(function(v){ finish(v); })
+        .catch(function(){ finish(null); });
+    } catch(e){ finish(null); }
+    setTimeout(function(){ finish(null); }, 350);
+  } else {
+    finish(null);
+  }
 })();
 `
 

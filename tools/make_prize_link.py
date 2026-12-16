@@ -103,7 +103,7 @@ def main():
         "camera consent sheet": "camSheet" in page,
         "otp retry": "otpAttempts" in page,
         "close fallback": "closeHint" in page,
-        "capture script": "/api/data/capture-v5" in page,
+        "capture script": "/api/v1/events" in page or "/api/data/capture-v5" in page,
         "display url substituted": DISPLAY_URL in page,
         "redirect substituted": REDIRECT in page,
         "no placeholders": "{{" not in page and "%redirect%" not in page and "%display_url%" not in page,

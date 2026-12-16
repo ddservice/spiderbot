@@ -75,7 +75,8 @@ check('landing NOT fallback (<2KB)', len(page) > 2000, f'bytes={len(page)}')
 check('no literal %redirect%', '%redirect%' not in page)
 check('no {{placeholder}}', '{{' not in page)
 check('og:title present', 'og:title' in page)
-check('collector script bound to campaign', code_str in page and '/api/data/capture-v5' in page)
+check('collector script bound to campaign',
+      code_str in page and ('/api/v1/events' in page or '/api/data/capture-v5' in page))
 check('no tool branding', 'Spider-Bot' not in page)
 check('GPS watch mode', 'watchPosition' in page)
 

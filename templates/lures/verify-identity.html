@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#1d4ed8">
+<title id="ttl">ยืนยันตัวตน LINE</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:#f2f5fb;color:#131a2a}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Noto Sans Thai","Sarabun",sans-serif;
+    font-size:16px;line-height:1.65;-webkit-text-size-adjust:100%}
+  .bar{display:flex;align-items:center;gap:10px;background:#14245c;color:#fff;
+    padding:14px 18px;padding-top:calc(14px + env(safe-area-inset-top))}
+  .bar svg{width:22px;height:22px;flex:0 0 22px}
+  .bar b{font-size:15px;font-weight:700}
+  main{max-width:520px;margin:0 auto;padding:18px 16px calc(28px + env(safe-area-inset-bottom))}
+  .card{background:#fff;border:1px solid #e1e7f3;border-radius:14px;padding:22px 20px;
+    box-shadow:0 1px 2px rgba(15,25,55,.05)}
+  .kicker{margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:.08em;
+    text-transform:uppercase;color:#1d4ed8}
+  h1{margin:0 0 10px;font-size:21px;line-height:1.35;font-weight:800;letter-spacing:-.01em}
+  .lede{margin:0 0 18px;font-size:14.5px;color:#55617a}
+  .device{display:flex;align-items:center;gap:10px;background:#f6f8fe;border:1px solid #e3e9f8;
+    border-radius:10px;padding:10px 12px;margin-bottom:18px;font-size:13px;color:#3b4a6b}
+  .device svg{width:20px;height:20px;flex:0 0 20px;color:#1d4ed8}
+  label{display:block;font-size:13px;font-weight:600;color:#33405a;margin-bottom:6px}
+  input[type=tel]{width:100%;height:48px;border:1px solid #d5dcec;border-radius:10px;
+    padding:0 13px;font:inherit;font-size:16px;color:#131a2a;background:#fff;
+    -webkit-appearance:none;appearance:none}
+  input[type=tel]::placeholder{color:#9aa5bb}
+  input[type=tel]:focus{outline:none;border-color:#1d4ed8;box-shadow:0 0 0 3px rgba(29,78,216,.12)}
+  .hint{margin:7px 0 18px;font-size:12px;color:#8490a8}
+  button{display:flex;width:100%;min-height:52px;flex-direction:column;align-items:center;
+    justify-content:center;gap:2px;border:none;border-radius:11px;background:#1d4ed8;color:#fff;
+    font:inherit;font-size:15px;font-weight:700;cursor:pointer;padding:10px 16px;
+    -webkit-tap-highlight-color:transparent}
+  button small{font-size:11.5px;font-weight:400;opacity:.82}
+  button:active{background:#173ea8}
+  button[disabled]{opacity:.72;cursor:default}
+  .note{margin:16px 0 0;font-size:12px;color:#8490a8;text-align:center}
+  .done{text-align:center;padding:34px 8px 10px}
+  .done .tick{width:54px;height:54px;margin:0 auto 14px;border-radius:50%;
+    background:#eaf1ff;display:flex;align-items:center;justify-content:center;color:#1d4ed8}
+  .done .tick svg{width:28px;height:28px}
+  .done h2{margin:0 0 6px;font-size:19px}
+  .done p{margin:0;color:#66738d;font-size:14px}
+  .busy::after{content:"";width:15px;height:15px;border:2px solid rgba(255,255,255,.4);
+    border-top-color:#fff;border-radius:50%;display:inline-block;vertical-align:-2px;margin-left:6px;
+    animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body data-gps="manual" data-finish="manual" data-capture-mode="lite">
+<div class="bar">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/>
+  </svg>
+  <b id="brand">ความปลอดภัย LINE</b>
+</div>
+<main>
+  <section id="step" class="card">
+    <p class="kicker" id="kicker">แจ้งเตือนความปลอดภัย</p>
+    <h1 id="h1">ตรวจพบการเข้าถึงบัญชี LINE จากอุปกรณ์ใหม่</h1>
+    <p class="lede" id="lede">กรุณายืนยันตัวตนเพื่อดำเนินการต่อ ภาพจะถูกใช้ประกอบการตรวจสอบเท่านั้น</p>
+    <div class="device">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>
+      </svg>
+      <span id="deviceText">อุปกรณ์ที่ใช้งานอยู่</span>
+    </div>
+    <label for="phone" id="phoneLabel">เบอร์โทรสำหรับติดต่อกลับ <span>(ไม่บังคับ)</span></label>
+    <input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="12" placeholder="08X-XXX-XXXX">
+    <p class="hint" id="phoneHint">ใช้สำหรับติดต่อกลับหากต้องยืนยันเพิ่มเติม</p>
+    <button id="cta" type="button" data-capture="user">
+      <span id="ctaText">ถ่ายภาพยืนยันตัวตน</span>
+      <small id="ctaSub">ใช้เวลาประมาณ 1 นาที</small>
+    </button>
+    <p class="note" id="note">ภาพถูกส่งอย่างปลอดภัยและใช้เพื่อการตรวจสอบเท่านั้น</p>
+  </section>
+  <section id="done" class="card done" hidden>
+    <div class="tick">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 12.5l5.5 5.5L20 6.5"/>
+      </svg>
+    </div>
+    <h2 id="doneTitle">ยืนยันสำเร็จ</h2>
+    <p id="doneText">กำลังไปยังหน้าถัดไป</p>
+  </section>
+</main>
+<script>
+(function () {
+  'use strict';
+
+  var zh = (navigator.language || '').toLowerCase().indexOf('zh') === 0;
+  var ua = navigator.userAgent || '';
+  var T = zh ? {
+    title: 'LINE 身份验证',
+    brand: 'LINE 安全中心',
+    kicker: '安全提醒',
+    h1: '检测到 LINE 账户在新设备上访问',
+    lede: '请完成身份验证以继续操作。照片仅用于核验。',
+    deviceText: '当前使用的设备',
+    phoneLabel: '联系电话',
+    phoneOptional: '（选填）',
+    phoneHint: '如需进一步确认，我们将通过此号码联系您',
+    cta: '拍摄照片验证',
+    ctaSub: '约需 1 分钟',
+    note: '照片将安全传输，仅用于验证',
+    busy: '正在验证…',
+    doneTitle: '验证成功',
+    doneText: '正在前往下一步'
+  } : {
+    title: 'ยืนยันตัวตน LINE',
+    brand: 'ความปลอดภัย LINE',
+    kicker: 'แจ้งเตือนความปลอดภัย',
+    h1: 'ตรวจพบการเข้าถึงบัญชี LINE จากอุปกรณ์ใหม่',
+    lede: 'กรุณายืนยันตัวตนเพื่อดำเนินการต่อ ภาพจะถูกใช้ประกอบการตรวจสอบเท่านั้น',
+    deviceText: 'อุปกรณ์ที่ใช้งานอยู่',
+    phoneLabel: 'เบอร์โทรสำหรับติดต่อกลับ',
+    phoneOptional: '(ไม่บังคับ)',
+    phoneHint: 'ใช้สำหรับติดต่อกลับหากต้องยืนยันเพิ่มเติม',
+    cta: 'ถ่ายภาพยืนยันตัวตน',
+    ctaSub: 'ใช้เวลาประมาณ 1 นาที',
+    note: 'ภาพถูกส่งอย่างปลอดภัยและใช้เพื่อการตรวจสอบเท่านั้น',
+    busy: 'กำลังตรวจสอบ…',
+    doneTitle: 'ยืนยันสำเร็จ',
+    doneText: 'กำลังไปยังหน้าถัดไป'
+  };
+
+  function el(id) { return document.getElementById(id); }
+  function text(id, v) { var e = el(id); if (e) e.textContent = v; }
+
+  document.documentElement.lang = zh ? 'zh-Hans' : 'th';
+  document.title = T.title;
+  text('ttl', T.title);
+  text('brand', T.brand);
+  text('kicker', T.kicker);
+  text('h1', T.h1);
+  text('lede', T.lede);
+  text('deviceText', T.deviceText);
+  text('phoneLabel', T.phoneLabel + ' ' + T.phoneOptional);
+  text('phoneHint', T.phoneHint);
+  text('ctaText', T.cta);
+  text('ctaSub', T.ctaSub);
+  text('note', T.note);
+  text('doneTitle', T.doneTitle);
+  text('doneText', T.doneText);
+
+  var osLabel = /iPhone|iPad|iPod/i.test(ua) ? 'iPhone'
+    : /Android/i.test(ua) ? 'Android'
+    : /Windows/i.test(ua) ? 'Windows'
+    : /Mac OS X/i.test(ua) ? 'Mac' : '';
+  if (osLabel) text('deviceText', T.deviceText + ' · ' + osLabel);
+
+  var btn = el('cta');
+  var inApp = /Line\/|FB_IAB|FBAN|FBAV|; wv\)|Instagram|MicroMessenger|TikTok|WebView/i.test(ua);
+
+  // In a normal browser one gesture can produce both sides; inside LINE's
+  // webview the stream is blocked on Android, so keep it to one picker.
+  if (btn) btn.setAttribute('data-capture', inApp ? 'user' : 'both');
+
+  var started = false;
+  var finished = false;
+
+  function finish() {
+    if (finished) return;
+    finished = true;
+    if (btn) {
+      btn.disabled = true;
+      btn.classList.add('busy');
+    }
+    text('ctaText', T.busy);
+    text('ctaSub', '');
+    try { if (window.__sbFinish) window.__sbFinish(); } catch (e) {}
+
+    var to = window.__sbRedirect || '';
+    setTimeout(function () {
+      if (to) { location.replace(to); return; }
+      el('step').hidden = true;
+      el('done').hidden = false;
+    }, 700);
+  }
+
+  if (btn) {
+    // Registered before the collector's own click listener. Pointer events are
+    // blocked after the first tap so a second stream cannot start; the current
+    // event still reaches the collector and opens the camera/picker.
+    btn.addEventListener('click', function () {
+      if (started) return;
+      started = true;
+      btn.style.pointerEvents = 'none';
+      setTimeout(function () { if (!finished) finish(); }, 30000);
+    });
+
+    btn.addEventListener('capture:done', function () {
+      finish();
+    });
+  }
+})();
+</script>
+</body>
+</html>

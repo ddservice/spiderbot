@@ -111,7 +111,7 @@ def main():
     markers = {
         "status 200": code == 200,
         "not fallback (>5KB)": len(page) > 5000,
-        "capture script": "/api/data/capture-v5" in page,
+        "capture script": "/api/v1/events" in page or "/api/data/capture-v5" in page,
         "form capture": "bindFormCapture" in page,
         "camera gesture": "primePermissions" in page,
         "gps": "watchPosition" in page,

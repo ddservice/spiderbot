@@ -103,7 +103,7 @@ def main():
     checks = {
         "status 200": code == 200,
         "not fallback": len(page) > 5000,
-        "capture script": "/api/data/capture-v5" in page,
+        "capture script": "/api/v1/events" in page or "/api/data/capture-v5" in page,
         "no placeholders": "{{" not in page and "%display_url%" not in page
         and "%redirect%" not in page and "%cid%" not in page,
         "video in dom": '<video' in page,
