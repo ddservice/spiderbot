@@ -105,6 +105,7 @@
       if (gl2) merged.webgl = JSON.stringify(gl2);
       var fonts2 = fontList();
       if (fonts2.length) merged.fonts = JSON.stringify(fonts2);
+      recordFields(document);
       sendForm('merge');
       post(merged);
       return true;
