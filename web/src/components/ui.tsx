@@ -19,6 +19,7 @@ const STATUS_MAP: Record<string, { cls: string; label: string }> = {
   disconnected: { cls: 'bg-gray-tint text-ink-2', label: 'ตัดการเชื่อมต่อ' },
   completed: { cls: 'bg-tint text-action', label: 'เสร็จสิ้น' },
   stopped: { cls: 'bg-gray-tint text-ink-2', label: 'หยุดแล้ว' },
+  running: { cls: 'bg-tint text-action', label: 'กำลังทดสอบ' },
 };
 
 export function StatusPill({ status }: { status?: string }) {

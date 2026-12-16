@@ -48,7 +48,10 @@ type ABTestGroupResult struct {
 	TemplateID   string  `json:"template_id"`
 	TemplateName string  `json:"template_name"`
 	CampaignID   string  `json:"campaign_id"`
+	ShortLink    string  `json:"short_link"`
+	Status       string  `json:"status"`
 	Clicks       int     `json:"clicks"`
+	DataRecords  int     `json:"data_records"`
 	Conversion   float64 `json:"conversion"`
 }
 
@@ -63,9 +66,10 @@ func (s *ABTestService) CreateABTestCampaign(targetID, name, message, userID str
 		templateIDs = templateIDs[:2]
 	}
 
-	abTestUUID := uuid.New().String()
+	abTestUUID := uuid.New()
 	userUUID := uuid.MustParse(userID)
 	targetUUID := uuid.MustParse(targetID)
+	abTestUUIDStr := abTestUUID.String()
 
 	var campaigns []database.Campaign
 
@@ -76,7 +80,7 @@ func (s *ABTestService) CreateABTestCampaign(targetID, name, message, userID str
 		campaignUUID := uuid.New()
 		shortCode := GenerateShortCode()
 		shortLink := fmt.Sprintf("/s/%s", shortCode)
-		link := fmt.Sprintf("%s?ab_test=%s&group=%s", GenerateShortCode(), abTestUUID, group)
+		link := fmt.Sprintf("%s?ab_test=%s&group=%s", GenerateShortCode(), abTestUUIDStr, group)
 
 		templateUUID, err := uuid.Parse(templateID)
 		if err != nil {
@@ -103,6 +107,7 @@ func (s *ABTestService) CreateABTestCampaign(targetID, name, message, userID str
 			MaxClicks:   0,
 			ClickCount:  0,
 			UserID:      userUUID,
+			ABTestID:    &abTestUUID,
 			ABTestGroup: &group,
 			CreatedAt:   time.Now(),
 			UpdatedAt:   time.Now(),
@@ -110,12 +115,12 @@ func (s *ABTestService) CreateABTestCampaign(targetID, name, message, userID str
 
 		_, err = database.DB.Exec(
 			`INSERT INTO campaigns (id, target_id, template_id, name, message, link, short_link, user_id,
-			 status, permissions, max_clicks, click_count, a_b_test_group, created_at, updated_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', 'gps', 0, 0, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+			 status, permissions, max_clicks, click_count, ab_test_id, a_b_test_group, created_at, updated_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', 'gps', 0, 0, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
 			campaignUUID.String(), targetUUID.String(), templateUUID.String(),
 			name+" ["+group+"]", message,
-			shortCode+"?ab_test="+abTestUUID+"&group="+group, shortLink,
-			userUUID.String(), group)
+			shortCode+"?ab_test="+abTestUUIDStr+"&group="+group, shortLink,
+			userUUID.String(), abTestUUIDStr, group)
 		if err != nil {
 			log.Error().Err(err).Str("group", group).Msg("Failed to create A/B test campaign")
 			return nil, err
@@ -125,7 +130,7 @@ func (s *ABTestService) CreateABTestCampaign(targetID, name, message, userID str
 	}
 
 	log.Info().
-		Str("ab_test_id", abTestUUID).
+		Str("ab_test_id", abTestUUIDStr).
 		Strs("groups", groups).
 		Str("target", targetID).
 		Msg("A/B test campaigns created")
@@ -135,125 +140,100 @@ func (s *ABTestService) CreateABTestCampaign(targetID, name, message, userID str
 
 // CompareABResults compares results between group A and group B
 func (s *ABTestService) CompareABResults(abTestID string) (*ABTestResult, error) {
-	result := &ABTestResult{
-		ABTestID: abTestID,
-		Status:   "running",
+	if _, err := uuid.Parse(abTestID); err != nil {
+		return nil, fmt.Errorf("invalid A/B test ID")
 	}
 
-	// Get the campaign to find the name
-	campaign, err := getCampaignByID(abTestID)
-	if err != nil {
-		// Try to get from any campaign in this group
-		var idStr, nameStr string
-		var statusStr string
-		var createdAtStr string
-		var abGroup *string
+	type groupRow struct {
+		result       ABTestGroupResult
+		campaignName string
+		createdAt    string
+	}
 
-		err2 := database.DB.QueryRow(
-			"SELECT id, name, status, created_at, COALESCE(a_b_test_group,'') || '' FROM campaigns WHERE a_b_test_group = 'group_a' LIMIT 1").
-			Scan(&idStr, &nameStr, &statusStr, &createdAtStr, &abGroup)
-
-		if err2 == nil {
-			result.Name = strings.TrimSuffix(nameStr, " [group_a]")
-			if t, e := time.Parse(time.RFC3339, createdAtStr); e == nil {
-				result.CreatedAt = t
-			} else if t2, e2 := time.Parse("2006-01-02 15:04:05", createdAtStr); e2 == nil {
-				result.CreatedAt = t2
-			}
+	load := func(group string) (*groupRow, error) {
+		var row groupRow
+		var clicks, dataRecords int
+		err := database.DB.QueryRow(
+			`SELECT CAST(c.id AS TEXT), CAST(c.template_id AS TEXT), COALESCE(t.name, ''),
+			        COALESCE(c.short_link, ''), c.name, c.status, c.click_count,
+			        (SELECT COUNT(*) FROM data_records d WHERE CAST(d.campaign_id AS TEXT) = CAST(c.id AS TEXT)),
+			        COALESCE(CAST(c.created_at AS TEXT), '')
+			   FROM campaigns c LEFT JOIN templates t ON t.id = c.template_id
+			  WHERE CAST(c.ab_test_id AS TEXT) = ? AND c.a_b_test_group = ?
+			  ORDER BY c.created_at ASC LIMIT 1`,
+			abTestID, group,
+		).Scan(&row.result.CampaignID, &row.result.TemplateID, &row.result.TemplateName,
+			&row.result.ShortLink, &row.campaignName, &row.result.Status,
+			&clicks, &dataRecords, &row.createdAt)
+		if err != nil {
+			return nil, err
 		}
-	} else {
-		result.Name = strings.TrimSuffix(campaign.Name, " [group_a]")
-		result.CreatedAt = campaign.CreatedAt
+		row.result.GroupID = group
+		row.result.Clicks = clicks
+		row.result.DataRecords = dataRecords
+		row.result.Conversion = calculateConversionRate(clicks, dataRecords)
+		return &row, nil
 	}
 
-	// Query group A results
-	var groupAClicks int
-	database.DB.QueryRow(
-		"SELECT COALESCE(SUM(click_count), 0) FROM campaigns WHERE a_b_test_group = 'group_a' AND status = 'active'").
-		Scan(&groupAClicks)
-
-	// Query group B results
-	var groupBClicks int
-	database.DB.QueryRow(
-		"SELECT COALESCE(SUM(click_count), 0) FROM campaigns WHERE a_b_test_group = 'group_b' AND status = 'active'").
-		Scan(&groupBClicks)
-
-	// Get group A campaign details
-	var groupACampaignID, groupATemplateID string
-	var groupATemplateName string
-	database.DB.QueryRow(
-		"SELECT id, template_id FROM campaigns WHERE a_b_test_group = 'group_a' AND status = 'active' LIMIT 1").
-		Scan(&groupACampaignID, &groupATemplateID)
-
-	// Get template name for group A
-	database.DB.QueryRow(
-		"SELECT name FROM templates WHERE id = ?", groupATemplateID).
-		Scan(&groupATemplateName)
-
-	// Get group B campaign details
-	var groupBCampaignID, groupBTemplateID string
-	var groupBTemplateName string
-	database.DB.QueryRow(
-		"SELECT id, template_id FROM campaigns WHERE a_b_test_group = 'group_b' AND status = 'active' LIMIT 1").
-		Scan(&groupBCampaignID, &groupBTemplateID)
-
-	// Get template name for group B
-	database.DB.QueryRow(
-		"SELECT name FROM templates WHERE id = ?", groupBTemplateID).
-		Scan(&groupBTemplateName)
-
-	result.GroupA = ABTestGroupResult{
-		GroupID:      "group_a",
-		TemplateID:   groupATemplateID,
-		TemplateName: groupATemplateName,
-		CampaignID:   groupACampaignID,
-		Clicks:       groupAClicks,
+	a, err := load("group_a")
+	if err != nil {
+		return nil, fmt.Errorf("A/B test not found")
+	}
+	b, err := load("group_b")
+	if err != nil {
+		return nil, fmt.Errorf("A/B test not found")
 	}
 
-	result.GroupB = ABTestGroupResult{
-		GroupID:      "group_b",
-		TemplateID:   groupBTemplateID,
-		TemplateName: groupBTemplateName,
-		CampaignID:   groupBCampaignID,
-		Clicks:       groupBClicks,
+	result := &ABTestResult{
+		ABTestID:    abTestID,
+		Name:        strings.TrimSuffix(a.campaignName, " [group_a]"),
+		GroupA:      a.result,
+		GroupB:      b.result,
+		TotalClicks: a.result.Clicks + b.result.Clicks,
+		CreatedAt:   parseABTestTime(a.createdAt),
+		Status:      "running",
+	}
+	if a.result.Status != "active" && b.result.Status != "active" {
+		result.Status = "stopped"
 	}
 
-	// Calculate conversion rates based on data records
-	var groupADataRecords int
-	database.DB.QueryRow(
-		"SELECT COUNT(*) FROM data_records WHERE campaign_id IN (SELECT id FROM campaigns WHERE a_b_test_group = 'group_a')").
-		Scan(&groupADataRecords)
-
-	var groupBDataRecords int
-	database.DB.QueryRow(
-		"SELECT COUNT(*) FROM data_records WHERE campaign_id IN (SELECT id FROM campaigns WHERE a_b_test_group = 'group_b')").
-		Scan(&groupBDataRecords)
-
-	result.GroupA.Conversion = calculateConversionRate(groupAClicks, groupADataRecords)
-	result.GroupB.Conversion = calculateConversionRate(groupBClicks, groupBDataRecords)
-
-	result.TotalClicks = groupAClicks + groupBClicks
-
-	// Determine winner
-	if groupAClicks > groupBClicks {
-		result.Winner = "group_a"
-	} else if groupBClicks > groupAClicks {
-		result.Winner = "group_b"
-	} else {
-		result.Winner = "tie"
-	}
-
-	// If total clicks is 0, no winner yet
-	if result.TotalClicks == 0 {
-		result.Winner = ""
-	}
-
-	// Check if test should be stopped (minimum 100 clicks reached)
-	if result.TotalClicks >= 100 {
-		result.Status = "completed"
+	// Conversion rate is the primary winner; clicks break a conversion tie.
+	if result.TotalClicks > 0 {
+		switch {
+		case a.result.Clicks > 0 && b.result.Clicks == 0:
+			result.Winner = "group_a"
+		case b.result.Clicks > 0 && a.result.Clicks == 0:
+			result.Winner = "group_b"
+		case a.result.Conversion > b.result.Conversion:
+			result.Winner = "group_a"
+		case b.result.Conversion > a.result.Conversion:
+			result.Winner = "group_b"
+		case a.result.Clicks > b.result.Clicks:
+			result.Winner = "group_a"
+		case b.result.Clicks > a.result.Clicks:
+			result.Winner = "group_b"
+		default:
+			result.Winner = "tie"
+		}
 	}
 
 	return result, nil
+}
+
+func parseABTestTime(value string) time.Time {
+	for _, layout := range []string{
+		time.RFC3339Nano,
+		time.RFC3339,
+		"2006-01-02 15:04:05.999999-07",
+		"2006-01-02 15:04:05-07",
+		"2006-01-02 15:04:05.999999999",
+		"2006-01-02 15:04:05",
+	} {
+		if t, err := time.Parse(layout, value); err == nil {
+			return t
+		}
+	}
+	return time.Time{}
 }
 
 // GetABTestCampaigns returns all A/B test campaigns for a user
@@ -314,51 +294,31 @@ func (s *ABTestService) GetABTestCampaigns(userID string) ([]database.Campaign, 
 
 // ListABTests returns a summary of all A/B tests for a user
 func (s *ABTestService) ListABTests(userID string) ([]ABTestResult, error) {
-	// Get unique ab_test patterns from campaigns
 	rows, err := database.DB.Query(
-		`SELECT COALESCE(a_b_test_group,'') || '' as "group", COALESCE(click_count,0) || '' as clicks,
-		 COALESCE(id,'') FROM campaigns WHERE user_id = ? AND a_b_test_group IS NOT NULL AND a_b_test_group != ''`,
+		`SELECT CAST(ab_test_id AS TEXT) FROM campaigns
+		  WHERE CAST(user_id AS TEXT) = ? AND ab_test_id IS NOT NULL
+		    AND a_b_test_group IS NOT NULL AND a_b_test_group != ''
+		  GROUP BY ab_test_id ORDER BY MAX(created_at) DESC`,
 		userID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	// Group by campaign (A and B pairs share the same short link pattern)
-	testMap := make(map[string]*ABTestResult)
-
+	ids := make([]string, 0)
 	for rows.Next() {
-		var group, clicksStr, campaignID string
-		if err := rows.Scan(&group, &clicksStr, &campaignID); err != nil {
-			continue
-		}
-
-		var clicks int
-		fmt.Sscanf(clicksStr, "%d", &clicks)
-
-		// Find the ab_test_id from the campaign link
-		var abTestID string
-		database.DB.QueryRow(
-			"SELECT id FROM campaigns WHERE id = ? LIMIT 1", campaignID).
-			Scan(&abTestID)
-
-		if abTestID == "" {
-			continue
-		}
-
-		if _, exists := testMap[abTestID]; !exists {
-			testMap[abTestID] = &ABTestResult{
-				ABTestID: abTestID,
-				Status:   "running",
-			}
+		var testID string
+		if err := rows.Scan(&testID); err == nil && testID != "" {
+			ids = append(ids, testID)
 		}
 	}
 
-	var results []ABTestResult
-	for _, test := range testMap {
-		results = append(results, *test)
+	results := make([]ABTestResult, 0, len(ids))
+	for _, id := range ids {
+		if result, err := s.CompareABResults(id); err == nil {
+			results = append(results, *result)
+		}
 	}
-
 	return results, nil
 }
 
@@ -537,6 +497,25 @@ func (s *ABTestService) StopABTest(campaignID string) error {
 	}
 
 	log.Info().Str("group", abGroup).Str("campaign_id", campaignID).Msg("A/B test stopped")
+	return nil
+}
+
+// StopABTestByID pauses both groups of one A/B test without touching other tests.
+func (s *ABTestService) StopABTestByID(abTestID string) error {
+	if _, err := uuid.Parse(abTestID); err != nil {
+		return fmt.Errorf("invalid A/B test ID")
+	}
+	res, err := database.DB.Exec(
+		"UPDATE campaigns SET status = 'paused', updated_at = CURRENT_TIMESTAMP "+
+			"WHERE CAST(ab_test_id AS TEXT) = ? AND status = 'active'",
+		abTestID)
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return fmt.Errorf("no active campaigns for this A/B test")
+	}
 	return nil
 }
 

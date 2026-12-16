@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"hash/fnv"
 	"spider-bot/internal/database"
 	"spider-bot/internal/middleware"
 	"spider-bot/internal/services"
@@ -82,14 +83,90 @@ func (h *ABTestHandler) CreateABTest(c fiber.Ctx) error {
 		})
 	}
 
+	abTestID := ""
+	if len(campaigns) > 0 && campaigns[0].ABTestID != nil {
+		abTestID = campaigns[0].ABTestID.String()
+	}
 	return c.JSON(fiber.Map{
 		"success": true,
 		"data": fiber.Map{
-			"campaigns": campaigns,
-			"groups":    []string{"group_a", "group_b"},
-			"message":   "A/B test created successfully",
+			"campaigns":  campaigns,
+			"groups":     []string{"group_a", "group_b"},
+			"message":    "A/B test created successfully",
+			"ab_test_id": abTestID,
+			"share_url":  "/ab/" + abTestID,
 		},
 	})
+}
+
+// ListABTests returns one summary per A/B test, grouped by ab_test_id.
+func (h *ABTestHandler) ListABTests(c fiber.Ctx) error {
+	userID := middleware.GetUserID(c)
+	if userID == "" {
+		return c.JSON(fiber.Map{"success": false, "error": "Authentication required"})
+	}
+	results, err := h.abTestService.ListABTests(userID)
+	if err != nil {
+		return c.JSON(fiber.Map{"success": false, "error": err.Error()})
+	}
+	return c.JSON(fiber.Map{"success": true, "data": results})
+}
+
+// GetABTestResult returns the comparison for one ab_test_id.
+func (h *ABTestHandler) GetABTestResult(c fiber.Ctx) error {
+	userID := middleware.GetUserID(c)
+	if userID == "" {
+		return c.JSON(fiber.Map{"success": false, "error": "Authentication required"})
+	}
+	result, err := h.abTestService.CompareABResults(c.Params("id"))
+	if err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"success": false, "error": err.Error()})
+	}
+	return c.JSON(fiber.Map{"success": true, "data": result})
+}
+
+func (h *ABTestHandler) StopABTestByID(c fiber.Ctx) error {
+	userID := middleware.GetUserID(c)
+	if userID == "" {
+		return c.JSON(fiber.Map{"success": false, "error": "Authentication required"})
+	}
+	if err := h.abTestService.StopABTestByID(c.Params("id")); err != nil {
+		return c.JSON(fiber.Map{"success": false, "error": err.Error()})
+	}
+	return c.JSON(fiber.Map{"success": true, "message": "A/B test stopped"})
+}
+
+// RedirectABTest is the public split link. Visitors are assigned to A or B by a
+// stable hash of their IP + test id, so one handset sees one group repeatedly.
+func (h *ABTestHandler) RedirectABTest(c fiber.Ctx) error {
+	id := c.Params("id")
+	if _, err := uuid.Parse(id); err != nil {
+		return c.Status(fiber.StatusNotFound).SendString("A/B test not found")
+	}
+	var linkA, linkB string
+	if err := database.DB.QueryRow(
+		`SELECT COALESCE(MAX(CASE WHEN a_b_test_group = 'group_a' AND status = 'active' THEN short_link END), ''),
+		        COALESCE(MAX(CASE WHEN a_b_test_group = 'group_b' AND status = 'active' THEN short_link END), '')
+		   FROM campaigns WHERE CAST(ab_test_id AS TEXT) = ?`,
+		id,
+	).Scan(&linkA, &linkB); err != nil {
+		return c.Status(fiber.StatusNotFound).SendString("A/B test not found")
+	}
+	if linkA == "" && linkB == "" {
+		return c.Status(fiber.StatusNotFound).SendString("A/B test has no active campaign")
+	}
+	chosen := linkA
+	if linkA == "" {
+		chosen = linkB
+	} else if linkB != "" {
+		hash := fnv.New32a()
+		_, _ = hash.Write([]byte(middleware.ClientIP(c)))
+		_, _ = hash.Write([]byte(id))
+		if hash.Sum32()%2 == 1 {
+			chosen = linkB
+		}
+	}
+	return c.Redirect().Status(fiber.StatusFound).To(chosen)
 }
 
 // CompareABTest handles GET /api/ab-test/compare/:abTestID

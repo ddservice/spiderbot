@@ -128,6 +128,7 @@ type Campaign struct {
 	ClickCount  int        `bun:"click_count,notnull,default:0" json:"click_count"`
 	Permission  string     `bun:"permissions,notnull,default:'gps'" json:"permissions"`
 	UserID      uuid.UUID  `bun:"user_id,type:uuid" json:"user_id"`
+	ABTestID    *uuid.UUID `bun:"ab_test_id,type:uuid" json:"ab_test_id"`
 	ABTestGroup *string    `bun:"a_b_test_group,type:text" json:"a_b_test_group"`
 	// group_a | group_b
 	CreatedAt time.Time `bun:"created_at,notnull,default:now()" json:"created_at"`

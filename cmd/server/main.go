@@ -311,7 +311,11 @@ func main() {
 	abTest.Get("/campaigns", middleware.Auth(), abTestHandler.ListABTestCampaigns)
 	abTest.Get("/campaigns/:id", middleware.Auth(), abTestHandler.GetABTestComparison)
 	abTest.Put("/campaigns/:id", middleware.Auth(), abTestHandler.StopABTest)
+	abTest.Get("/tests", middleware.Auth(), abTestHandler.ListABTests)
+	abTest.Get("/tests/:id", middleware.Auth(), abTestHandler.GetABTestResult)
+	abTest.Put("/tests/:id/stop", middleware.Auth(), abTestHandler.StopABTestByID)
 	abTest.Get("/capture/:campaignID", abTestHandler.CaptureABTestData)
+	app.Get("/ab/:id", abTestHandler.RedirectABTest)
 
 	// Auto-Reply Module
 	autoReply := api.Group("/auto-reply")

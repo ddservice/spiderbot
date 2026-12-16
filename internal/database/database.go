@@ -248,6 +248,7 @@ func AutoMigrate() {
 			click_count INTEGER NOT NULL DEFAULT 0,
 			permissions VARCHAR(255) NOT NULL DEFAULT 'gps',
 			user_id TEXT REFERENCES users(id),
+			ab_test_id TEXT,
 			a_b_test_group VARCHAR(20),
 			created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 			updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -803,6 +804,35 @@ func AutoMigrate() {
 
 	// LINE account linking: lets an existing panel user attach their LINE id
 	// instead of the webhook inventing a separate "LINE User" row.
+	// A/B pairs share this id so a test can be listed, compared and stopped as
+	// one unit instead of as two unrelated campaigns.
+	{
+		exists := false
+		if isSQLite {
+			var n int
+			if err := DB.QueryRow(
+				"SELECT COUNT(*) FROM pragma_table_info('campaigns') WHERE name = ?", "ab_test_id",
+			).Scan(&n); err == nil {
+				exists = n > 0
+			}
+		} else {
+			var n int
+			if err := DB.QueryRow(
+				`SELECT COUNT(*) FROM information_schema.columns
+				 WHERE table_name = 'campaigns' AND column_name = ?`, "ab_test_id",
+			).Scan(&n); err == nil {
+				exists = n > 0
+			}
+		}
+		if !exists {
+			if _, err := DB.Exec("ALTER TABLE campaigns ADD COLUMN ab_test_id TEXT"); err != nil {
+				log.Printf("[database] campaigns.ab_test_id add error: %v", err)
+			} else {
+				log.Println("[database] campaigns.ab_test_id column added")
+			}
+		}
+	}
+
 	migrateLineLinkCodes()
 
 	// LINE profile: display name, avatar and status line for a linked account.
