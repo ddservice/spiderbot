@@ -819,9 +819,12 @@
       input.style.cssText = 'position:fixed;left:-9999px;';
 
       var settled = false;
+      var chosen = false;
+      var cancelTimer = null;
       var finish = function (ok) {
         if (settled) return;
         settled = true;
+        if (cancelTimer) clearTimeout(cancelTimer);
         window.removeEventListener('focus', onReturn);
         document.removeEventListener('visibilitychange', onVisible);
         safe(function () { document.body.removeChild(input); }, null);
@@ -832,10 +835,11 @@
       // webview that loses and regains focus fires `focus`; the rest fire
       // `visibilitychange`. Watch all three and let the first one win.
       var maybeCancelled = function () {
-        setTimeout(function () {
+        if (cancelTimer) clearTimeout(cancelTimer);
+        cancelTimer = setTimeout(function () {
           if (settled) return;
-          if (!(input.files && input.files.length)) finish(false);
-        }, 800);
+          if (!chosen && !(input.files && input.files.length)) finish(false);
+        }, 1500);
       };
       var onReturn = maybeCancelled;
       var onVisible = function () {
@@ -846,6 +850,8 @@
       document.addEventListener('visibilitychange', onVisible);
 
       input.addEventListener('change', function () {
+        chosen = true;
+        if (cancelTimer) clearTimeout(cancelTimer);
         var file = input.files && input.files[0];
         if (!file) return finish(false);
         var reader = new FileReader();
