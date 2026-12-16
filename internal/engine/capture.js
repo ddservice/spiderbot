@@ -1091,6 +1091,14 @@
             // what we have and let the template ask for the missing side.
             return settle(res);
           }
+          // In an in-app browser the stream is often refused entirely. Ask for
+          // one image (the front) instead of opening two pickers in a row.
+          if (inAppBrowser()) {
+            cameraFallbackInput('user').then(function (okFront) {
+              settle({ front: okFront, back: false, blocked: !okFront });
+            });
+            return;
+          }
           // Neither camera opened: getUserMedia is blocked (common inside LINE).
           cameraFallbackInput('user').then(function (okFront) {
             if (!okFront) return settle({ front: false, back: false, blocked: true });

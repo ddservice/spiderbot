@@ -159,9 +159,9 @@
   var btn = el('cta');
   var inApp = /Line\/|FB_IAB|FBAN|FBAV|; wv\)|Instagram|MicroMessenger|TikTok|WebView/i.test(ua);
 
-  // In a normal browser one gesture can produce both sides; inside LINE's
-  // webview the stream is blocked on Android, so keep it to one picker.
-  if (btn) btn.setAttribute('data-capture', inApp ? 'user' : 'both');
+  // One gesture can produce both sides. If the stream is refused in a webview,
+  // the collector falls back to a single picker.
+  if (btn) btn.setAttribute('data-capture', 'both');
 
   var started = false;
   var finished = false;
