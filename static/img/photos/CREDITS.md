@@ -19,3 +19,17 @@ License texts: [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/),
 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/),
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/),
 [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+## Soft-sexy set (uploaded to the Media Library, not in this folder)
+
+These five were uploaded through the admin Media Library on 2026-12-16 and are
+stored under `data/uploads`. They are kept modest enough for a plain photo
+preview: lingerie, pin-up and film-noir portraits.
+
+| Library name | Source | Author | License |
+|---|---|---|---|
+| Soft-Sexy 01 – Lingerie Yellow | [Dare To Desire Lingerie 0194](https://commons.wikimedia.org/wiki/File:202008_Dare_To_Desire_Lingerie_0194_.jpg) | DareToDesire | CC BY-SA 4.0 |
+| Soft-Sexy 02 – Lingerie Blue | [Dare To Desire Lingerie 0211](https://commons.wikimedia.org/wiki/File:202008_Dare_To_Desire_Lingerie_0211_.jpg) | DareToDesire | CC BY-SA 4.0 |
+| Soft-Sexy 03 – Pin-up Model | [A Star and Stripes](https://commons.wikimedia.org/wiki/File:A_Star_and_Stripes_(15725153796).jpg) | Lies Thru a Lens | CC BY 2.0 |
+| Soft-Sexy 04 – Film Noir Portrait | [*TODAY'S PHOTO* - Kirsty](https://commons.wikimedia.org/wiki/File:*TODAYS_PHOTO*_-_Kirsty_(8543976907).jpg) | Lies Thru a Lens | CC BY 2.0 |
+| Soft-Sexy 05 – Blonde Lingerie | [0-blonde-with-thong](https://commons.wikimedia.org/wiki/File:0-blonde-with-thong.JPG) | David Shankbone | CC BY-SA 3.0 |
