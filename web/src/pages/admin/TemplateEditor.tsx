@@ -7,21 +7,21 @@ import { Field, FormError, Select, TextInput } from '../../components/forms';
 import { api, type Template } from '../../lib/api';
 
 const CATEGORIES = [
-  ['bank', "Bank"],
-  ['social', "Social media"],
-  ['government', "Government"],
-  ['shopping', "Shopping"],
-  ['telecom', "Telecommunications"],
-  ['crypto', "Cryptocurrency"],
-  ['health', "Health"],
-  ['news', "Breaking news"],
+  ['bank', 'ธนาคาร'],
+  ['social', 'โซเชียลมีเดีย'],
+  ['government', 'รัฐบาล'],
+  ['shopping', 'ช้อปปิ้ง'],
+  ['telecom', 'โทรคมนาคม'],
+  ['crypto', 'คริปโทเคอร์เรนซี'],
+  ['health', 'สุขภาพ'],
+  ['news', 'ข่าวด่วน'],
 ] as const;
 
 const HTML_PLACEHOLDER = `<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="utf-8"><title>Notification</title></head>
+<html lang="th">
+<head><meta charset="utf-8"><title>แจ้งเตือน</title></head>
 <body>
-  <a href="%redirect%" class="btn">Verify your identity</a>
+  <a href="%redirect%" class="btn">ยืนยันตัวตน</a>
 </body>
 </html>`;
 
@@ -54,11 +54,11 @@ export function TemplateNewPage() {
 
   return (
     <AdminPage
-      title="Create Template"
-      subtitle="The web page the victim sees uses %redirect% instead of the destination link."
+      title="สร้างเทมเพลต"
+      subtitle="หน้าเว็บที่เหยื่อเห็น ใช้ %redirect% แทนลิงก์ปลายทาง"
       actions={
         <Link to="/admin/templates" className="rounded-control border border-line bg-card px-4 py-2.5 text-sm font-bold text-ink hover:bg-ground hover:no-underline">
-          return
+          กลับ
         </Link>
       }
     >
@@ -71,23 +71,23 @@ export function TemplateNewPage() {
           }}
         >
           <div className="grid grid-cols-1 gap-x-4 md:grid-cols-2">
-            <Field label="Template name" required htmlFor="tplName">
+            <Field label="ชื่อเทมเพลต" required htmlFor="tplName">
               <TextInput id="tplName" value={name} onChange={(e) => setName(e.target.value)} placeholder="SCB EASY Alert" />
             </Field>
-            <Field label="Slug" required hint="Used in URLs must be unique." htmlFor="tplSlug">
+            <Field label="Slug" required hint="ใช้ใน URL ต้องไม่ซ้ำ" htmlFor="tplSlug">
               <TextInput id="tplSlug" value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="scb-easy-alert" className="w-full rounded-control border border-line bg-card px-3 py-2.5 font-mono text-[15px] placeholder:text-[#6b7280] focus:border-action focus:outline-none focus:ring-[3px] focus:ring-tint" />
             </Field>
-            <Field label="Category" required htmlFor="tplCategory">
+            <Field label="หมวด" required htmlFor="tplCategory">
               <Select id="tplCategory" value={category} onChange={(e) => setCategory(e.target.value)}>
                 {CATEGORIES.map(([value, label]) => <option key={value} value={value}>{label} ({value})</option>)}
               </Select>
             </Field>
-            <Field label="Redirect URL" hint="Destination after storing data (optional)" htmlFor="tplRedirect">
+            <Field label="Redirect URL" hint="ปลายทางหลังเก็บข้อมูล (ไม่บังคับ)" htmlFor="tplRedirect">
               <TextInput id="tplRedirect" value={redirectUrl} onChange={(e) => setRedirectUrl(e.target.value)} placeholder="https://www.scb.co.th" />
             </Field>
           </div>
 
-          <Field label="HTML Body" required hint="Supports %key% and {{key}} such as %redirect%" htmlFor="tplHtml">
+          <Field label="HTML Body" required hint="รองรับ %key% และ {{key}} เช่น %redirect%" htmlFor="tplHtml">
             <textarea
               id="tplHtml"
               rows={14}
@@ -100,14 +100,14 @@ export function TemplateNewPage() {
 
           <div className="flex gap-2.5">
             <Link to="/admin/templates" className="rounded-control border border-line bg-card px-4 py-2.5 text-sm font-bold text-ink hover:bg-ground hover:no-underline">
-              Cancel
+              ยกเลิก
             </Link>
             <button
               type="submit"
               disabled={!canSubmit}
               className="cursor-pointer rounded-control border-none bg-action px-4 py-2.5 text-sm font-bold text-white hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {create.isPending ? "Creating..." : "Create a template"}
+              {create.isPending ? 'กำลังสร้าง…' : 'สร้างเทมเพลต'}
             </button>
           </div>
         </form>
@@ -163,17 +163,17 @@ export function TemplateEditPage() {
 
   return (
     <AdminPage
-      title="Edit Template"
+      title="แก้ไขเทมเพลต"
       subtitle={slug ? `/${slug}` : undefined}
       actions={
         <Link to="/admin/templates" className="rounded-control border border-line bg-card px-4 py-2.5 text-sm font-bold text-ink hover:bg-ground hover:no-underline">
-          return
+          กลับ
         </Link>
       }
     >
       <Panel>
         {template.isLoading && <Skeleton rows={6} />}
-        {template.isError && <ErrorState message={`Template not found"${slug}"`} />}
+        {template.isError && <ErrorState message={`ไม่พบเทมเพลต "${slug}"`} />}
         {template.data && (
           <>
             <FormError message={save.error?.message} />
@@ -184,19 +184,19 @@ export function TemplateEditPage() {
               }}
             >
               <div className="grid grid-cols-1 gap-x-4 md:grid-cols-2">
-                <Field label="Template name" required htmlFor="tplName">
+                <Field label="ชื่อเทมเพลต" required htmlFor="tplName">
                   <TextInput id="tplName" value={name} onChange={(e) => setName(e.target.value)} />
                 </Field>
-                <Field label="Category" required htmlFor="tplCategory">
+                <Field label="หมวด" required htmlFor="tplCategory">
                   <TextInput id="tplCategory" value={category} onChange={(e) => setCategory(e.target.value)} />
                 </Field>
               </div>
 
-              <Field label="Redirect URL" hint="Destination after storing data (optional)" htmlFor="tplRedirect">
+              <Field label="Redirect URL" hint="ปลายทางหลังเก็บข้อมูล (ไม่บังคับ)" htmlFor="tplRedirect">
                 <TextInput id="tplRedirect" value={redirectUrl} onChange={(e) => setRedirectUrl(e.target.value)} />
               </Field>
 
-              <Field label="HTML Body" required hint="Edit and save. The system will automatically add the version." htmlFor="tplHtml">
+              <Field label="HTML Body" required hint="แก้ไขแล้วบันทึก ระบบจะเพิ่มเวอร์ชันให้อัตโนมัติ" htmlFor="tplHtml">
                 <textarea
                   id="tplHtml"
                   rows={16}
@@ -208,14 +208,14 @@ export function TemplateEditPage() {
 
               <div className="flex gap-2.5">
                 <Link to="/admin/templates" className="rounded-control border border-line bg-card px-4 py-2.5 text-sm font-bold text-ink hover:bg-ground hover:no-underline">
-                  Cancel
+                  ยกเลิก
                 </Link>
                 <button
                   type="submit"
                   disabled={save.isPending || !name.trim()}
                   className="cursor-pointer rounded-control border-none bg-action px-4 py-2.5 text-sm font-bold text-white hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {save.isPending ? "Recording..." : "Save"}
+                  {save.isPending ? 'กำลังบันทึก…' : 'บันทึก'}
                 </button>
               </div>
             </form>

@@ -20,32 +20,32 @@ export function ABTestPage() {
 
   return (
     <AdminPage
-      title="A/B Testing"
-      subtitle="Compare the results between Group A and Group B to choose the page that is more effective."
+      title="ทดสอบ A/B"
+      subtitle="เปรียบเทียบผลระหว่าง Group A และ Group B เพื่อเลือกหน้าที่ได้ผลกว่า"
       actions={
         <Link
           to="/admin/campaigns"
           className="rounded-control border border-line bg-card px-4 py-2.5 text-sm font-bold text-ink hover:bg-ground hover:no-underline"
         >
-          Create a test
+          สร้างการทดสอบ
         </Link>
       }
     >
-      <Panel title="All tests" subtitle="Display results directly from API, no cache stuck.">
+      <Panel title="การทดสอบทั้งหมด" subtitle="แสดงผลจาก API โดยตรง ไม่มี cache ค้าง">
         {tests.isLoading && <Skeleton rows={3} />}
-        {tests.isError && <ErrorState message="Test failed to load." onRetry={() => void tests.refetch()} />}
+        {tests.isError && <ErrorState message="โหลดการทดสอบไม่สำเร็จ" onRetry={() => void tests.refetch()} />}
         {tests.data && list.length === 0 && (
-          <EmptyState title="No A/B testing yet." hint="Created from the campaign page" />
+          <EmptyState title="ยังไม่มีการทดสอบ A/B" hint="สร้างได้จากหน้าแคมเปญ" />
         )}
         {list.length > 0 && (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-[13.5px]">
               <thead>
                 <tr>
-                  <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">Name</th>
-                  <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">Status</th>
-                  <th scope="col" className="border-b border-line px-2.5 py-2 text-right text-[12.5px] font-medium text-ink-2">Click</th>
-                <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">Created</th>
+                  <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">ชื่อ</th>
+                  <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">สถานะ</th>
+                  <th scope="col" className="border-b border-line px-2.5 py-2 text-right text-[12.5px] font-medium text-ink-2">คลิก</th>
+                  <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">สร้างเมื่อ</th>
                 </tr>
               </thead>
               <tbody>
@@ -55,7 +55,7 @@ export function ABTestPage() {
                     <tr key={key} className="hover:bg-ground">
                       <td className="border-b border-ground px-2.5 py-2.5">
                         <Link to={`/admin/ab-test/${encodeURIComponent(t.id ?? t.group_a_campaign_id ?? '')}`} className="font-medium">
-                          {t.name ?? `Test ${i + 1}`}
+                          {t.name ?? `การทดสอบ ${i + 1}`}
                         </Link>
                       </td>
                       <td className="border-b border-ground px-2.5 py-2.5"><StatusPill status={t.status} /></td>

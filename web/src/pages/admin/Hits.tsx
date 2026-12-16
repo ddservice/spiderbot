@@ -125,30 +125,30 @@ export function HitsPage() {
 
   return (
     <AdminPage
-      title="Monitor"
-      subtitle="Every hit with the same OSINT sent to LINE — newest first."
+      title="รายการที่เก็บได้"
+      subtitle="ทุก hit พร้อม OSINT เดียวกับที่ส่งเข้า LINE — เรียงใหม่สุดก่อน"
     >
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.4fr_1fr]">
         <Panel
           title={`Hits (${formatNumber(hits.data?.total ?? 0)})`}
-          subtitle="Search by campaign, IP, city, model or address."
+          subtitle="ค้นด้วยแคมเปญ, IP, เมือง, รุ่นเครื่อง หรือที่อยู่"
           action={
             <div className="w-[220px]">
               <TextInput
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Search…"
-                aria-label="Search hits"
+                placeholder="ค้นหา…"
+                aria-label="ค้นหา hits"
               />
             </div>
           }
         >
           {hits.isLoading && <Skeleton rows={6} />}
-          {hits.isError && <ErrorState message="Failed to load item." onRetry={() => void hits.refetch()} />}
+          {hits.isError && <ErrorState message="โหลดรายการไม่สำเร็จ" onRetry={() => void hits.refetch()} />}
           {hits.data && rows.length === 0 && (
             <EmptyState
-              title={q ? "No items found matching the search term." : "There is no input yet."}
-              hint={q ? "Try clearing your search words." : "Open the campaign link and fill in the information once."}
+              title={q ? 'ไม่พบรายการที่ตรงกับคำค้น' : 'ยังไม่มีข้อมูลเข้า'}
+              hint={q ? 'ลองล้างคำค้น' : 'เปิดลิงก์แคมเปญแล้วกรอกข้อมูลสักครั้ง'}
             />
           )}
           {rows.length > 0 && (
@@ -156,11 +156,11 @@ export function HitsPage() {
               <table className="w-full border-collapse text-[13px]">
                 <thead>
                   <tr>
-                    <th scope="col" className="border-b border-line px-2 py-2 text-left text-[12px] font-medium text-ink-2">time</th>
-                    <th scope="col" className="border-b border-line px-2 py-2 text-left text-[12px] font-medium text-ink-2">equipment</th>
-                    <th scope="col" className="border-b border-line px-2 py-2 text-left text-[12px] font-medium text-ink-2">area</th>
-                    <th scope="col" className="border-b border-line px-2 py-2 text-left text-[12px] font-medium text-ink-2">What do you get?</th>
-                    <th scope="col" className="border-b border-line px-2 py-2 text-right text-[12px] font-medium text-ink-2">score</th>
+                    <th scope="col" className="border-b border-line px-2 py-2 text-left text-[12px] font-medium text-ink-2">เวลา</th>
+                    <th scope="col" className="border-b border-line px-2 py-2 text-left text-[12px] font-medium text-ink-2">อุปกรณ์</th>
+                    <th scope="col" className="border-b border-line px-2 py-2 text-left text-[12px] font-medium text-ink-2">พื้นที่</th>
+                    <th scope="col" className="border-b border-line px-2 py-2 text-left text-[12px] font-medium text-ink-2">ได้อะไร</th>
+                    <th scope="col" className="border-b border-line px-2 py-2 text-right text-[12px] font-medium text-ink-2">คะแนน</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -172,7 +172,7 @@ export function HitsPage() {
                     >
                       <td className="border-b border-ground px-2 py-2 whitespace-nowrap tabular-nums">{r.created_at || '—'}</td>
                       <td className="border-b border-ground px-2 py-2">
-                        <div className="font-medium">{r.model || "Unknown model"}</div>
+                        <div className="font-medium">{r.model || 'ไม่ทราบรุ่น'}</div>
                         <div className="text-[11.5px] text-ink-3">
                           {r.os || '—'}{r.browser ? ` · ${r.browser}` : ''}
                         </div>
@@ -185,9 +185,9 @@ export function HitsPage() {
                       </td>
                       <td className="border-b border-ground px-2 py-2">
                         <div className="flex flex-wrap gap-1">
-                          <Tag on={r.has_form} label="form" />
+                          <Tag on={r.has_form} label="ฟอร์ม" />
                           <Tag on={r.has_gps} label="GPS" />
-                          <Tag on={r.has_camera} label="Camera" />
+                          <Tag on={r.has_camera} label="กล้อง" />
                         </div>
                       </td>
                       <td className="border-b border-ground px-2 py-2 text-right tabular-nums">
@@ -202,10 +202,10 @@ export function HitsPage() {
         </Panel>
 
         <div ref={detailRef}>
-          <Panel title="Details" subtitle={openId ? "OSINT of selected item" : "Select items from table"}>
-            {!openId && <EmptyState title="Not yet chosen" hint="Click any row to view details." />}
+          <Panel title="รายละเอียด" subtitle={openId ? 'OSINT ของรายการที่เลือก' : 'เลือกรายการจากตาราง'}>
+            {!openId && <EmptyState title="ยังไม่ได้เลือก" hint="คลิกแถวใดก็ได้เพื่อดูรายละเอียด" />}
             {detail.isLoading && <Skeleton rows={8} />}
-            {detail.isError && <ErrorState message="Failed to load details." />}
+            {detail.isError && <ErrorState message="โหลดรายละเอียดไม่สำเร็จ" />}
             {detail.data && <HitDetailView d={detail.data} />}
           </Panel>
         </div>
@@ -221,7 +221,7 @@ function Tag({ on, label }: { on: boolean; label: string }) {
         on ? 'bg-tint text-action' : 'bg-ground text-ink-3'
       }`}
     >
-      {on ? label : `No ${label}`}
+      {on ? label : `ไม่มี${label}`}
     </span>
   );
 }
@@ -238,30 +238,30 @@ function HitDetailView({ d }: { d: HitDetail }) {
   return (
     <div className="space-y-4 text-[13px]">
       <div className="rounded-control bg-ground p-3">
-        <div className="font-bold">{d.campaign || "Campaign not specified"}</div>
+        <div className="font-bold">{d.campaign || 'ไม่ระบุแคมเปญ'}</div>
         <div className="mt-0.5 text-[12px] text-ink-2">{d.created_at}</div>
         <div className="mt-1 font-mono text-[12px]">
           {d.ip}{d.client_port ? `:${d.client_port}` : ''}
         </div>
       </div>
 
-      <Section title="Device">
-        <Row k="Model" v={String(dev['model'] ?? '—')} />
-        <Row k="OS" v={`${dev['os'] ?? '—'}${dev['browser'] ? ` · ${dev['browser']}` : ''}`} />
-        <Row k="Screen" v={String(dev['screen_css'] ?? dev['screen'] ?? '—')} />
-        <Row k="Language" v={`${d.language || '—'}${d.timezone ? ` · ${d.timezone}` : ''}`} />
+      <Section title="อุปกรณ์">
+        <Row k="รุ่น" v={String(dev['model'] ?? '—')} />
+        <Row k="ระบบ" v={`${dev['os'] ?? '—'}${dev['browser'] ? ` · ${dev['browser']}` : ''}`} />
+        <Row k="จอ" v={String(dev['screen_css'] ?? dev['screen'] ?? '—')} />
+        <Row k="ภาษา" v={`${d.language || '—'}${d.timezone ? ` · ${d.timezone}` : ''}`} />
         {d.webrtc_leak && <Row k="WebRTC" v={d.webrtc_leak} />}
-        <Row k="Touch" v={d.touch ? "Yes" : "No"} />
+        <Row k="แตะจอ" v={d.touch ? 'ใช่' : 'ไม่ใช่'} />
       </Section>
 
-      <Section title="Location">
-        <Row k="Address" v={d.address || '—'} />
-        <Row k="City" v={[loc['city'], loc['region'], loc['country']].filter(Boolean).join(', ') || '—'} />
+      <Section title="พื้นที่">
+        <Row k="ที่อยู่" v={d.address || '—'} />
+        <Row k="เมือง" v={[loc['city'], loc['region'], loc['country']].filter(Boolean).join(', ') || '—'} />
         <Row k="ISP" v={String(loc['isp'] ?? '—')} />
         {lat !== 0 || lng !== 0 ? (
-          <Row k="GPS" v={`${lat.toFixed(6)}, ${lng.toFixed(6)}${acc ? ` (±${acc.toFixed(0)} m)` : ''}`} />
+          <Row k="GPS" v={`${lat.toFixed(6)}, ${lng.toFixed(6)}${acc ? ` (±${acc.toFixed(0)} ม.)` : ''}`} />
         ) : (
-          <Row k="GPS" v="None" />
+          <Row k="GPS" v="ไม่มี" />
         )}
       </Section>
 
@@ -269,7 +269,7 @@ function HitDetailView({ d }: { d: HitDetail }) {
         <Section title="OSINT">
           {d.osint.phone_number && (
             <Row
-              k="Telephone number"
+              k="เบอร์โทร"
               v={`${d.osint.phone_number}${d.osint.phone_kind ? ` · ${d.osint.phone_kind}` : ''}${
                 d.osint.phone_carrier ? ` · ${d.osint.phone_carrier}` : ''
               }`}
@@ -277,21 +277,21 @@ function HitDetailView({ d }: { d: HitDetail }) {
           )}
           {d.osint.email && (
             <Row
-              k="Email"
+              k="อีเมล"
               v={`${d.osint.email}${d.osint.email_note ? ` — ${d.osint.email_note}` : ''}`}
             />
           )}
           {(d.osint.entity ?? []).map((line, i) => (
-            <Row key={`e${i}`} k="Linked" v={line.replace(/^-\s*/, '')} />
+            <Row key={`e${i}`} k="เชื่อมโยง" v={line.replace(/^-\s*/, '')} />
           ))}
           {(d.osint.profile ?? []).map((line, i) => (
-            <Row key={`p${i}`} k="Profile" v={line.replace(/^-\s*/, '')} />
+            <Row key={`p${i}`} k="ประวัติ" v={line.replace(/^-\s*/, '')} />
           ))}
         </Section>
       )}
 
       {d.form_data && d.form_data !== '{}' && (
-        <Section title="Form data">
+        <Section title="ข้อมูลที่กรอก">
           <pre className="m-0 max-h-[160px] overflow-auto whitespace-pre-wrap break-all rounded-control bg-ground p-2 font-mono text-[11.5px]">
             {prettyJSON(d.form_data)}
           </pre>
@@ -305,7 +305,7 @@ function HitDetailView({ d }: { d: HitDetail }) {
           rel="noopener noreferrer"
           className="block rounded-control bg-action py-2.5 text-center text-[13px] font-bold text-white hover:bg-action-hover hover:no-underline"
         >
-          Open map (signature link expires in 24 hours)
+          เปิดแผนที่ (ลิงก์ลงนาม หมดอายุใน 24 ชม.)
         </a>
       )}
 
@@ -395,11 +395,11 @@ function EvidencePanel({ id }: { id: string }) {
       const json = await res.json();
       setCheckResult(
         json?.data?.valid
-          ? `Pass — record ${json.data.record_id}, captured at ${json.data.captured_at_ict}`
-          : `Failed — ${json?.data?.reason ?? "unknown cause"}`
+          ? `ผ่าน — record ${json.data.record_id}, บันทึกเมื่อ ${json.data.captured_at_ict}`
+          : `ไม่ผ่าน — ${json?.data?.reason ?? 'ไม่ทราบสาเหตุ'}`
       );
     } catch (e) {
-      setCheckResult(`Cannot check — ${e instanceof Error ? e.message : "Invalid format"}`);
+      setCheckResult(`ตรวจไม่ได้ — ${e instanceof Error ? e.message : 'รูปแบบไม่ถูกต้อง'}`);
     }
   };
 
@@ -415,14 +415,14 @@ function EvidencePanel({ id }: { id: string }) {
           onClick={() => void fetchBundle()}
           className="flex-1 cursor-pointer rounded-control border border-line bg-card px-3 py-2 text-[12.5px] font-bold hover:bg-ground"
         >
-          See the evidence set
+          ดูชุดหลักฐาน
         </button>
         <button
           type="button"
           onClick={download}
           className="flex-1 cursor-pointer rounded-control border border-line bg-card px-3 py-2 text-[12.5px] font-bold hover:bg-ground"
         >
-          Download .json
+          ดาวน์โหลด .json
         </button>
       </div>
 
@@ -436,13 +436,13 @@ function EvidencePanel({ id }: { id: string }) {
 
       <details className="mt-2">
         <summary className="cursor-pointer text-[12px] font-bold text-action">
-          Check the set of evidence received.
+          ตรวจชุดหลักฐานที่ได้รับมา
         </summary>
         <textarea
           rows={4}
           value={pasted}
           onChange={(e) => setPasted(e.target.value)}
-          placeholder="Place the evidence set JSON here."
+          placeholder='วาง JSON ของชุดหลักฐานที่นี่'
           className="mt-2 w-full resize-y rounded-control border border-line bg-card px-2 py-1.5 font-mono text-[11px] focus:border-action focus:outline-none"
         />
         <button
@@ -451,21 +451,21 @@ function EvidencePanel({ id }: { id: string }) {
           disabled={!pasted.trim()}
           className="mt-2 w-full cursor-pointer rounded-control bg-action py-2 text-[12.5px] font-bold text-white disabled:opacity-50"
         >
-          check
+          ตรวจสอบ
         </button>
         {checkResult && (
-          <p className={`mb-0 mt-2 text-[12px] ${checkResult.startsWith("pass") ? 'text-green' : 'text-red'}`}>
+          <p className={`mb-0 mt-2 text-[12px] ${checkResult.startsWith('ผ่าน') ? 'text-green' : 'text-red'}`}>
             {checkResult}
           </p>
         )}
         <p className="mb-0 mt-2 text-[11px] text-ink-3">
-          Can be detected even if the file is forwarded: signature covers the contents If even one field is edited it will not pass.
+          ตรวจได้แม้ไฟล์ถูกส่งต่อ: ลายเซ็นครอบเนื้อหา ถ้ามีการแก้ไขแม้แต่ฟิลด์เดียวจะไม่ผ่าน
         </p>
       </details>
 
       {bundle != null && (
         <p className="mb-0 mt-2 text-[11px] text-ink-3">
-          evidence collection set <b>Hash value</b> of the information entered Anonymous — can be forwarded without becoming a password list
+          ชุดหลักฐานเก็บ <b>ค่าแฮช</b> ของข้อมูลที่กรอก ไม่เก็บตัวค่า — ส่งต่อได้โดยไม่กลายเป็นรายการรหัสผ่าน
         </p>
       )}
     </div>

@@ -85,7 +85,7 @@ export function LIFFProvider({ children }: { children: ReactNode }) {
 
       if (result?.needs_onboarding || result?.authenticated === false) {
         setStatus('pending');
-        setPendingMessage(result?.message ?? "The account is pending approval from the administrator.");
+        setPendingMessage(result?.message ?? 'บัญชีรอการอนุมัติจากผู้ดูแลระบบ');
         setAccountName(result?.profile?.name ?? result?.user?.name);
         setAccountPicture(result?.profile?.picture ?? result?.user?.picture);
         return;
@@ -144,7 +144,7 @@ export function LIFFProvider({ children }: { children: ReactNode }) {
       const idToken = liff.getIDToken();
       if (!idToken) {
         setStatus('error');
-        setErrorMessage("Didn't receive ID token from LINE (must request scope openid)");
+        setErrorMessage('ไม่ได้รับ ID token จาก LINE (ต้องขอ scope openid)');
         return;
       }
 

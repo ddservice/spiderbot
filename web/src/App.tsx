@@ -115,7 +115,7 @@ function RouteFallback() {
       <div className="w-full max-w-xs text-center">
         <div className="mb-4 flex justify-center"><Brand size={40} /></div>
         <Skeleton rows={2} />
-        <p className="mt-4 text-[13px] text-ink-2">Loading…</p>
+        <p className="mt-4 text-[13px] text-ink-2">กำลังโหลด…</p>
       </div>
     </div>
   );
@@ -133,7 +133,7 @@ function Gate({ children }: { children: ReactNode }) {
         <div className="w-full max-w-xs text-center">
           <div className="mb-4 flex justify-center"><Brand size={40} /></div>
           <Skeleton rows={2} />
-          <p className="mt-4 text-[13px] text-ink-2">Preparing the system...</p>
+          <p className="mt-4 text-[13px] text-ink-2">กำลังเตรียมระบบ…</p>
         </div>
       </div>
     );
@@ -180,17 +180,17 @@ function MemberEntryNotice() {
     <div className="flex min-h-screen items-center justify-center bg-ground px-4">
       <main className="w-full max-w-[400px] rounded-card bg-card p-8 text-center shadow-card">
         <div className="mb-4 flex justify-center"><Brand size={40} /></div>
-        <h1 className="m-0 mb-2 text-xl font-bold tracking-[-0.01em]">Open from LINE to use.</h1>
+        <h1 className="m-0 mb-2 text-xl font-bold tracking-[-0.01em]">เปิดจาก LINE เพื่อใช้งาน</h1>
         <p className="m-0 text-[13.5px] leading-relaxed text-ink-2">
           {liff.status === 'pending'
             ? liff.pendingMessage
-            : "The member app uses your LINE account. Please open it through the Rich Menu in LINE OA."}
+            : 'แอปสมาชิกใช้บัญชี LINE ของคุณ กรุณาเปิดผ่าน Rich Menu ใน LINE OA'}
         </p>
         {liff.status === 'error' && liff.errorMessage && (
           <p className="mt-3 text-[12.5px] text-red">{liff.errorMessage}</p>
         )}
         <a href="/admin/login" className="mt-5 inline-block text-[13px] font-bold text-action">
-          Log in with the administrator account.
+          เข้าสู่ระบบด้วยบัญชีผู้ดูแล
         </a>
       </main>
     </div>

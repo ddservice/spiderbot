@@ -67,8 +67,8 @@ export function UsersPage() {
 
   return (
     <AdminPage
-      title="Users"
-      subtitle={`Manage accounts and permissions (${list.length} accounts)`}
+      title="ผู้ใช้"
+      subtitle={`จัดการบัญชีและสิทธิ์ (${list.length} บัญชี)`}
       actions={
         <button
           type="button"
@@ -76,24 +76,24 @@ export function UsersPage() {
           className="inline-flex cursor-pointer items-center gap-2 rounded-control border-none bg-action px-4 py-2.5 text-sm font-bold text-white hover:bg-action-hover"
         >
           <Icon.Plus size={18} />
-          add user
+          เพิ่มผู้ใช้
         </button>
       }
     >
       <Panel>
         {users.isLoading && <Skeleton rows={4} />}
-        {users.isError && <ErrorState message="Failed to load user." onRetry={() => void users.refetch()} />}
-        {users.data && list.length === 0 && <EmptyState title="There are no users yet." />}
+        {users.isError && <ErrorState message="โหลดผู้ใช้ไม่สำเร็จ" onRetry={() => void users.refetch()} />}
+        {users.data && list.length === 0 && <EmptyState title="ยังไม่มีผู้ใช้" />}
         {list.length > 0 && (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-[13.5px]">
               <thead>
                 <tr>
-                  <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">Name</th>
-                  <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">Contact</th>
-                  <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">Rights</th>
-                  <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">Status</th>
-                  <th scope="col" className="border-b border-line px-2.5 py-2 text-right text-[12.5px] font-medium text-ink-2">action</th>
+                  <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">ชื่อ</th>
+                  <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">ติดต่อ</th>
+                  <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">สิทธิ์</th>
+                  <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">สถานะ</th>
+                  <th scope="col" className="border-b border-line px-2.5 py-2 text-right text-[12.5px] font-medium text-ink-2">การกระทำ</th>
                 </tr>
               </thead>
               <tbody>
@@ -128,17 +128,17 @@ export function UsersPage() {
                         }
                         className="cursor-pointer rounded-control border border-line bg-card px-2.5 py-1.5 text-[13px] font-bold text-ink hover:bg-ground"
                       >
-                        Edit
+                        แก้ไข
                       </button>{' '}
                       <button
                         type="button"
                         onClick={() => {
-                          if (window.confirm(`Delete account"${u.username}"?`)) remove.mutate(u.id);
+                          if (window.confirm(`ลบบัญชี "${u.username}"?`)) remove.mutate(u.id);
                         }}
                         disabled={remove.isPending}
                         className="cursor-pointer rounded-control border border-red-tint bg-card px-2.5 py-1.5 text-[13px] font-bold text-red hover:bg-red-tint disabled:opacity-60"
                       >
-                        Delete
+                        ลบ
                       </button>
                     </td>
                   </tr>
@@ -152,8 +152,8 @@ export function UsersPage() {
       <Modal
         open={editing !== null}
         onClose={() => setEditing(null)}
-        title={editing?.id ? "Edit user" : "add user"}
-        subtitle={editing?.id ? "Leave your password blank if you don't want to change it." : "Set your username, password, and permissions."}
+        title={editing?.id ? 'แก้ไขผู้ใช้' : 'เพิ่มผู้ใช้'}
+        subtitle={editing?.id ? 'เว้นรหัสผ่านว่างไว้หากไม่ต้องการเปลี่ยน' : 'กำหนดชื่อผู้ใช้ รหัสผ่าน และสิทธิ์'}
       >
         {editing && (
           <form
@@ -163,7 +163,7 @@ export function UsersPage() {
             }}
           >
             <FormError message={save.error?.message} />
-            <Field label="Name-Surname" required htmlFor="uName">
+            <Field label="ชื่อ-สกุล" required htmlFor="uName">
               <TextInput id="uName" value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
             </Field>
             <div className="grid grid-cols-1 gap-x-4 md:grid-cols-2">
@@ -171,9 +171,9 @@ export function UsersPage() {
                 <TextInput id="uUsername" value={editing.username} autoComplete="off" onChange={(e) => setEditing({ ...editing, username: e.target.value })} />
               </Field>
               <Field
-                label={editing.id ? "New Password" : 'Password'}
+                label={editing.id ? 'Password ใหม่' : 'Password'}
                 required={!editing.id}
-                hint={editing.id ? "Leave blank = keep the original code" : "At least 6 characters"}
+                hint={editing.id ? 'เว้นว่าง = คงรหัสเดิม' : 'อย่างน้อย 6 ตัวอักษร'}
                 htmlFor="uPassword"
               >
                 <TextInput id="uPassword" type="password" autoComplete="new-password" value={editing.password} onChange={(e) => setEditing({ ...editing, password: e.target.value })} />
@@ -184,21 +184,21 @@ export function UsersPage() {
               <Field label="Phone" htmlFor="uPhone">
                 <TextInput id="uPhone" type="tel" value={editing.phone} onChange={(e) => setEditing({ ...editing, phone: e.target.value })} />
               </Field>
-              <Field label="Rights (Role)" htmlFor="uRole">
+              <Field label="สิทธิ์ (Role)" htmlFor="uRole">
                 <Select id="uRole" value={editing.role} onChange={(e) => setEditing({ ...editing, role: e.target.value })}>
                   {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
                 </Select>
               </Field>
-              <Field label="Status" htmlFor="uStatus">
+              <Field label="สถานะ" htmlFor="uStatus">
                 <Select id="uStatus" value={editing.status} onChange={(e) => setEditing({ ...editing, status: e.target.value })}>
                   {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
                 </Select>
               </Field>
             </div>
             <ModalActions>
-              <button type="button" onClick={() => setEditing(null)} className="cursor-pointer rounded-control border border-line bg-card px-4 py-2.5 text-sm font-bold text-ink hover:bg-ground">Cancel</button>
+              <button type="button" onClick={() => setEditing(null)} className="cursor-pointer rounded-control border border-line bg-card px-4 py-2.5 text-sm font-bold text-ink hover:bg-ground">ยกเลิก</button>
               <button type="submit" disabled={save.isPending} className="cursor-pointer rounded-control border-none bg-action px-4 py-2.5 text-sm font-bold text-white hover:bg-action-hover disabled:opacity-60">
-                {save.isPending ? "Recording..." : "Save"}
+                {save.isPending ? 'กำลังบันทึก…' : 'บันทึก'}
               </button>
             </ModalActions>
           </form>

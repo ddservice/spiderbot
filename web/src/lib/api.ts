@@ -55,7 +55,7 @@ async function request<T>(
 
   if (payload && payload.success === false) {
     const err = payload.error;
-    const message = typeof err === 'string' ? err : err?.message ?? "The request was unsuccessful.";
+    const message = typeof err === 'string' ? err : err?.message ?? 'คำขอไม่สำเร็จ';
     const code = typeof err === 'object' ? err?.code : undefined;
     throw new HttpError(res.status, message, code);
   }

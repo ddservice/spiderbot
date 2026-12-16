@@ -57,8 +57,8 @@ export function DevicesPage() {
 
   return (
     <AdminPage
-      title="Device Tracking"
-      subtitle="MobiLocate session last location and notification zone"
+      title="ติดตามอุปกรณ์"
+      subtitle="เซสชัน MobiLocate ตำแหน่งล่าสุด และเขตแจ้งเตือน"
       actions={
         <button
           type="button"
@@ -68,16 +68,16 @@ export function DevicesPage() {
           }}
           className="rounded-control border border-line bg-card px-4 py-2.5 text-sm font-bold text-ink hover:bg-ground"
         >
-          Refresh
+          รีเฟรช
         </button>
       }
     >
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_1fr]">
-        <Panel title="active session" subtitle="Devices connected to the system via pairing code">
+        <Panel title="เซสชันที่ใช้งาน" subtitle="อุปกรณ์ที่เชื่อมต่อกับระบบผ่านรหัสจับคู่">
           {sessions.isLoading && <Skeleton rows={4} />}
-          {sessions.isError && <ErrorState message="Failed to load session." onRetry={() => void sessions.refetch()} />}
+          {sessions.isError && <ErrorState message="โหลดเซสชันไม่สำเร็จ" onRetry={() => void sessions.refetch()} />}
           {sessions.data && list.length === 0 && (
-            <EmptyState title="No session yet" hint="Connect the device from the MobiLocate app on your device and enter the pairing code." />
+            <EmptyState title="ยังไม่มีเซสชัน" hint="เชื่อมเครื่องได้จากแอป MobiLocate บนอุปกรณ์ แล้วกรอกรหัสจับคู่" />
           )}
           {list.length > 0 && (
             <ul className="m-0 list-none p-0">
@@ -93,12 +93,12 @@ export function DevicesPage() {
                     >
                       <div className="min-w-0">
                         <div className="truncate font-medium">
-                          {s.device_name ?? s.device_model ?? s.device_id ?? `Session ${s.id.slice(0, 8)}`}
+                          {s.device_name ?? s.device_model ?? s.device_id ?? `เซสชัน ${s.id.slice(0, 8)}`}
                         </div>
                         <div className="mt-0.5 flex items-center gap-2 text-[12.5px] text-ink-2">
                           <StatusPill status={s.status} />
                           <span className="font-mono">
-                            {p ? `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}` : "There are no coordinates yet."}
+                            {p ? `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}` : 'ยังไม่มีพิกัด'}
                           </span>
                         </div>
                       </div>
@@ -109,7 +109,7 @@ export function DevicesPage() {
                         onClick={(e) => e.stopPropagation()}
                         className="shrink-0 rounded-control border border-line bg-card px-2.5 py-1.5 text-[13px] font-bold text-ink hover:bg-ground hover:no-underline"
                       >
-                        Follow
+                        ติดตาม
                       </a>
                     </button>
                   </li>
@@ -120,9 +120,9 @@ export function DevicesPage() {
         </Panel>
 
         <div className="space-y-5">
-          <Panel title="Latest position" subtitle={current ? "The coordinates last reported by the device." : "Choose a session first."}>
-            {!current && <EmptyState title="A session has not been selected." />}
-            {current && !pos && <EmptyState title="This session has no coordinates yet." hint="The device must allow location access." />}
+          <Panel title="ตำแหน่งล่าสุด" subtitle={current ? 'พิกัดที่อุปกรณ์รายงานล่าสุด' : 'เลือกเซสชันก่อน'}>
+            {!current && <EmptyState title="ยังไม่ได้เลือกเซสชัน" />}
+            {current && !pos && <EmptyState title="เซสชันนี้ยังไม่มีพิกัด" hint="อุปกรณ์ต้องอนุญาตการเข้าถึงตำแหน่ง" />}
             {current && pos && (
               <>
                 <dl className="m-0 grid grid-cols-2 gap-3">
@@ -141,7 +141,7 @@ export function DevicesPage() {
                   rel="noopener noreferrer"
                   className="mt-4 inline-block rounded-control border border-line bg-card px-4 py-2.5 text-sm font-bold text-ink hover:bg-ground hover:no-underline"
                 >
-                  open in map
+                  เปิดในแผนที่
                 </a>
                 <a
                   href={`/mobilocate/tracking/${encodeURIComponent(current.id)}`}
@@ -149,42 +149,42 @@ export function DevicesPage() {
                   rel="noopener noreferrer"
                   className="ml-2 mt-4 inline-block rounded-control border-none bg-action px-4 py-2.5 text-sm font-bold text-white hover:bg-action-hover hover:no-underline"
                 >
-                  Open the full tracking page
+                  เปิดหน้าติดตามเต็ม
                 </a>
               </>
             )}
           </Panel>
 
-          <Panel title="Notification zones (Geofences)" subtitle="Notify when devices enter and leave an area">
+          <Panel title="เขตแจ้งเตือน (Geofences)" subtitle="แจ้งเมื่ออุปกรณ์เข้าและออกจากพื้นที่">
             {geofences.isLoading && <Skeleton rows={2} />}
-            {geofences.isError && <ErrorState message="Failed to load notification zone." onRetry={() => void geofences.refetch()} />}
+            {geofences.isError && <ErrorState message="โหลดเขตแจ้งเตือนไม่สำเร็จ" onRetry={() => void geofences.refetch()} />}
             {geofences.data && geofences.data.length === 0 && (
-              <EmptyState title="There is no notification zone yet." hint="Created from the full tracking page" />
+              <EmptyState title="ยังไม่มีเขตแจ้งเตือน" hint="สร้างได้จากหน้าติดตามเต็ม" />
             )}
             {geofences.data && geofences.data.length > 0 && (
-              <p className="m-0 text-[13.5px]">have {geofences.data.length} Set area</p>
+              <p className="m-0 text-[13.5px]">มี {geofences.data.length} เขตที่ตั้งไว้</p>
             )}
             <a
               href="/admin/mobilocate"
               className="mt-3 inline-block text-[13px] font-bold text-action"
             >
-              Go to the full tracking page to create a notification zone →
+              ไปหน้าติดตามเต็มเพื่อสร้างเขตแจ้งเตือน →
             </a>
           </Panel>
         </div>
       </div>
 
-      <Panel className="mt-5" title="Welding a new machine" subtitle="The pairing code is valid for 10 minutes and can only be used once.">
+      <Panel className="mt-5" title="เชื่อมเครื่องใหม่" subtitle="รหัสจับคู่มีอายุ 10 นาที ใช้ได้ครั้งเดียว">
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            window.alert("Create a pairing code from the full tracking page. (/admin/mobilocate)");
+            window.alert('สร้างรหัสจับคู่ได้จากหน้าติดตามเต็ม (/admin/mobilocate)');
           }}
         >
           <div className="grid grid-cols-1 gap-x-4 md:grid-cols-2">
-            <Field label="Session" htmlFor="pairSession">
+            <Field label="เซสชัน" htmlFor="pairSession">
               <Select id="pairSession" value={selected} onChange={(e) => setSelected(e.target.value)}>
-                {list.length === 0 && <option value="">No session yet</option>}
+                {list.length === 0 && <option value="">ยังไม่มีเซสชัน</option>}
                 {list.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.device_name ?? s.device_id ?? s.id.slice(0, 8)}
@@ -192,12 +192,12 @@ export function DevicesPage() {
                 ))}
               </Select>
             </Field>
-            <Field label="Pairing code received from the device" htmlFor="pairCode" hint="Enter the code on the machine you want to connect.">
-              <TextInput id="pairCode" placeholder="8 digits" autoComplete="off" />
+            <Field label="รหัสจับคู่ที่ได้รับจากอุปกรณ์" htmlFor="pairCode" hint="กรอกรหัสบนเครื่องที่ต้องการเชื่อม">
+              <TextInput id="pairCode" placeholder="8 หลัก" autoComplete="off" />
             </Field>
           </div>
           <button type="submit" className="cursor-pointer rounded-control border-none bg-action px-4 py-2.5 text-sm font-bold text-white hover:bg-action-hover">
-            welding machine
+            เชื่อมเครื่อง
           </button>
         </form>
       </Panel>

@@ -54,11 +54,11 @@ export function WebhooksPage() {
   const test = useMutation({
     mutationFn: (id: string) => api.post(`/api/webhooks/${encodeURIComponent(id)}/trigger`),
     onSuccess: () => {
-      setNotice("Test sent, check destination to confirm you received the payload.");
+      setNotice('ส่งทดสอบแล้ว ตรวจปลายทางว่าคุณได้รับ payload');
       window.setTimeout(() => setNotice(null), 4000);
     },
     onError: (err) => {
-      setNotice("Test submission failed:" + err.message);
+      setNotice('ส่งทดสอบไม่สำเร็จ: ' + err.message);
       window.setTimeout(() => setNotice(null), 4000);
     },
   });
@@ -73,7 +73,7 @@ export function WebhooksPage() {
   return (
     <AdminPage
       title="Webhooks"
-      subtitle="Send events to external systems when there is a hit, camera image, or GPS."
+      subtitle="ส่งเหตุการณ์ออกระบบภายนอกเมื่อเกิด hit, ภาพจากกล้อง หรือ GPS"
       actions={
         <button
           type="button"
@@ -81,7 +81,7 @@ export function WebhooksPage() {
           className="inline-flex cursor-pointer items-center gap-2 rounded-control border-none bg-action px-4 py-2.5 text-sm font-bold text-white hover:bg-action-hover"
         >
           <Icon.Plus size={18} />
-          Create a Webhook
+          สร้าง Webhook
         </button>
       }
     >
@@ -93,20 +93,20 @@ export function WebhooksPage() {
 
       <Panel>
         {webhooks.isLoading && <Skeleton rows={3} />}
-        {webhooks.isError && <ErrorState message="Webhooks failed to load." onRetry={() => void webhooks.refetch()} />}
+        {webhooks.isError && <ErrorState message="โหลด Webhooks ไม่สำเร็จ" onRetry={() => void webhooks.refetch()} />}
         {webhooks.data && list.length === 0 && (
-          <EmptyState title="No webhook yet" hint="Press 'Create Webhook' to start sending events to external systems." />
+          <EmptyState title="ยังไม่มี Webhook" hint='กด "สร้าง Webhook" เพื่อเริ่มส่งเหตุการณ์ออกระบบภายนอก' />
         )}
         {list.length > 0 && (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-[13.5px]">
               <thead>
                 <tr>
-                  <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">Name</th>
-                  <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">Destination URL</th>
+                  <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">ชื่อ</th>
+                  <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">URL ปลายทาง</th>
                   <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">Secret</th>
-                  <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">Enable</th>
-                  <th scope="col" className="border-b border-line px-2.5 py-2 text-right text-[12.5px] font-medium text-ink-2">action</th>
+                  <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">เปิดใช้</th>
+                  <th scope="col" className="border-b border-line px-2.5 py-2 text-right text-[12.5px] font-medium text-ink-2">การกระทำ</th>
                 </tr>
               </thead>
               <tbody>
@@ -114,7 +114,7 @@ export function WebhooksPage() {
                   <tr key={w.id} className="transition-colors hover:bg-ground">
                     <td className="border-b border-ground px-2.5 py-2.5 font-medium">{w.name}</td>
                     <td className="max-w-xs break-all border-b border-ground px-2.5 py-2.5 font-mono text-[12px] text-ink-2">{w.url}</td>
-                    <td className="border-b border-ground px-2.5 py-2.5 text-[12.5px] text-ink-2">{w.secret ? "Already determined" : '—'}</td>
+                    <td className="border-b border-ground px-2.5 py-2.5 text-[12.5px] text-ink-2">{w.secret ? 'กำหนดแล้ว' : '—'}</td>
                     <td className="border-b border-ground px-2.5 py-2.5">
                       <label className="flex cursor-pointer items-center gap-2">
                         <input
@@ -123,7 +123,7 @@ export function WebhooksPage() {
                           onChange={(e) => toggle.mutate({ id: w.id, enabled: e.target.checked })}
                           className="h-4 w-4 cursor-pointer accent-action"
                         />
-                        <span className="text-[12.5px]">{w.enabled ? "open" : "Close"}</span>
+                        <span className="text-[12.5px]">{w.enabled ? 'เปิด' : 'ปิด'}</span>
                       </label>
                     </td>
                     <td className="whitespace-nowrap border-b border-ground px-2.5 py-2.5 text-right">
@@ -133,17 +133,17 @@ export function WebhooksPage() {
                         disabled={test.isPending}
                         className="cursor-pointer rounded-control border border-line bg-card px-2.5 py-1.5 text-[13px] font-bold text-ink hover:bg-ground disabled:opacity-60"
                       >
-                        test
+                        ทดสอบ
                       </button>{' '}
                       <button
                         type="button"
                         onClick={() => {
-                          if (window.confirm("Delete this webhook? The system will stop sending events to this URL immediately.")) remove.mutate(w.id);
+                          if (window.confirm('ลบ Webhook นี้? ระบบจะหยุดส่งเหตุการณ์ไป URL นี้ทันที')) remove.mutate(w.id);
                         }}
                         disabled={remove.isPending}
                         className="cursor-pointer rounded-control border border-red-tint bg-card px-2.5 py-1.5 text-[13px] font-bold text-red hover:bg-red-tint disabled:opacity-60"
                       >
-                        Delete
+                        ลบ
                       </button>
                     </td>
                   </tr>
@@ -154,12 +154,12 @@ export function WebhooksPage() {
         )}
         {webhooks.data && list.length > 0 && (
           <p className="mb-0 mt-3 text-[12.5px] text-ink-2">
-            Latest status: {list.filter((w) => w.enabled).length} Enable · {list.filter((w) => !w.enabled).length} Close
+            สถานะล่าสุด: {list.filter((w) => w.enabled).length} เปิดใช้ · {list.filter((w) => !w.enabled).length} ปิด
           </p>
         )}
       </Panel>
 
-      <Modal open={open} onClose={() => setOpen(false)} title="Create a Webhook" subtitle="The system will POST JSON to this URL when the selected event occurs.">
+      <Modal open={open} onClose={() => setOpen(false)} title="สร้าง Webhook" subtitle="ระบบจะ POST JSON ไปยัง URL นี้เมื่อเหตุการณ์ที่เลือกเกิด">
         <FormError message={create.error?.message} />
         <form
           onSubmit={(e) => {
@@ -167,19 +167,19 @@ export function WebhooksPage() {
             if (name.trim() && url.trim()) create.mutate();
           }}
         >
-          <Field label="Name" required htmlFor="whName">
-            <TextInput id="whName" value={name} onChange={(e) => setName(e.target.value)} placeholder="For example, report to the team's Slack." />
+          <Field label="ชื่อ" required htmlFor="whName">
+            <TextInput id="whName" value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น แจ้งเข้า Slack ของทีม" />
           </Field>
           <Field label="Callback URL" required htmlFor="whUrl">
             <TextInput id="whUrl" type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://example.com/hooks/spider" />
           </Field>
-          <Field label="HMAC Secret (optional)" hint="Used to check that the payload really comes from this system with signature." htmlFor="whSecret">
+          <Field label="HMAC Secret (ไม่บังคับ)" hint="ใช้ตรวจว่า payload มาจากระบบนี้จริงด้วย signature" htmlFor="whSecret">
             <TextInput id="whSecret" value={secret} onChange={(e) => setSecret(e.target.value)} />
           </Field>
           <ModalActions>
-            <button type="button" onClick={() => setOpen(false)} className="cursor-pointer rounded-control border border-line bg-card px-4 py-2.5 text-sm font-bold text-ink hover:bg-ground">Cancel</button>
+            <button type="button" onClick={() => setOpen(false)} className="cursor-pointer rounded-control border border-line bg-card px-4 py-2.5 text-sm font-bold text-ink hover:bg-ground">ยกเลิก</button>
             <button type="submit" disabled={create.isPending} className="cursor-pointer rounded-control border-none bg-action px-4 py-2.5 text-sm font-bold text-white hover:bg-action-hover disabled:opacity-60">
-              {create.isPending ? "Creating..." : "create"}
+              {create.isPending ? 'กำลังสร้าง…' : 'สร้าง'}
             </button>
           </ModalActions>
         </form>
@@ -221,12 +221,12 @@ export function AuditPage() {
   });
 
   return (
-    <AdminPage title="Audit Log" subtitle="Every request that changes data, complete with user, IP, and results">
+    <AdminPage title="บันทึกกิจกรรม" subtitle="ทุกคำขอที่เปลี่ยนข้อมูล พร้อมผู้ใช้ IP และผลลัพธ์">
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search for an action, user or IP…"
+          placeholder="ค้นหา action, ผู้ใช้ หรือ IP…"
           className="w-full max-w-sm rounded-control border border-line bg-card px-3 py-2.5 text-[15px] placeholder:text-[#6b7280] focus:border-action focus:outline-none focus:ring-[3px] focus:ring-tint"
         />
         <select
@@ -234,25 +234,25 @@ export function AuditPage() {
           onChange={(e) => setAction(e.target.value)}
           className="cursor-pointer rounded-control border border-line bg-card px-3 py-2.5 text-[15px] focus:border-action focus:outline-none focus:ring-[3px] focus:ring-tint"
         >
-          <option value="">every action</option>
+          <option value="">ทุก action</option>
           {actions.map((a) => <option key={a} value={a}>{a}</option>)}
         </select>
-        <span className="text-[12.5px] text-ink-2">{rows.length} from {all.length} Item</span>
+        <span className="text-[12.5px] text-ink-2">{rows.length} จาก {all.length} รายการ</span>
       </div>
 
       <Panel>
         {logs.isLoading && <Skeleton rows={5} />}
-        {logs.isError && <ErrorState message="Failed to load save." onRetry={() => void logs.refetch()} />}
+        {logs.isError && <ErrorState message="โหลดบันทึกไม่สำเร็จ" onRetry={() => void logs.refetch()} />}
         {logs.data && rows.length === 0 && (
-          <EmptyState title={all.length === 0 ? "There are no activity records yet." : "No items found matching the conditions."} />
+          <EmptyState title={all.length === 0 ? 'ยังไม่มีบันทึกกิจกรรม' : 'ไม่พบรายการที่ตรงกับเงื่อนไข'} />
         )}
         {rows.length > 0 && (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-[13.5px]">
               <thead>
                 <tr>
-                  <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">time</th>
-                  <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">user</th>
+                  <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">เวลา</th>
+                  <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">ผู้ใช้</th>
                   <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">Action</th>
                   <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">Resource</th>
                   <th scope="col" className="border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">IP</th>
@@ -262,7 +262,7 @@ export function AuditPage() {
                 {rows.map((r, i) => (
                   <tr key={String(r.id ?? i)} className="transition-colors hover:bg-ground">
                     <td className="whitespace-nowrap border-b border-ground px-2.5 py-2.5 text-[12.5px] text-ink-2">
-                      {r.created_at ? new Date(r.created_at).toLocaleString('en-GB') : '—'}
+                      {r.created_at ? new Date(r.created_at).toLocaleString('th-TH') : '—'}
                     </td>
                     <td className="border-b border-ground px-2.5 py-2.5">{r.username || r.user_id || 'System'}</td>
                     <td className="border-b border-ground px-2.5 py-2.5">

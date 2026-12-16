@@ -30,8 +30,8 @@ type BaitMessage struct {
 var baitLibrary = []BaitMessage{
 	{
 		Category: "ticket",
-		Label:    "Free plane ticket",
-		Hook:     "2 free seats",
+		Label:    "ตั๋วเครื่องบินฟรี",
+		Hook:     "ตั๋วฟรี 2 ที่นั่ง",
 		Body: "" +
 			"✈️ ยินดีด้วย! คุณเป็นผู้โชคดีได้รับตั๋วเครื่องบินฟรี 2 ที่นั่ง\n" +
 			"เที่ยวบินไป-กลับ มูลค่า 12,000 บาท\n\n" +
@@ -46,8 +46,8 @@ var baitLibrary = []BaitMessage{
 	},
 	{
 		Category: "hotel",
-		Label:    "Free hotel room",
-		Hook:     "2 nights free",
+		Label:    "ห้องพักโรงแรมฟรี",
+		Hook:     "พักฟรี 2 คืน",
 		Body: "" +
 			"🏨 คุณ{{name}} ได้รับห้องพักฟรี 2 คืน\n" +
 			"โรงแรมระดับ 4 ดาว มูลค่า 8,900 บาท\n\n" +
@@ -56,8 +56,8 @@ var baitLibrary = []BaitMessage{
 	},
 	{
 		Category: "prize",
-		Label:    "You won",
-		Hook:     "Cash prize",
+		Label:    "ถูกรางวัล",
+		Hook:     "รางวัลเงินสด",
 		Body: "" +
 			"🎉 ยินดีด้วย! คุณเป็นผู้โชคดีรับรางวัลเงินสด 15,000 บาท\n" +
 			"จากรายชื่อผู้ร่วมกิจกรรมทั้งสิ้น 1,284 ท่าน\n\n" +
@@ -71,8 +71,8 @@ var baitLibrary = []BaitMessage{
 	},
 	{
 		Category: "lottery",
-		Label:    "Lottery ticket",
-		Hook:     "Check prize results",
+		Label:    "สลากกินแบ่ง",
+		Hook:     "ตรวจผลรางวัล",
 		Body: "" +
 			"สลากฯ งวดล่าสุดออกผลแล้ว\n" +
 			"ระบบตรวจพบว่าสลากในความดูแลของคุณ{{name}} ถูกรางวัลที่ 3\n\n" +
@@ -84,8 +84,8 @@ var baitLibrary = []BaitMessage{
 	},
 	{
 		Category: "parcel",
-		Label:    "Pending parcel",
-		Hook:     "Awaiting parcel",
+		Label:    "พัสดุตกค้าง",
+		Hook:     "รอรับพัสดุ",
 		Body: "" +
 			"📦 พัสดุของคุณ{{name}} ตกค้างที่ศูนย์คัดแยก\n" +
 			"ไม่สามารถนำจ่ายได้เนื่องจากที่อยู่ไม่ครบถ้วน\n\n" +
@@ -97,8 +97,8 @@ var baitLibrary = []BaitMessage{
 	},
 	{
 		Category: "bank",
-		Label:    "Bank alert",
-		Hook:     "Unusual transaction",
+		Label:    "แจ้งเตือนธนาคาร",
+		Hook:     "รายการผิดปกติ",
 		Body: "" +
 			"🔔 แจ้งเตือนความปลอดภัย\n" +
 			"ตรวจพบรายการโอนเงิน 4,890 บาท จากบัญชีของคุณ{{name}}\n" +
@@ -112,8 +112,8 @@ var baitLibrary = []BaitMessage{
 	},
 	{
 		Category: "gov",
-		Label:    "Government agency",
-		Hook:     "Official document",
+		Label:    "หน่วยงานรัฐ",
+		Hook:     "เอกสารราชการ",
 		Body: "" +
 			"📄 หนังสือแจ้งเตือนจากหน่วยงาน\n" +
 			"คุณ{{name}} มีเอกสารค้างดำเนินการ 1 ฉบับ\n\n" +
@@ -125,8 +125,8 @@ var baitLibrary = []BaitMessage{
 	},
 	{
 		Category: "telecom",
-		Label:    "Mobile promotion",
-		Hook:     "Special offer",
+		Label:    "โปรโมชั่นมือถือ",
+		Hook:     "สิทธิ์พิเศษ",
 		Body: "" +
 			"📱 คุณ{{name}} ได้รับสิทธิ์โปรโมชั่นพิเศษ\n" +
 			"อินเทอร์เน็ตไม่จำกัด 30 วัน ฟรี\n\n" +
@@ -138,8 +138,8 @@ var baitLibrary = []BaitMessage{
 	},
 	{
 		Category: "job",
-		Label:    "Job application",
-		Hook:     "Now hiring",
+		Label:    "สมัครงาน",
+		Hook:     "รับสมัครงาน",
 		Body: "" +
 			"💼 รับสมัครพนักงานด่วน รายได้ 800-1,200 บาท/วัน\n" +
 			"ทำงานจากที่บ้าน ไม่ต้องมีประสบการณ์\n\n" +
@@ -152,8 +152,8 @@ var baitLibrary = []BaitMessage{
 	},
 	{
 		Category: "insurance",
-		Label:    "Insurance claim",
-		Hook:     "Claim payout",
+		Label:    "เคลมประกัน",
+		Hook:     "เงินเคลม",
 		Body: "" +
 			"🛡️ เรื่องเคลมประกันของคุณ{{name}} ได้รับการอนุมัติแล้ว\n" +
 			"ยอดเงิน 23,400 บาท\n\n" +
@@ -162,8 +162,8 @@ var baitLibrary = []BaitMessage{
 	},
 	{
 		Category: "health",
-		Label:    "Doctor appointment",
-		Hook:     "Test result",
+		Label:    "นัดหมายแพทย์",
+		Hook:     "ผลตรวจ",
 		Body: "" +
 			"🏥 แจ้งเตือนผลการตรวจ\n" +
 			"คุณ{{name}} มีผลตรวจที่ต้องรับทราบ 1 รายการ\n\n" +
@@ -175,8 +175,8 @@ var baitLibrary = []BaitMessage{
 	},
 	{
 		Category: "survey",
-		Label:    "Survey",
-		Hook:     "Reward",
+		Label:    "แบบสำรวจ",
+		Hook:     "ของรางวัลตอบแทน",
 		Body: "" +
 			"📋 ขอความคิดเห็น 3 นาที รับเงินคืน 150 บาท\n" +
 			"คุณ{{name}} ได้รับคัดเลือกเป็นกลุ่มตัวอย่าง\n\n" +
@@ -185,8 +185,8 @@ var baitLibrary = []BaitMessage{
 	},
 	{
 		Category: "social",
-		Label:    "Social media",
-		Hook:     "Account suspended",
+		Label:    "โซเชียลมีเดีย",
+		Hook:     "บัญชีถูกระงับ",
 		Body: "" +
 			"⚠️ บัญชีของคุณ{{name}} ถูกรายงานและอาจถูกระงับ\n" +
 			"เนื่องจากมีการเข้าสู่ระบบจากอุปกรณ์ที่ไม่รู้จัก\n\n" +
@@ -198,8 +198,8 @@ var baitLibrary = []BaitMessage{
 	},
 	{
 		Category: "video",
-		Label:    "Video / clip",
-		Hook:     "Leaked clip",
+		Label:    "วิดีโอ/คลิป",
+		Hook:     "คลิปหลุด",
 		Body: "" +
 			"คลิปที่คุณ{{name}} กำลังตามหาโหลดเสร็จแล้ว\n" +
 			"ดูได้ก่อนถูกลบ\n\n" +
@@ -219,8 +219,8 @@ func BaitForCategory(category string) BaitMessage {
 	// Unknown categories still get something usable rather than an empty box.
 	return BaitMessage{
 		Category: c,
-		Label:    "General",
-		Hook:     "Link",
+		Label:    "ทั่วไป",
+		Hook:     "ลิงก์",
 		Body:     "ถึง คุณ{{name}}\nมีข้อมูลที่ต้องตรวจสอบ 1 รายการ\n\n👉 {{link}}",
 	}
 }

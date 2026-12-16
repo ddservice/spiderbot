@@ -21,26 +21,26 @@ export function LegacyNotice() {
       onLogout={() => void logout()}
     >
       <div className="mb-5">
-        <h1 className="m-0 mb-1 text-[24px] font-bold tracking-[-0.02em]">This page is still in the original panel.</h1>
+        <h1 className="m-0 mb-1 text-[24px] font-bold tracking-[-0.02em]">หน้านี้ยังอยู่ที่แผงเดิม</h1>
         <p className="m-0 text-[13.5px] text-ink-2">
-          The dashboard has moved here. The remaining pages can still use the same panel during the move.
+          แดชบอร์ดย้ายมาที่นี่แล้ว หน้าที่เหลือยังใช้แผงเดิมได้ตามปกติระหว่างการย้าย
         </p>
       </div>
 
-      <Panel title="Open the legacy panel" subtitle="All features are still available">
+      <Panel title="เปิดแผงเดิม" subtitle="ทุกฟีเจอร์ยังใช้งานได้">
         <ul className="m-0 grid list-none gap-2 p-0">
           {[
-            ['Campaigns', '/admin/campaigns'],
-            ['Templates', '/admin/templates'],
-            ['A/B Testing', '/admin/ab-test'],
+            ['แคมเปญ', '/admin/campaigns'],
+            ['เทมเพลต', '/admin/templates'],
+            ['ทดสอบ A/B', '/admin/ab-test'],
             ['Zero-Click', '/admin/zero-click'],
-            ['Device Tracking', '/admin/mobilocate'],
-            ['Analytics', '/admin/analytics'],
-            ['Media Library', '/admin/photos'],
+            ['ติดตามอุปกรณ์', '/admin/mobilocate'],
+            ['วิเคราะห์', '/admin/analytics'],
+            ['คลังภาพ', '/admin/photos'],
             ['Webhooks', '/admin/webhooks'],
-            ['Users', '/admin/users'],
-            ['Audit Log', '/admin/audit-log'],
-            ['Settings', '/admin/settings'],
+            ['ผู้ใช้', '/admin/users'],
+            ['บันทึกกิจกรรม', '/admin/audit-log'],
+            ['ตั้งค่า', '/admin/settings'],
           ].map(([label, href]) => (
             <li key={href}>
               <a

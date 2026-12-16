@@ -41,8 +41,8 @@ export function TemplatesPage() {
 
   return (
     <AdminPage
-      title="Templates"
-      subtitle="Web pages targets see when they open a link. Edit and manage versions."
+      title="เทมเพลต"
+      subtitle="หน้าเว็บที่เหยื่อเห็นเมื่อเปิดลิงก์ แก้ไขและจัดการเวอร์ชัน"
       campaignCount={undefined}
       actions={
         <Link
@@ -50,7 +50,7 @@ export function TemplatesPage() {
           className="inline-flex items-center gap-2 rounded-control bg-action px-4 py-2.5 text-sm font-bold text-white hover:bg-action-hover hover:no-underline"
         >
           <Icon.Plus size={18} />
-          Create a template
+          สร้างเทมเพลต
         </Link>
       }
     >
@@ -58,7 +58,7 @@ export function TemplatesPage() {
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search for a name or category…"
+          placeholder="ค้นหาชื่อหรือหมวด…"
           className="w-full max-w-xs rounded-control border border-line bg-card px-3 py-2.5 text-[15px] placeholder:text-[#6b7280] focus:border-action focus:outline-none focus:ring-[3px] focus:ring-tint"
         />
         <select
@@ -66,10 +66,10 @@ export function TemplatesPage() {
           onChange={(e) => setCategory(e.target.value)}
           className="cursor-pointer rounded-control border border-line bg-card px-3 py-2.5 text-[15px] focus:border-action focus:outline-none focus:ring-[3px] focus:ring-tint"
         >
-          <option value="">All categories</option>
+          <option value="">ทุกหมวด</option>
           {categories.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
-        <span className="text-[12.5px] text-ink-2">{filtered.length} of {all.length} templates</span>
+        <span className="text-[12.5px] text-ink-2">{filtered.length} จาก {all.length} เทมเพลต</span>
       </div>
 
       {templates.isLoading && (
@@ -81,14 +81,14 @@ export function TemplatesPage() {
       )}
 
       {templates.isError && (
-        <Panel><ErrorState message="Failed to load templates." onRetry={() => void templates.refetch()} /></Panel>
+        <Panel><ErrorState message="โหลดเทมเพลตไม่สำเร็จ" onRetry={() => void templates.refetch()} /></Panel>
       )}
 
       {templates.data && filtered.length === 0 && (
         <Panel>
           <EmptyState
-            title={all.length === 0 ? "No templates yet" : "No templates match the filter."}
-            action={all.length === 0 ? <Link to="/admin/templates/new" className="font-bold text-action">Create the first template</Link> : undefined}
+            title={all.length === 0 ? 'ยังไม่มีเทมเพลต' : 'ไม่พบเทมเพลตที่ตรงกับเงื่อนไข'}
+            action={all.length === 0 ? <Link to="/admin/templates/new" className="font-bold text-action">สร้างเทมเพลตแรก</Link> : undefined}
           />
         </Panel>
       )}
@@ -99,30 +99,28 @@ export function TemplatesPage() {
             <article key={t.slug} className="rounded-card bg-card p-4 shadow-card">
               <h2 className="m-0 mb-1 truncate text-[15px] font-bold tracking-[-0.01em]" title={t.name}>{t.name}</h2>
               <p className="m-0 mb-2.5 text-[12.5px] text-ink-2">
-                <span className="rounded-full bg-gray-tint px-2.5 py-[3px] text-xs font-bold text-ink-2">{t.category || "Not specified"}</span>{' '}
+                <span className="rounded-full bg-gray-tint px-2.5 py-[3px] text-xs font-bold text-ink-2">{t.category || 'ไม่ระบุ'}</span>{' '}
                 <StatusPill status={t.status} />
               </p>
-              <p className="m-0 mb-3 text-[12.5px] text-ink-2">Version {t.version ?? 1}</p>
+              <p className="m-0 mb-3 text-[12.5px] text-ink-2">เวอร์ชัน {t.version ?? 1}</p>
               <div className="flex gap-2">
                 <Link
                   to={`/admin/templates/${encodeURIComponent(t.slug)}/edit`}
                   className="flex-1 rounded-control border border-line bg-card px-3 py-2 text-center text-[13px] font-bold text-ink hover:bg-ground hover:no-underline"
                 >
-                  Edit
+                  แก้ไข
                 </Link>
                 <button
                   type="button"
                   onClick={() => {
-                    if (window.confirm(`Delete template "${t.name}"?
-
-Campaigns using this template will show a fallback page instead.`)) {
+                    if (window.confirm(`ลบเทมเพลต "${t.name}"?\n\nแคมเปญที่ใช้เทมเพลตนี้อยู่จะแสดงหน้าเริ่มต้นแทน`)) {
                       remove.mutate(t.slug);
                     }
                   }}
                   disabled={remove.isPending}
                   className="cursor-pointer rounded-control border border-red-tint bg-card px-3 py-2 text-[13px] font-bold text-red hover:bg-red-tint disabled:opacity-60"
                 >
-                  Delete
+                  ลบ
                 </button>
               </div>
             </article>

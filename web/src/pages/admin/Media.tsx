@@ -17,21 +17,21 @@ interface Photo {
 }
 
 const CATEGORY_LABELS: Record<string, string> = {
-  character: "Character",
-  person: "Person",
-  animal: "Animal",
-  meme: "Meme",
-  news: "News",
-  nature: "Nature",
-  info: "Information",
-  illusion: "Illusion",
-  game: "Game",
-  celebrity: "Celebrity",
-  scenery: "Scenery",
-  food: "Food",
-  baby: "Baby",
-  couple: "Couple",
-  abstract: "Abstract",
+  character: 'ตัวละคร',
+  person: 'บุคคล',
+  animal: 'สัตว์',
+  meme: 'มีม',
+  news: 'ข่าว',
+  nature: 'ธรรมชาติ',
+  info: 'ข้อมูล',
+  illusion: 'ภาพลวง',
+  game: 'เกม',
+  celebrity: 'ดารา',
+  scenery: 'ทิวทัศน์',
+  food: 'อาหาร',
+  baby: 'เด็ก',
+  couple: 'คู่รัก',
+  abstract: 'นามธรรม',
 };
 
 /** Media library: upload, filter by category, copy URL, delete. */
@@ -51,8 +51,8 @@ export function MediaPage() {
     mutationFn: async () => {
       const file = fileRef.current?.files?.[0];
       const nameTh = nameRef.current?.value.trim() ?? '';
-      if (!file) throw new Error("Please select an image file.");
-      if (!nameTh) throw new Error("Please enter the name of the picture.");
+      if (!file) throw new Error('กรุณาเลือกไฟล์ภาพ');
+      if (!nameTh) throw new Error('กรุณากรอกชื่อภาพ');
 
       const form = new FormData();
       form.append('photo', file);
@@ -64,14 +64,14 @@ export function MediaPage() {
         credentials: 'same-origin',
         body: form,
       });
-      if (!res.ok) throw new Error(`Upload failed (HTTP${res.status})`);
+      if (!res.ok) throw new Error(`อัปโหลดไม่สำเร็จ (HTTP ${res.status})`);
       return res;
     },
     onSuccess: () => {
       if (fileRef.current) fileRef.current.value = '';
       if (nameRef.current) nameRef.current.value = '';
       void qc.invalidateQueries({ queryKey: ['photos'] });
-      showToast("Image uploaded");
+      showToast('อัปโหลดภาพแล้ว');
     },
   });
 
@@ -95,22 +95,22 @@ export function MediaPage() {
 
   const copyUrl = async (url?: string) => {
     if (!url) {
-      showToast("This image has no files yet.");
+      showToast('ภาพนี้ยังไม่มีไฟล์');
       return;
     }
     const absolute = window.location.origin + url;
     try {
       await navigator.clipboard.writeText(absolute);
-      showToast("Copied:" + absolute);
+      showToast('คัดลอกแล้ว: ' + absolute);
     } catch {
-      window.prompt("Copy this URL:", absolute);
+      window.prompt('คัดลอก URL นี้:', absolute);
     }
   };
 
   return (
-    <AdminPage title="Media Library" subtitle={`Images for Zero-Click campaigns (${all.length} images)`}>
+    <AdminPage title="คลังภาพ" subtitle={`ภาพสำหรับแคมเปญ Zero-Click (${all.length} รูป)`}>
       <Panel className="mb-5">
-        <h2 className="m-0 mb-3 text-base font-bold">Upload photo</h2>
+        <h2 className="m-0 mb-3 text-base font-bold">อัปโหลดภาพ</h2>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -119,16 +119,16 @@ export function MediaPage() {
           className="flex flex-wrap items-end gap-3"
         >
           <div className="min-w-40 flex-1">
-            <label htmlFor="photoName" className="mb-1.5 block text-[13.5px] font-medium">Image name</label>
+            <label htmlFor="photoName" className="mb-1.5 block text-[13.5px] font-medium">ชื่อภาพ</label>
             <input
               id="photoName"
               ref={nameRef}
-              placeholder="such as cute bear"
+              placeholder="เช่น หมีน่ารัก"
               className="w-full rounded-control border border-line bg-card px-3 py-2.5 text-[15px] placeholder:text-[#6b7280] focus:border-action focus:outline-none focus:ring-[3px] focus:ring-tint"
             />
           </div>
           <div className="min-w-48 flex-1">
-            <label htmlFor="photoFile" className="mb-1.5 block text-[13.5px] font-medium">Image file</label>
+            <label htmlFor="photoFile" className="mb-1.5 block text-[13.5px] font-medium">ไฟล์ภาพ</label>
             <input
               id="photoFile"
               ref={fileRef}
@@ -142,11 +142,11 @@ export function MediaPage() {
             disabled={upload.isPending}
             className="cursor-pointer rounded-control border-none bg-action px-4 py-2.5 text-sm font-bold text-white hover:bg-action-hover disabled:opacity-60"
           >
-            {upload.isPending ? "Uploading…" : "Upload"}
+            {upload.isPending ? 'กำลังอัปโหลด…' : 'อัปโหลด'}
           </button>
         </form>
         {upload.error && <p className="mb-0 mt-3 text-[13px] text-red">{upload.error.message}</p>}
-        <p className="mb-0 mt-2 text-[12.5px] text-ink-2">Accept JPG, PNG, WebP size no more than 10 MB.</p>
+        <p className="mb-0 mt-2 text-[12.5px] text-ink-2">รับ JPG, PNG, WebP ขนาดไม่เกิน 10 MB</p>
       </Panel>
 
       <div className="mb-5 flex flex-wrap gap-2">
@@ -155,7 +155,7 @@ export function MediaPage() {
           onClick={() => setFilter('')}
           className={`cursor-pointer rounded-control px-3 py-1.5 text-[13px] font-bold ${filter === '' ? 'border-none bg-action text-white' : 'border border-line bg-card text-ink hover:bg-ground'}`}
         >
-          all
+          ทั้งหมด
         </button>
         {categories.map((cat) => (
           <button
@@ -178,13 +178,13 @@ export function MediaPage() {
       )}
 
       {photos.isError && (
-        <Panel><ErrorState message="Failed to load image." onRetry={() => void photos.refetch()} /></Panel>
+        <Panel><ErrorState message="โหลดภาพไม่สำเร็จ" onRetry={() => void photos.refetch()} /></Panel>
       )}
 
       {photos.data && list.length === 0 && (
         <Panel>
           <EmptyState
-            title={all.length === 0 ? "No images yet. Upload first image for use with Zero-Click." : "No images found in this category."}
+            title={all.length === 0 ? 'ยังไม่มีภาพ อัปโหลดภาพแรกเพื่อใช้กับ Zero-Click' : 'ไม่พบภาพในหมวดนี้'}
           />
         </Panel>
       )}
@@ -196,23 +196,23 @@ export function MediaPage() {
               {p.thumb ? (
                 <img
                   src={p.thumb}
-                  alt={p.name_en ?? p.name_th ?? ''}
+                  alt={p.name_th ?? ''}
                   loading="lazy"
                   className="h-[150px] w-full rounded-lg bg-gray-tint object-cover"
                 />
               ) : (
                 <div className="flex h-[150px] w-full items-center justify-center rounded-lg bg-gray-tint text-[13px] text-ink-2">
-                  {CATEGORY_LABELS[p.primary_category ?? ''] ?? "There is no preview image."}
+                  {CATEGORY_LABELS[p.primary_category ?? ''] ?? 'ไม่มีภาพตัวอย่าง'}
                 </div>
               )}
               <div className="mt-3 flex items-start justify-between gap-2">
-                <h2 className="m-0 truncate text-[15px] font-bold" title={p.name_en ?? p.name_th}>{p.name_en ?? p.name_th ?? "no name"}</h2>
+                <h2 className="m-0 truncate text-[15px] font-bold" title={p.name_th}>{p.name_th ?? p.name_en ?? 'ไม่มีชื่อ'}</h2>
                 <span className="shrink-0 rounded-full bg-blue-tint px-2.5 py-[3px] text-xs font-bold text-blue" title="Viral score">
                   {p.viral_score ?? 0}
                 </span>
               </div>
               <p className="m-0 mb-2.5 text-[12.5px] text-ink-2">
-                {CATEGORY_LABELS[p.primary_category ?? ''] ?? p.primary_category ?? "General"}
+                {CATEGORY_LABELS[p.primary_category ?? ''] ?? p.primary_category ?? 'ทั่วไป'}
                 {p.sub_type ? ` · ${p.sub_type}` : ''}
               </p>
               {(p.emotion_tags ?? []).length > 0 && (
@@ -228,16 +228,16 @@ export function MediaPage() {
                   onClick={() => void copyUrl(p.thumb)}
                   className="flex-1 cursor-pointer rounded-control border border-line bg-card px-3 py-2 text-[13px] font-bold text-ink hover:bg-ground"
                 >
-                  Copy URL
+                  คัดลอก URL
                 </button>
                 <button
                   type="button"
                   onClick={() => {
-                    if (window.confirm("Delete this picture? Campaigns using this image will display a blank image.")) remove.mutate(p.id);
+                    if (window.confirm('ลบภาพนี้? แคมเปญที่ใช้ภาพนี้จะแสดงภาพว่าง')) remove.mutate(p.id);
                   }}
                   className="cursor-pointer rounded-control border border-red-tint bg-card px-3 py-2 text-[13px] font-bold text-red hover:bg-red-tint"
                 >
-                  Delete
+                  ลบ
                 </button>
               </div>
             </article>

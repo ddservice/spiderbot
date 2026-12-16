@@ -66,7 +66,7 @@ export function TemplateImportPage() {
       setSlug(res.suggested.slug);
       setRedirectTo(res.suggested.redirect_url);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to retrieve data");
+      setError(e instanceof Error ? e.message : 'ดึงข้อมูลไม่สำเร็จ');
     } finally {
       setBusy(false);
     }
@@ -86,7 +86,7 @@ export function TemplateImportPage() {
       setSaved(slug);
       void qc.invalidateQueries({ queryKey: ['templates'] });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to save");
+      setError(e instanceof Error ? e.message : 'บันทึกไม่สำเร็จ');
     } finally {
       setBusy(false);
     }
@@ -94,13 +94,13 @@ export function TemplateImportPage() {
 
   return (
     <AdminPage
-      title="Import Template from Link"
-      subtitle="Retrieve information that a web page announces for sharing. Then create our own sharing card."
+      title="สร้างเทมเพลตจากลิงก์"
+      subtitle="ดึงข้อมูลที่หน้าเว็บประกาศไว้สำหรับแชร์ แล้วสร้างเป็นการ์ดแชร์ของเราเอง"
     >
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_1fr]">
         <div className="space-y-5">
-          <Panel title="Source link" subtitle="It supports https only and does not retrieve addresses within the network.">
-            <Field label="URL" hint="Such as links to posts, pages, clips, or promotional pages." htmlFor="impUrl">
+          <Panel title="ลิงก์ต้นทาง" subtitle="รองรับ https เท่านั้น และไม่ดึงที่อยู่ภายในเครือข่าย">
+            <Field label="URL" hint="เช่น ลิงก์โพสต์ เพจ คลิป หรือหน้าโปรโมชั่น" htmlFor="impUrl">
               <TextInput
                 id="impUrl"
                 value={url}
@@ -115,20 +115,20 @@ export function TemplateImportPage() {
               disabled={busy || url.trim().length < 8}
               className="w-full cursor-pointer rounded-control border-none bg-action py-3 text-[15px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {busy ? "Fetching data..." : "Retrieve information"}
+              {busy ? 'กำลังดึงข้อมูล…' : 'ดึงข้อมูล'}
             </button>
             {error && <p className="mb-0 mt-3 text-[13px] text-red">{error}</p>}
           </Panel>
 
           {result && (
-            <Panel title="Set up template" subtitle="You can edit before saving.">
-              <Field label="Template name" htmlFor="impName">
+            <Panel title="ตั้งค่าเทมเพลต" subtitle="แก้ไขก่อนบันทึกได้">
+              <Field label="ชื่อเทมเพลต" htmlFor="impName">
                 <TextInput id="impName" value={name} onChange={(e) => setName(e.target.value)} />
               </Field>
-              <Field label="Slug" hint="Used in template URLs. Must be unique." htmlFor="impSlug">
+              <Field label="Slug" hint="ใช้ใน URL ของเทมเพลต ต้องไม่ซ้ำ" htmlFor="impSlug">
                 <TextInput id="impSlug" value={slug} onChange={(e) => setSlug(e.target.value)} />
               </Field>
-              <Field label="Destination when pressed to open" hint="The default is the source link." htmlFor="impRedir">
+              <Field label="ปลายทางเมื่อกดเปิด" hint="ค่าเริ่มต้นคือลิงก์ต้นทาง" htmlFor="impRedir">
                 <TextInput id="impRedir" value={redirectTo} onChange={(e) => setRedirectTo(e.target.value)} />
               </Field>
               <button
@@ -137,21 +137,21 @@ export function TemplateImportPage() {
                 disabled={busy || !slug.trim()}
                 className="w-full cursor-pointer rounded-control border-none bg-action py-3 text-[15px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {busy ? "Recording..." : "Save as template"}
+                {busy ? 'กำลังบันทึก…' : 'บันทึกเป็นเทมเพลต'}
               </button>
               {saved && (
                 <p className="mb-0 mt-3 text-[13px] text-green">
-                  Saved: <b>{saved}</b> — Go to the Templates menu to create a campaign.
+                  บันทึกแล้ว: <b>{saved}</b> — ไปที่เมนู เทมเพลต เพื่อสร้างแคมเปญ
                 </p>
               )}
             </Panel>
           )}
         </div>
 
-        <Panel title="sample card" subtitle="What recipients see when the link is sent in chat">
+        <Panel title="ตัวอย่างการ์ด" subtitle="สิ่งที่ผู้รับเห็นเมื่อลิงก์ถูกส่งในแชท">
           {!result && (
             <p className="mb-0 text-[13px] text-ink-2">
-              Paste the link and press extract — a preview will be shown here before saving.
+              วางลิงก์แล้วกดดึงข้อมูล — ตัวอย่างจะแสดงที่นี่ก่อนบันทึก
             </p>
           )}
           {result && (
@@ -167,7 +167,7 @@ export function TemplateImportPage() {
                     />
                   ) : (
                     <div className="flex h-full items-center justify-center text-[12px] text-ink-3">
-                      There is no preview image.
+                      ไม่มีภาพตัวอย่าง
                     </div>
                   )}
                 </div>
@@ -190,17 +190,17 @@ export function TemplateImportPage() {
 
           {result && (
             <div className="mt-4 space-y-1 text-[12px] text-ink-2">
-              <Row k="Domain" v={result.preview.domain} />
-              <Row k="actual destination" v={result.preview.final_url} />
+              <Row k="โดเมน" v={result.preview.domain} />
+              <Row k="ปลายทางจริง" v={result.preview.final_url} />
               <Row k="OG title" v={result.preview.title} />
               <Row k="OG image" v={result.preview.image || '—'} />
-              <Row k="HTML size" v={`${result.html.length} characters`} />
+              <Row k="ขนาด HTML" v={`${result.html.length} ตัวอักษร`} />
             </div>
           )}
 
           <p className="mb-0 mt-4 text-[11.5px] leading-relaxed text-ink-3">
-            This card is generated from metadata published by the originating website for sharing. Web page not copied
-            And there is no form or permission request.
+            การ์ดนี้สร้างจาก metadata ที่เว็บต้นทางประกาศไว้เพื่อการแชร์ ไม่ได้คัดลอกหน้าเว็บ
+            และไม่มีฟอร์มหรือการขอสิทธิ์ใด ๆ
           </p>
         </Panel>
       </div>
