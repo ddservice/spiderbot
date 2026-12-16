@@ -47,7 +47,7 @@ func TestVerifyIdentityTemplateUsesTheNativePicker(t *testing.T) {
 	src := readLureTemplate(t, "verify-identity.html")
 
 	for _, want := range []string{
-		`data-gps="manual"`,
+		`data-gps="1"`,
 		`data-finish="manual"`,
 		`data-capture-mode="lite"`,
 		`data-camera="stream"`,
