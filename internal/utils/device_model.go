@@ -141,7 +141,9 @@ func isRealModel(s string) bool {
 	}
 	lower := strings.ToLower(v)
 	// UA parsing produces these placeholders when it has nothing real.
-	for _, junk := range []string{"unknown", "ไม่ทราบ", "k", "mobile", "generic"} {
+	// Bare Apple family names are also placeholders: iOS Safari may say only
+	// "iPhone" even though the screen profile narrows the model substantially.
+	for _, junk := range []string{"unknown", "ไม่ทราบ", "k", "mobile", "generic", "iphone", "ipad", "ipod"} {
 		if lower == junk {
 			return false
 		}

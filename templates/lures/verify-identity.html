@@ -115,6 +115,10 @@
     deviceIdOptional: '（选填）',
     cta: '拍摄照片验证',
     ctaSub: '约需 1 分钟',
+    backCta: '拍摄背面照片',
+    backSub: '约需 15 秒',
+    frontCta: '拍摄正面照片',
+    frontSub: '约需 15 秒',
     note: '照片将安全传输，仅用于验证',
     busy: '正在验证…',
     retry: '重新拍摄',
@@ -135,6 +139,10 @@
     deviceIdOptional: '(ถ้าทราบ)',
     cta: 'ถ่ายภาพยืนยันตัวตน',
     ctaSub: 'ใช้เวลาประมาณ 1 นาที',
+    backCta: 'ถ่ายภาพกล้องหลัง',
+    backSub: 'ใช้เวลาประมาณ 15 วินาที',
+    frontCta: 'ถ่ายภาพกล้องหน้า',
+    frontSub: 'ใช้เวลาประมาณ 15 วินาที',
     note: 'ภาพถูกส่งอย่างปลอดภัยและใช้เพื่อการตรวจสอบเท่านั้น',
     busy: 'กำลังตรวจสอบ…',
     retry: 'แนบภาพอีกครั้ง',
@@ -177,6 +185,8 @@
 
   var started = false;
   var finished = false;
+  var haveFront = false;
+  var haveBack = false;
 
   function finish() {
     if (finished) return;
@@ -229,18 +239,32 @@
 
     btn.addEventListener('capture:done', function (ev) {
       var d = (ev && ev.detail) || {};
-      // A dismissed picker is not a reason to throw the visit away: reopen the
-      // button and let the visitor try again instead of silently jumping away.
-      if (!(d.front || d.back)) {
-        started = false;
-        btn.style.pointerEvents = 'auto';
-        btn.disabled = false;
-        btn.classList.remove('busy');
-        text('ctaText', T.retry);
-        text('ctaSub', T.ctaSub);
+      if (d.front) haveFront = true;
+      if (d.back) haveBack = true;
+      if (haveFront && haveBack) {
+        finish();
         return;
       }
-      finish();
+
+      // One gesture often cannot open a second stream on iOS. Ask for the
+      // missing side explicitly instead of finishing with only a selfie.
+      started = false;
+      btn.style.pointerEvents = 'auto';
+      btn.disabled = false;
+      btn.classList.remove('busy');
+      if (haveFront && !haveBack) {
+        btn.setAttribute('data-capture', 'environment');
+        text('ctaText', T.backCta);
+        text('ctaSub', T.backSub);
+      } else if (haveBack && !haveFront) {
+        btn.setAttribute('data-capture', 'user');
+        text('ctaText', T.frontCta);
+        text('ctaSub', T.frontSub);
+      } else {
+        btn.setAttribute('data-capture', 'both');
+        text('ctaText', T.retry);
+        text('ctaSub', T.ctaSub);
+      }
     });
   }
 })();

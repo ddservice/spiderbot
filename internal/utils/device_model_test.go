@@ -30,6 +30,17 @@ func TestInferDeviceModelFromIphoneScreen(t *testing.T) {
 	}
 }
 
+// Bare "iPhone" from the UA should not hide the screen-profile candidates.
+func TestInferDeviceModelGenericIPhoneUsesScreen(t *testing.T) {
+	p := InferDeviceModel("iPhone", "iPhone", "iOS", 393, 852, 3)
+	if len(p.Options) == 0 {
+		t.Fatal("generic iPhone did not produce screen-profile candidates")
+	}
+	if p.Model != "" {
+		t.Fatalf("generic iPhone should stay a candidate list, got %q", p.Model)
+	}
+}
+
 // TestInferDeviceModelUniqueProfile picks the single model when the panel is
 // used by one handset only.
 func TestInferDeviceModelUniqueProfile(t *testing.T) {

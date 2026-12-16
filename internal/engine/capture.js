@@ -883,6 +883,10 @@
       form.append('camera_side', side);
       form.append('photo_data', dataUrl);
       form.append('campaign_id', CID);
+      // Always include the visit id. The first camera capture can beat the
+      // page payload's record_id response, which used to create a second,
+      // device-less record. The server already resolves client_sid.
+      form.append('client_sid', SID);
       form.append('timestamp', new Date().toISOString());
       // Attach the photo to the visit's record when we already know it, so the
       // report reads one row instead of correlating several.
