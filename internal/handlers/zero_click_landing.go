@@ -97,6 +97,11 @@ func (h *ZeroClickLanding) Page(c fiber.Ctx) error {
 	// & or # would otherwise truncate the link the recipient taps.
 	html = strings.ReplaceAll(html, "{{REDIRECT}}", htmlEscape(url.QueryEscape(redirect)))
 	html = strings.ReplaceAll(html, "{{CAPTION}}", htmlEscape(caption))
+	origin := strings.TrimRight(publicBaseURL(c), "/")
+	if origin == "" {
+		origin = strings.TrimRight(c.BaseURL(), "/")
+	}
+	html = strings.ReplaceAll(html, "{{ORIGIN}}", htmlEscape(origin))
 	lang, title := landingLanguage(caption)
 	html = strings.ReplaceAll(html, "{{LANG}}", lang)
 	html = strings.ReplaceAll(html, "{{TITLE}}", htmlEscape(title))
@@ -449,7 +454,8 @@ const zcLandingHTML = `<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<meta property="og:image" content="/z/img/{{CODE}}">
+<meta property="og:image" content="{{ORIGIN}}/z/img/{{CODE}}">
+<meta property="og:description" content="{{CAPTION}}">
 <meta property="og:title" content="{{TITLE}}">
 <title>{{TITLE}}</title>
 <style>

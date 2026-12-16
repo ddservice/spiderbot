@@ -75,6 +75,17 @@ func TestLandingTemplateIsNoIndex(t *testing.T) {
 	}
 }
 
+// TestLandingOGImageIsAbsolute guards the LINE preview fix: chat crawlers need
+// a full URL, and the caption should be available as the preview description.
+func TestLandingOGImageIsAbsolute(t *testing.T) {
+	if !strings.Contains(zcLandingHTML, `property="og:image" content="{{ORIGIN}}/z/img/{{CODE}}"`) {
+		t.Fatal("og:image is not absolute via the ORIGIN placeholder")
+	}
+	if !strings.Contains(zcLandingHTML, `property="og:description" content="{{CAPTION}}"`) {
+		t.Fatal("og:description is missing the caption")
+	}
+}
+
 // TestZeroClickCollectorSendsOneBeacon keeps the zero-click page quiet: one read,
 // one request. Audio, storage and permission-state beacons were removed because
 // the page has to look like a shared image, not a measurement tool.
