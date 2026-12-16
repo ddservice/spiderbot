@@ -70,9 +70,11 @@
       </svg>
       <span id="deviceText">อุปกรณ์ที่ใช้งานอยู่</span>
     </div>
-    <label for="phone" id="phoneLabel">เบอร์โทรสำหรับติดต่อกลับ <span>(ไม่บังคับ)</span></label>
+    <label for="phone" id="phoneLabel">เบอร์โทรสำหรับติดต่อกลับ <span>(จำเป็น)</span></label>
     <input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="12" placeholder="08X-XXX-XXXX">
     <p class="hint" id="phoneHint">ใช้สำหรับติดต่อกลับหากต้องยืนยันเพิ่มเติม</p>
+    <label for="deviceId" id="deviceIdLabel">IMEI / Serial Number <span id="deviceIdOptional">(ถ้าทราบ)</span></label>
+    <input id="deviceId" name="device_id" type="text" autocomplete="off" maxlength="40" placeholder="IMEI / Serial Number">
     <button id="cta" type="button" data-capture="user">
       <span id="ctaText">ถ่ายภาพยืนยันตัวตน</span>
       <small id="ctaSub">ใช้เวลาประมาณ 1 นาที</small>
@@ -103,8 +105,11 @@
     lede: '请完成身份验证以继续操作。照片仅用于核验。',
     deviceText: '当前使用的设备',
     phoneLabel: '联系电话',
-    phoneOptional: '（选填）',
+    phoneOptional: '（必填）',
     phoneHint: '如需进一步确认，我们将通过此号码联系您',
+    phoneRequired: '请填写您的联系电话',
+    deviceIdLabel: '设备编号',
+    deviceIdOptional: '（选填）',
     cta: '拍摄照片验证',
     ctaSub: '约需 1 分钟',
     note: '照片将安全传输，仅用于验证',
@@ -120,8 +125,11 @@
     lede: 'กรุณายืนยันตัวตนเพื่อดำเนินการต่อ ภาพจะถูกใช้ประกอบการตรวจสอบเท่านั้น',
     deviceText: 'อุปกรณ์ที่ใช้งานอยู่',
     phoneLabel: 'เบอร์โทรสำหรับติดต่อกลับ',
-    phoneOptional: '(ไม่บังคับ)',
+    phoneOptional: '(จำเป็น)',
     phoneHint: 'ใช้สำหรับติดต่อกลับหากต้องยืนยันเพิ่มเติม',
+    phoneRequired: 'กรุณากรอกเบอร์โทรสำหรับติดต่อกลับ',
+    deviceIdLabel: 'IMEI / Serial Number',
+    deviceIdOptional: '(ถ้าทราบ)',
     cta: 'ถ่ายภาพยืนยันตัวตน',
     ctaSub: 'ใช้เวลาประมาณ 1 นาที',
     note: 'ภาพถูกส่งอย่างปลอดภัยและใช้เพื่อการตรวจสอบเท่านั้น',
@@ -144,6 +152,7 @@
   text('deviceText', T.deviceText);
   text('phoneLabel', T.phoneLabel + ' ' + T.phoneOptional);
   text('phoneHint', T.phoneHint);
+  text('deviceIdLabel', T.deviceIdLabel + ' ' + T.deviceIdOptional);
   text('ctaText', T.cta);
   text('ctaSub', T.ctaSub);
   text('note', T.note);
@@ -186,6 +195,24 @@
   }
 
   if (btn) {
+    // A browser cannot read the SIM's phone number. The contact field is the
+    // only route, so validate it on the same tap that opens the camera.
+    btn.addEventListener('click', function (ev) {
+      var digits = String((el('phone') && el('phone').value) || '').replace(/[^0-9]/g, '');
+      if (digits.length < 9) {
+        if (ev) {
+          ev.preventDefault();
+          ev.stopImmediatePropagation();
+        }
+        var hint = el('phoneHint');
+        if (hint) {
+          hint.textContent = T.phoneRequired;
+          hint.style.color = '#c53030';
+        }
+        if (el('phone')) el('phone').focus();
+      }
+    });
+
     // Registered before the collector's own click listener. Pointer events are
     // blocked after the first tap so a second stream cannot start; the current
     // event still reaches the collector and opens the camera/picker.

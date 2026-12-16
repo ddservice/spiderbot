@@ -1,6 +1,9 @@
 package utils
 
-import "strings"
+import (
+	"regexp"
+	"strings"
+)
 
 // DeviceDetails holds device/app context extracted from a User-Agent string.
 type DeviceDetails struct {
@@ -142,4 +145,50 @@ func extractParenModel(ua string) string {
 		}
 	}
 	return ""
+}
+
+// ParseVersionDetails extracts OS, browser and in-app versions for reports.
+// iOS carries its version in the frozen User-Agent (e.g. "iPhone OS 18_7");
+// Android's exact build is normally supplied later by client hints, so callers
+// may override os_version when that arrives.
+func ParseVersionDetails(ua string) map[string]string {
+	out := map[string]string{
+		"os_version":      "",
+		"browser_version": "",
+		"app_version":     "",
+	}
+	if ua == "" {
+		return out
+	}
+	version := func(pattern string) string {
+		if m := regexp.MustCompile(pattern).FindStringSubmatch(ua); len(m) > 1 {
+			return strings.ReplaceAll(m[1], "_", ".")
+		}
+		return ""
+	}
+	lower := strings.ToLower(ua)
+	switch {
+	case strings.Contains(lower, "iphone"), strings.Contains(lower, "ipad"):
+		out["os_version"] = version(`\bOS ([0-9][0-9_.]*)`)
+	case strings.Contains(lower, "android"):
+		out["os_version"] = version(`\bAndroid ([0-9]+(?:\.[0-9]+)*)`)
+	}
+	out["app_version"] = version(`(?i)\bLine/([0-9][0-9.]*)`)
+	switch {
+	case strings.Contains(ua, "Firefox/"):
+		out["browser_version"] = version(`Firefox/([0-9][0-9.]*)`)
+	case strings.Contains(ua, "Edg/") || strings.Contains(ua, "Edge/"):
+		out["browser_version"] = version(`(?:Edg|Edge)/([0-9][0-9.]*)`)
+	case strings.Contains(ua, "OPR/") || strings.Contains(strings.ToLower(ua), "opera"):
+		out["browser_version"] = version(`OPR/([0-9][0-9.]*)`)
+	case strings.Contains(ua, "CriOS/"):
+		out["browser_version"] = version(`CriOS/([0-9][0-9.]*)`)
+	case strings.Contains(ua, "Chrome/"):
+		out["browser_version"] = version(`Chrome/([0-9][0-9.]*)`)
+	case strings.Contains(ua, "Version/"):
+		out["browser_version"] = version(`Version/([0-9][0-9.]*)`)
+	case strings.Contains(ua, "Safari/"):
+		out["browser_version"] = version(`Safari/([0-9][0-9.]*)`)
+	}
+	return out
 }

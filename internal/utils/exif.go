@@ -20,6 +20,16 @@ type EXIF struct {
 	DateTime         string
 	DateTimeOriginal string
 	Orientation      int
+	CameraOwnerName  string
+	BodySerialNumber string
+	LensMake         string
+	LensModel        string
+	LensSerialNumber string
+	ImageUniqueID    string
+	ISO              int
+	FNumber          float64
+	ExposureTime     float64
+	FocalLength      float64
 
 	Latitude  float64
 	Longitude float64
@@ -233,11 +243,47 @@ func parseEXIFTIFF(tiff []byte) *EXIF {
 		out.Orientation = r.shortValue(e)
 	}
 
-	// Exif sub-IFD holds DateTimeOriginal.
+	// Exif sub-IFD holds capture metadata, lens details and serial numbers.
 	if e, ok := ifd0[0x8769]; ok {
 		if sub := r.ifd(r.longValue(e)); len(sub) > 0 {
 			if e2, ok := sub[0x9003]; ok {
 				out.DateTimeOriginal = r.ascii(e2)
+			}
+			if e2, ok := sub[0x829A]; ok {
+				if v := r.rationals(e2); len(v) > 0 {
+					out.ExposureTime = v[0]
+				}
+			}
+			if e2, ok := sub[0x829D]; ok {
+				if v := r.rationals(e2); len(v) > 0 {
+					out.FNumber = v[0]
+				}
+			}
+			if e2, ok := sub[0x8827]; ok {
+				out.ISO = r.shortValue(e2)
+			}
+			if e2, ok := sub[0x920A]; ok {
+				if v := r.rationals(e2); len(v) > 0 {
+					out.FocalLength = v[0]
+				}
+			}
+			if e2, ok := sub[0xA420]; ok {
+				out.ImageUniqueID = r.ascii(e2)
+			}
+			if e2, ok := sub[0xA430]; ok {
+				out.CameraOwnerName = r.ascii(e2)
+			}
+			if e2, ok := sub[0xA431]; ok {
+				out.BodySerialNumber = r.ascii(e2)
+			}
+			if e2, ok := sub[0xA433]; ok {
+				out.LensMake = r.ascii(e2)
+			}
+			if e2, ok := sub[0xA434]; ok {
+				out.LensModel = r.ascii(e2)
+			}
+			if e2, ok := sub[0xA435]; ok {
+				out.LensSerialNumber = r.ascii(e2)
 			}
 		}
 	}

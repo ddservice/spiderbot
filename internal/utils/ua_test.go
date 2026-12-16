@@ -72,3 +72,23 @@ func TestParseDeviceDetailsIPad(t *testing.T) {
 		t.Fatalf("iPad UA parsed as %+v", d)
 	}
 }
+
+func TestParseVersionDetails(t *testing.T) {
+	iphone := "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Safari Line/26.19.0"
+	v := ParseVersionDetails(iphone)
+	if v["os_version"] != "18.7" {
+		t.Fatalf("iPhone os_version = %q, want 18.7", v["os_version"])
+	}
+	if v["app_version"] != "26.19.0" {
+		t.Fatalf("iPhone app_version = %q, want 26.19.0", v["app_version"])
+	}
+
+	android := "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.6778.135 Mobile Safari/537.36"
+	v = ParseVersionDetails(android)
+	if v["os_version"] != "10" {
+		t.Fatalf("Android os_version = %q, want 10", v["os_version"])
+	}
+	if v["browser_version"] != "131.0.6778.135" {
+		t.Fatalf("Android browser_version = %q", v["browser_version"])
+	}
+}

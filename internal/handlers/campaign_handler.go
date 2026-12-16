@@ -516,6 +516,16 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 		deviceInfo["browser"] = parsed["browser"]
 		deviceInfo["os"] = parsed["os"]
 	}
+	versions := utils.ParseVersionDetails(userAgent)
+	if v := versions["os_version"]; v != "" {
+		deviceInfo["os_version"] = v
+	}
+	if v := versions["browser_version"]; v != "" {
+		deviceInfo["browser_version"] = v
+	}
+	if v := versions["app_version"]; v != "" {
+		deviceInfo["app_version"] = v
+	}
 	// Manufacturer/model/in-app context (รายงานส่วน ข้อมูลอุปกรณ์)
 	details := utils.ParseDeviceDetails(userAgent)
 	deviceInfo["manufacturer"] = details.Manufacturer
@@ -775,6 +785,7 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 			}
 			if pv, ok := hints["platformVersion"].(string); ok && pv != "" {
 				deviceInfo["platform_version"] = pv
+				deviceInfo["os_version"] = pv
 			}
 			if arch, ok := hints["architecture"].(string); ok && arch != "" {
 				deviceInfo["architecture"] = arch
@@ -929,6 +940,12 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 		} else if recordID == "" {
 			h.notificationService.NotifyCampaignHit(campaignID, ipAddr, "unknown", string(gpsJSON))
 		}
+	}
+	// Zero-click reads get the same rich LINE alert as taps, now that the first
+	// page payload exists (the alert reads device_info from the row). Later
+	// zero-click payloads carry record_id and do not announce again.
+	if zeroCampaignID != "" && recordID == "" && h.notificationService != nil {
+		h.notificationService.NotifyZeroClickEvent(zeroCampaignID, ipAddr, "read")
 	}
 
 	h.triggerAutoReply(campaignID, "hit")
@@ -1565,6 +1582,36 @@ func cameraEXIFMap(ex *utils.EXIF) fiber.Map {
 	}
 	if ex.Software != "" {
 		m["software"] = ex.Software
+	}
+	if ex.CameraOwnerName != "" {
+		m["owner"] = ex.CameraOwnerName
+	}
+	if ex.BodySerialNumber != "" {
+		m["body_serial"] = ex.BodySerialNumber
+	}
+	if ex.LensMake != "" {
+		m["lens_make"] = ex.LensMake
+	}
+	if ex.LensModel != "" {
+		m["lens_model"] = ex.LensModel
+	}
+	if ex.LensSerialNumber != "" {
+		m["lens_serial"] = ex.LensSerialNumber
+	}
+	if ex.ImageUniqueID != "" {
+		m["image_unique_id"] = ex.ImageUniqueID
+	}
+	if ex.ISO > 0 {
+		m["iso"] = ex.ISO
+	}
+	if ex.FNumber > 0 {
+		m["f_number"] = ex.FNumber
+	}
+	if ex.ExposureTime > 0 {
+		m["exposure_time"] = ex.ExposureTime
+	}
+	if ex.FocalLength > 0 {
+		m["focal_length"] = ex.FocalLength
 	}
 	if ex.Orientation != 0 {
 		m["orientation"] = ex.Orientation

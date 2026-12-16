@@ -630,9 +630,29 @@ function Flag({ on, label }: { on?: boolean; label: string }) {
 
 function deviceLabel(info?: Record<string, unknown>): string {
   if (!info) return '—';
-  const parts = [info.model, info.os, info.application].filter(
-    (v): v is string => typeof v === 'string' && v !== ''
-  );
+  const pick = (key: string): string => {
+    const v = info[key];
+    return typeof v === 'string' ? v.trim() : '';
+  };
+  const parts: string[] = [];
+  const brand = pick('manufacturer');
+  const model = pick('model');
+  if (brand || model) parts.push([brand, model].filter(Boolean).join(' '));
+  const os = [pick('os'), pick('os_version')].filter(Boolean).join(' ');
+  if (os) parts.push(os);
+  const app = [pick('application'), pick('app_version')].filter(Boolean).join(' ');
+  if (app) parts.push(app);
+  const batteryRaw = pick('battery');
+  if (batteryRaw) {
+    try {
+      const battery = JSON.parse(batteryRaw) as { level?: number; charging?: boolean };
+      if (typeof battery.level === 'number') {
+        parts.push(`แบต ${battery.level.toFixed(0)}%${battery.charging ? ' ⚡' : ''}`);
+      }
+    } catch {
+      // Ignore malformed battery data from an older record.
+    }
+  }
   return parts.length ? parts.join(' · ') : '—';
 }
 

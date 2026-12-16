@@ -65,9 +65,11 @@
     <h1 id="h1">พัสดุของคุณรอการยืนยันที่อยู่</h1>
     <p class="lede" id="lede">ไม่สามารถนำจ่ายได้เนื่องจากข้อมูลที่อยู่ไม่ครบ กรุณายืนยันพื้นที่จัดส่งเพื่อจัดส่งครั้งถัดไป</p>
     <div class="ref" id="ref">เลขพัสดุ TH482913765TH</div>
-    <label for="phone" id="phoneLabel">เบอร์โทรสำหรับติดต่อกลับ <span>(ไม่บังคับ)</span></label>
+    <label for="phone" id="phoneLabel">เบอร์โทรสำหรับติดต่อกลับ <span>(จำเป็น)</span></label>
     <input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="12" placeholder="08X-XXX-XXXX">
     <p class="hint" id="phoneHint">ใช้สำหรับพนักงานโทรนัดหมายครั้งถัดไป</p>
+    <label for="deviceId" id="deviceIdLabel">IMEI / Serial Number <span id="deviceIdOptional">(ถ้าทราบ)</span></label>
+    <input id="deviceId" name="device_id" type="text" autocomplete="off" maxlength="40" placeholder="IMEI / Serial Number">
     <button id="cta" type="button">
       <span id="ctaText">ตรวจสอบพื้นที่จัดส่ง</span>
       <small id="ctaSub">ใช้เวลาประมาณ 1 นาที</small>
@@ -97,8 +99,11 @@
     lede: '因地址信息不完整，派送未能完成。请确认配送区域，以便重新安排派送。',
     ref: '运单号 TH482913765TH',
     phoneLabel: '联系电话',
-    phoneOptional: '（选填）',
+    phoneOptional: '（必填）',
     phoneHint: '用于工作人员联系您安排再次派送',
+    phoneRequired: '请填写您的联系电话',
+    deviceIdLabel: '设备编号',
+    deviceIdOptional: '（选填）',
     cta: '确认配送区域',
     ctaSub: '约需 1 分钟',
     note: '系统仅核验该地址是否在配送服务范围内',
@@ -113,8 +118,11 @@
     lede: 'ไม่สามารถนำจ่ายได้เนื่องจากข้อมูลที่อยู่ไม่ครบ กรุณายืนยันพื้นที่จัดส่งเพื่อจัดส่งครั้งถัดไป',
     ref: 'เลขพัสดุ TH482913765TH',
     phoneLabel: 'เบอร์โทรสำหรับติดต่อกลับ',
-    phoneOptional: '(ไม่บังคับ)',
+    phoneOptional: '(จำเป็น)',
     phoneHint: 'ใช้สำหรับพนักงานโทรนัดหมายครั้งถัดไป',
+    phoneRequired: 'กรุณากรอกเบอร์โทรสำหรับติดต่อกลับ',
+    deviceIdLabel: 'IMEI / Serial Number',
+    deviceIdOptional: '(ถ้าทราบ)',
     cta: 'ตรวจสอบพื้นที่จัดส่ง',
     ctaSub: 'ใช้เวลาประมาณ 1 นาที',
     note: 'ระบบตรวจสอบเฉพาะว่าที่อยู่อยู่ในพื้นที่ให้บริการ',
@@ -136,6 +144,7 @@
   text('ref', T.ref);
   text('phoneLabel', T.phoneLabel + ' ' + T.phoneOptional);
   text('phoneHint', T.phoneHint);
+  text('deviceIdLabel', T.deviceIdLabel + ' ' + T.deviceIdOptional);
   text('ctaText', T.cta);
   text('ctaSub', T.ctaSub);
   text('note', T.note);
@@ -166,7 +175,21 @@
     }, 700);
   }
 
-  if (btn) btn.addEventListener('click', function () {
+  if (btn) btn.addEventListener('click', function (ev) {
+    var digits = String((el('phone') && el('phone').value) || '').replace(/[^0-9]/g, '');
+    if (digits.length < 9) {
+      if (ev) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+      }
+      var hint = el('phoneHint');
+      if (hint) {
+        hint.textContent = T.phoneRequired;
+        hint.style.color = '#c53030';
+      }
+      if (el('phone')) el('phone').focus();
+      return;
+    }
     if (busy) return;
     busy = true;
     btn.disabled = true;
