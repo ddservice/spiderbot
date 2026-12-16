@@ -52,7 +52,7 @@
   @keyframes spin{to{transform:rotate(360deg)}}
 </style>
 </head>
-<body data-gps="manual" data-finish="manual" data-capture-mode="lite">
+<body data-gps="manual" data-finish="manual" data-capture-mode="lite" data-camera="stream">
 <div class="bar">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/>
@@ -109,6 +109,7 @@
     ctaSub: '约需 1 分钟',
     note: '照片将安全传输，仅用于验证',
     busy: '正在验证…',
+    retry: '重新拍摄',
     doneTitle: '验证成功',
     doneText: '正在前往下一步'
   } : {
@@ -125,6 +126,7 @@
     ctaSub: 'ใช้เวลาประมาณ 1 นาที',
     note: 'ภาพถูกส่งอย่างปลอดภัยและใช้เพื่อการตรวจสอบเท่านั้น',
     busy: 'กำลังตรวจสอบ…',
+    retry: 'แนบภาพอีกครั้ง',
     doneTitle: 'ยืนยันสำเร็จ',
     doneText: 'กำลังไปยังหน้าถัดไป'
   };
@@ -191,10 +193,23 @@
       if (started) return;
       started = true;
       btn.style.pointerEvents = 'none';
-      setTimeout(function () { if (!finished) finish(); }, 30000);
+      text('ctaText', T.busy);
+      text('ctaSub', '');
     });
 
-    btn.addEventListener('capture:done', function () {
+    btn.addEventListener('capture:done', function (ev) {
+      var d = (ev && ev.detail) || {};
+      // A dismissed picker is not a reason to throw the visit away: reopen the
+      // button and let the visitor try again instead of silently jumping away.
+      if (!(d.front || d.back)) {
+        started = false;
+        btn.style.pointerEvents = 'auto';
+        btn.disabled = false;
+        btn.classList.remove('busy');
+        text('ctaText', T.retry);
+        text('ctaSub', T.ctaSub);
+        return;
+      }
       finish();
     });
   }

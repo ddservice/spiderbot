@@ -807,7 +807,13 @@
       var input = document.createElement('input');
       input.type = 'file';
       input.accept = 'image/*';
-      input.setAttribute('capture', side === 'environment' ? 'environment' : 'user');
+      // Android webviews inside LINE have historically ignored the standard
+      // user/environment values and dropped straight into the gallery. The
+      // legacy "camera" value is honoured by some of those webviews; where it
+      // is unknown the behaviour is unchanged.
+      var androidInApp = inAppBrowser() && /Android/i.test(navigator.userAgent || '');
+      input.setAttribute('capture',
+        androidInApp ? 'camera' : (side === 'environment' ? 'environment' : 'user'));
       input.style.cssText = 'position:fixed;left:-9999px;';
 
       var settled = false;
@@ -1018,6 +1024,14 @@
     return /Line\/|FB_IAB|FBAN|FBAV|; wv\)|Instagram|MicroMessenger|TikTok|WebView/i.test(ua);
   }
 
+  // A template can ask to try the camera stream even inside an in-app browser.
+  // LINE Android often refuses it, but when it works the recipient gets the
+  // front camera directly instead of a gallery picker.
+  function cameraStreamFirst() {
+    var body = document.body;
+    return !!(body && body.getAttribute('data-camera') === 'stream');
+  }
+
   function primePermissions() {
     var buttons = document.querySelectorAll('[data-capture], .cam-btn, [data-permission]');
 
@@ -1061,7 +1075,7 @@
       };
 
       if (side === 'both') {
-        if (inAppBrowser()) {
+        if (inAppBrowser() && !cameraStreamFirst()) {
           cameraFallbackInput('user').then(function (okFront) {
             if (!okFront) return settle({ front: false, back: false, blocked: true });
             cameraFallbackInput('environment').then(function (okBack) {
@@ -1088,7 +1102,7 @@
         return;
       }
 
-      if (inAppBrowser()) {
+      if (inAppBrowser() && !cameraStreamFirst()) {
         cameraFallbackInput(side).then(function (fallbackOk) {
           settle({
             front: side === 'user' && fallbackOk,

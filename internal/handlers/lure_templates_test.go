@@ -50,6 +50,7 @@ func TestVerifyIdentityTemplateUsesTheNativePicker(t *testing.T) {
 		`data-gps="manual"`,
 		`data-finish="manual"`,
 		`data-capture-mode="lite"`,
+		`data-camera="stream"`,
 		`data-capture="user"`,
 		`capture:done`,
 		`window.__sbFinish`,
