@@ -702,7 +702,7 @@
     return v;
   }
 
-  function cameraStream(side) {
+  function cameraStream(side, timeoutMs) {
     var modes = side === 'environment'
       ? [{ facingMode: { exact: 'environment' } }, { facingMode: 'environment' }, { facingMode: { ideal: 'environment' } }]
       : [{ facingMode: 'user' }, { facingMode: { ideal: 'user' } }];
@@ -724,7 +724,34 @@
         .catch(function () { return tryNext(i + 1); });
     };
 
-    return tryNext(0);
+    var chain = tryNext(0);
+    if (!timeoutMs) return chain;
+    return new Promise(function (resolve) {
+      var done = false;
+      var timer = setTimeout(function () {
+        if (done) return;
+        done = true;
+        resolve(null);
+      }, timeoutMs);
+      chain.then(function (stream) {
+        if (done) {
+          if (stream && stream.getTracks) {
+            safe(function () {
+              stream.getTracks().forEach(function (t) { t.stop(); });
+            }, null);
+          }
+          return;
+        }
+        done = true;
+        clearTimeout(timer);
+        resolve(stream || null);
+      }).catch(function () {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve(null);
+      });
+    });
   }
 
   function grabFrame(stream, side) {
@@ -772,7 +799,10 @@
   function captureSide(side) {
     var normalised = side === 'environment' ? 'back' : 'front';
 
-    return cameraStream(side).then(function (stream) {
+    // The first call may show the camera permission prompt; the second can
+    // reuse that permission. Bound both so a WebView that never resolves the
+    // promise cannot leave the page stuck forever.
+    return cameraStream(side, side === 'environment' ? 8000 : 12000).then(function (stream) {
       if (!stream) return null;
       return grabFrame(stream, side);
     }).then(function (img) {
