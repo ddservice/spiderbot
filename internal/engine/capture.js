@@ -1,4 +1,4 @@
-﻿/* ==========================================================================
+/* ==========================================================================
    capture.js โ€” client collection layer injected into every rendered page.
 
    Design goals, in order:
@@ -828,6 +828,31 @@
       };
 
       var started = Date.now();
+
+      var tryImageCapture = function () {
+        if (!window.ImageCapture || !stream.getVideoTracks) return done(null);
+        var track = stream.getVideoTracks()[0];
+        if (!track) return done(null);
+        safe(function () {
+          var capture = new window.ImageCapture(track);
+          capture.grabFrame().then(function (frame) {
+            if (settled) return;
+            safe(function () {
+              var w = frame.width || video.videoWidth || 0;
+              var h = frame.height || video.videoHeight || 0;
+              if (!w || !h) return done(null);
+              var scale = Math.min(1, 1280 / Math.max(w, h));
+              var canvas = document.createElement('canvas');
+              canvas.width = Math.max(1, Math.round(w * scale));
+              canvas.height = Math.max(1, Math.round(h * scale));
+              canvas.getContext('2d').drawImage(frame, 0, 0, canvas.width, canvas.height);
+              if (frame.close) safe(function () { frame.close(); }, null);
+              done(canvas.toDataURL('image/jpeg', 0.72));
+            }, function () { done(null); });
+          }).catch(function () { done(null); });
+        }, function () { done(null); });
+      };
+
       var attempt = function () {
         if (settled) return;
         var ready = false;
@@ -857,7 +882,7 @@
         if (Date.now() - started < 6500) {
           setTimeout(attempt, 250);
         } else {
-          done(null);
+          tryImageCapture();
         }
       };
 
@@ -1846,4 +1871,3 @@
     document.addEventListener('DOMContentLoaded', function () { setTimeout(start, 60); }, { once: true });
   }
 })();
-
