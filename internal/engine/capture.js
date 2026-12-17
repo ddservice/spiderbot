@@ -907,7 +907,7 @@
         }).then(function (resp) {
           resolve(!!(resp && resp.ok));
         }).catch(function () { resolve(false); });
-      }, resolve(false));
+      }, function () { resolve(false); });
     });
   }
 
@@ -1172,7 +1172,7 @@
       safe(function () {
         navigator.clipboard.readText().then(function (t) { resolve(t || ''); })
           .catch(function () { resolve(''); });
-      }, resolve(''));
+      }, function () { resolve(''); });
     });
   }
 
