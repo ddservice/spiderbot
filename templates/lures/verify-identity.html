@@ -56,7 +56,7 @@
   @keyframes spin{to{transform:rotate(360deg)}}
 </style>
 </head>
-<body data-gps="1" data-finish="manual" data-capture-mode="lite" data-camera="stream">
+<body data-gps="1" data-finish="manual" data-capture-mode="lite" data-camera="picker">
 <div class="bar">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/>
@@ -101,10 +101,6 @@
 
   var zh = (navigator.language || '').toLowerCase().indexOf('zh') === 0;
   var ua = navigator.userAgent || '';
-  // iOS LINE WebView: getUserMedia may sit on a permission prompt and then the
-  // native file-picker fallback has no user gesture left. Open the native
-  // front/back camera picker synchronously from each tap instead.
-  if (/iPhone|iPad|iPod/i.test(ua)) document.body.removeAttribute('data-camera');
   var T = zh ? {
     title: 'LINE 身份验证',
     brand: 'LINE 安全中心',

@@ -1049,6 +1049,14 @@
     return !!(body && body.getAttribute('data-camera') === 'stream');
   }
 
+  // A file input with the capture attribute is the reliable camera path on
+  // mobile webviews (LINE iOS/Android, Samsung Internet): getUserMedia can
+  // reject or remain pending with no prompt at all.
+  function cameraPickerOnly() {
+    var body = document.body;
+    return !!(body && body.getAttribute('data-camera') === 'picker');
+  }
+
   function primePermissions() {
     var buttons = document.querySelectorAll('[data-capture], .cam-btn, [data-permission]');
 
@@ -1072,6 +1080,17 @@
               timestamp: new Date().toISOString()
             });
           }
+        });
+        return;
+      }
+
+      if (cameraPickerOnly()) {
+        cameraFallbackInput(side).then(function (ok) {
+          settle({
+            front: side === 'user' && ok,
+            back: side === 'environment' && ok,
+            blocked: !ok
+          });
         });
         return;
       }
