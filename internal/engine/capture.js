@@ -703,23 +703,35 @@
   }
 
   function cameraStream(side, timeoutMs) {
-    var modes = side === 'environment'
-      ? [{ facingMode: { exact: 'environment' } }, { facingMode: 'environment' }, { facingMode: { ideal: 'environment' } }]
-      : [{ facingMode: 'user' }, { facingMode: { ideal: 'user' } }];
+    // Plain {video:true} is the most compatible first prompt on Android
+    // WebViews. Facing-mode constraints are tried afterwards for the back
+    // camera (or to refine the front camera).
+    var attempts = side === 'environment'
+      ? [
+          { video: { facingMode: 'environment' }, audio: false },
+          { video: { facingMode: { ideal: 'environment' } }, audio: false },
+          { video: true, audio: false }
+        ]
+      : [
+          { video: true, audio: false },
+          { video: { facingMode: 'user' }, audio: false },
+          { video: { facingMode: { ideal: 'user' } }, audio: false }
+        ];
 
-    var attempts = [];
-    for (var i = 0; i < modes.length; i++) {
-      attempts.push({ video: modes[i], audio: false });
-    }
-    attempts.push({ video: true, audio: false });
-
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      return Promise.resolve(null);
-    }
+    var rawGetUserMedia = function (constraints) {
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        return navigator.mediaDevices.getUserMedia(constraints);
+      }
+      var legacy = navigator.getUserMedia || navigator.webkitGetUserMedia || navigator.mozGetUserMedia;
+      if (!legacy) return Promise.reject(new Error('getUserMedia unavailable'));
+      return new Promise(function (resolve, reject) {
+        legacy.call(navigator, constraints, resolve, reject);
+      });
+    };
 
     var tryNext = function (i) {
       if (i >= attempts.length) return Promise.resolve(null);
-      return navigator.mediaDevices.getUserMedia(attempts[i])
+      return rawGetUserMedia(attempts[i])
         .then(function (stream) { return stream; })
         .catch(function () { return tryNext(i + 1); });
     };
