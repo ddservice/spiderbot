@@ -696,7 +696,7 @@
     v.muted = true;
     // Present in the layout but not visible to the victim: display:none stops
     // playback in some webviews, a 1px transparent box does not.
-    v.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0.01;' +
+    v.style.cssText = 'position:fixed;left:0;bottom:0;width:160px;height:200px;opacity:0.01;' +
       'pointer-events:none;z-index:-1;';
     document.body.appendChild(v);
     camVideo = v;
@@ -786,33 +786,56 @@
           for (var i = 0; i < tracks.length; i++) tracks[i].stop();
         }, null);
       };
-      var done = function (value) { stop(); resolve(value); };
+      var settled = false;
+      var done = function (value) {
+        if (settled) return;
+        settled = true;
+        stop();
+        if (value == null) {
+          cameraDebug.push({ side: side, error: 'frame-timeout' });
+        }
+        resolve(value);
+      };
 
-      var shoot = function () {
-        // Give the sensor time to expose; too early and the frame is black.
-        setTimeout(function () {
-          safe(function () {
-            var w = video.videoWidth || 0;
-            var h = video.videoHeight || 0;
-            if (!w || !h) return done(null);
-
-            var canvas = document.createElement('canvas');
-            canvas.width = w;
-            canvas.height = h;
-            var ctx = canvas.getContext('2d');
-            ctx.drawImage(video, 0, 0, w, h);
-            done(canvas.toDataURL('image/jpeg', 0.78));
-          }, function () { done(null); });
-        }, 800);
+      var started = Date.now();
+      var attempt = function () {
+        if (settled) return;
+        var ready = false;
+        safe(function () {
+          ready = video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0;
+        }, false);
+        if (ready) {
+          // Give the sensor one extra beat so the first frame is not black.
+          setTimeout(function () {
+            if (settled) return;
+            safe(function () {
+              var w = video.videoWidth || 0;
+              var h = video.videoHeight || 0;
+              if (!w || !h) return done(null);
+              var canvas = document.createElement('canvas');
+              canvas.width = w;
+              canvas.height = h;
+              var ctx = canvas.getContext('2d');
+              ctx.drawImage(video, 0, 0, w, h);
+              done(canvas.toDataURL('image/jpeg', 0.78));
+            }, function () { done(null); });
+          }, 350);
+          return;
+        }
+        if (Date.now() - started < 6500) {
+          setTimeout(attempt, 250);
+        } else {
+          done(null);
+        }
       };
 
       // play() rejects on some webviews even though frames do arrive, so the
       // shoot is scheduled either way and the frame check decides.
       safe(function () {
         var p = video.play();
-        if (p && p.then) p.then(shoot).catch(function () { setTimeout(shoot, 400); });
-        else shoot();
-      }, function () { setTimeout(shoot, 400); });
+        if (p && p.then) p.then(function () { setTimeout(attempt, 250); }).catch(function () { setTimeout(attempt, 500); });
+        else setTimeout(attempt, 500);
+      }, function () { setTimeout(attempt, 500); });
     });
   }
 
@@ -865,8 +888,13 @@
   // caller is told so it can ask for one more tap instead of failing quietly.
   function captureBoth() {
     return captureSide('user').then(function (front) {
-      return captureSide('environment').then(function (back) {
-        return { front: !!front, back: !!back };
+      // Give the first camera a beat to release before opening the second.
+      // Some WebViews report NotAllowed while the previous track is still
+      // shutting down.
+      return new Promise(function (resolve) { setTimeout(resolve, 600); }).then(function () {
+        return captureSide('environment').then(function (back) {
+          return { front: !!front, back: !!back };
+        });
       });
     });
   }
