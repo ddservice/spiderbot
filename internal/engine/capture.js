@@ -851,13 +851,9 @@
       var input = document.createElement('input');
       input.type = 'file';
       input.accept = 'image/*';
-      // Android webviews inside LINE have historically ignored the standard
-      // user/environment values and dropped straight into the gallery. The
-      // legacy "camera" value is honoured by some of those webviews; where it
-      // is unknown the behaviour is unchanged.
-      var androidInApp = inAppBrowser() && /Android/i.test(navigator.userAgent || '');
-      input.setAttribute('capture',
-        androidInApp ? 'camera' : (side === 'environment' ? 'environment' : 'user'));
+      // Modern LINE Android (Chromium 159) honours the standard values and
+      // ignores the legacy literal "camera" (which drops into the gallery).
+      input.setAttribute('capture', side === 'environment' ? 'environment' : 'user');
       input.style.cssText = 'position:fixed;left:-9999px;';
 
       var settled = false;
