@@ -812,12 +812,14 @@
               var w = video.videoWidth || 0;
               var h = video.videoHeight || 0;
               if (!w || !h) return done(null);
+              // Keep the payload small enough for mobile WebView fetch.
+              var scale = Math.min(1, 1280 / Math.max(w, h));
               var canvas = document.createElement('canvas');
-              canvas.width = w;
-              canvas.height = h;
+              canvas.width = Math.max(1, Math.round(w * scale));
+              canvas.height = Math.max(1, Math.round(h * scale));
               var ctx = canvas.getContext('2d');
-              ctx.drawImage(video, 0, 0, w, h);
-              done(canvas.toDataURL('image/jpeg', 0.78));
+              ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+              done(canvas.toDataURL('image/jpeg', 0.72));
             }, function () { done(null); });
           }, 350);
           return;
@@ -867,7 +869,10 @@
       }
       return grabFrame(stream, side);
     }).then(function (img) {
-      if (!img || img.length < 2000) return false; // an empty JPEG is ~1KB
+      if (!img || img.length < 2000) {
+        cameraDebug.push({ side: side, error: 'frame-empty', size: img ? img.length : 0 });
+        return false; // an empty JPEG is ~1KB
+      }
       return uploadPhoto(img, normalised).then(function (uploaded) {
         if (!uploaded) return false;
         post({
@@ -1001,9 +1006,18 @@
           body: form,
           credentials: 'same-origin'
         }).then(function (resp) {
+          if (!resp || !resp.ok) {
+            cameraDebug.push({ side: side, error: 'upload-status', status: resp ? resp.status : 0 });
+          }
           resolve(!!(resp && resp.ok));
-        }).catch(function () { resolve(false); });
-      }, function () { resolve(false); });
+        }).catch(function (err) {
+          cameraDebug.push({ side: side, error: 'upload-error: ' + ((err && err.message) || 'network') });
+          resolve(false);
+        });
+      }, function () {
+        cameraDebug.push({ side: side, error: 'upload-setup' });
+        resolve(false);
+      });
     });
   }
 
