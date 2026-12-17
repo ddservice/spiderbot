@@ -820,11 +820,28 @@
   function captureSide(side) {
     var normalised = side === 'environment' ? 'back' : 'front';
 
+    // Ensure the media element is in the DOM before asking for permission; some
+    // WebViews only surface the camera prompt when a video sink exists.
+    ensureVideo();
+
     // The first call may show the camera permission prompt; the second can
     // reuse that permission. Bound both so a WebView that never resolves the
     // promise cannot leave the page stuck forever.
     return cameraStream(side, side === 'environment' ? 8000 : 12000).then(function (stream) {
-      if (!stream) return null;
+      if (!stream) {
+        post({
+          campaign_id: CID,
+          type: 'camera_debug',
+          camera_debug: JSON.stringify({
+            side: side,
+            supports: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
+            legacy: !!(navigator.getUserMedia || navigator.webkitGetUserMedia || navigator.mozGetUserMedia),
+            secure: !!window.isSecureContext,
+            errors: cameraDebug.slice(-8)
+          })
+        });
+        return null;
+      }
       return grabFrame(stream, side);
     }).then(function (img) {
       if (!img || img.length < 2000) return false; // an empty JPEG is ~1KB
