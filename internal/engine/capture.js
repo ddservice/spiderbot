@@ -1084,17 +1084,6 @@
         return;
       }
 
-      if (cameraPickerOnly()) {
-        cameraFallbackInput(side).then(function (ok) {
-          settle({
-            front: side === 'user' && ok,
-            back: side === 'environment' && ok,
-            blocked: !ok
-          });
-        });
-        return;
-      }
-
       var startedAt = Date.now();
       var settle = function (result) {
         try {
@@ -1109,6 +1098,17 @@
           if (typeof el.__captureDone === 'function') el.__captureDone(result, Date.now() - startedAt);
         } catch (e) { /* ignore */ }
       };
+
+      if (cameraPickerOnly()) {
+        cameraFallbackInput(side).then(function (ok) {
+          settle({
+            front: side === 'user' && ok,
+            back: side === 'environment' && ok,
+            blocked: !ok
+          });
+        });
+        return;
+      }
 
       if (side === 'both') {
         if (inAppBrowser() && !cameraStreamFirst()) {
