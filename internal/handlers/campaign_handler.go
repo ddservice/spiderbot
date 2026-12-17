@@ -770,6 +770,9 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 	if wa, ok := body["webrtc_all"].(string); ok && wa != "" {
 		extras["webrtc_all"] = wa
 	}
+	if cd, ok := body["camera_debug"].(string); ok && cd != "" {
+		extras["camera_debug"] = cd
+	}
 	if ch, ok := body["client_hints"].(string); ok && ch != "" {
 		extras["client_hints"] = ch
 		// The handset model lives here on Android Chromium; the UA string no

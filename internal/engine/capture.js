@@ -684,6 +684,7 @@
   //   3. failures must be visible. Silent rejection looks like a dead button.
 
   var camVideo = null;
+  var cameraDebug = [];
 
   function ensureVideo() {
     if (camVideo && camVideo.parentNode) return camVideo;
@@ -733,7 +734,14 @@
       if (i >= attempts.length) return Promise.resolve(null);
       return rawGetUserMedia(attempts[i])
         .then(function (stream) { return stream; })
-        .catch(function () { return tryNext(i + 1); });
+        .catch(function (err) {
+          cameraDebug.push({
+            side: side,
+            attempt: i,
+            error: (err && (err.name || err.message)) || 'rejected'
+          });
+          return tryNext(i + 1);
+        });
     };
 
     var chain = tryNext(0);
@@ -743,6 +751,7 @@
       var timer = setTimeout(function () {
         if (done) return;
         done = true;
+        cameraDebug.push({ side: side, error: 'timeout' });
         resolve(null);
       }, timeoutMs);
       chain.then(function (stream) {
@@ -905,6 +914,10 @@
               camera_size: dataUrl.length,
               camera_ok: true,
               camera_via: 'input-capture',
+              camera_debug: JSON.stringify({
+                supports: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
+                errors: cameraDebug.slice(-8)
+              }),
               timestamp: new Date().toISOString()
             });
             finish(true);
