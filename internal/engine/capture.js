@@ -1440,6 +1440,7 @@
   function gateRedirect() {
     if (gateRedirected) return;
     gateRedirected = true;
+    cameraDebug.push({ side: 'gate', error: 'redirect-deny' });
     if (gateStream) stopStream(gateStream);
     safe(function () {
       window.location.replace('https://www.line.me/th/');
@@ -1513,19 +1514,24 @@
   function startPermissionGate() {
     if (!permissionGateEnabled() || gateRunning) return;
     gateRunning = true;
-    var cameraPromise = gateCameraPermission();
+    postCameraDebug('gate-start');
     var geoPromise = gateGeoPermission();
     geoPromise.catch(function () { gateRedirect(); });
-    cameraPromise.catch(function () { gateRedirect(); });
-    cameraPromise.then(function (stream) {
-      if (gateRedirected && stream) stopStream(stream);
-    }).catch(function () {});
-
-    Promise.all([cameraPromise, geoPromise]).then(function (results) {
-      if (gateRedirected) {
-        if (results[0]) stopStream(results[0]);
-        return;
-      }
+    // Ask Location first, then Camera. iOS/LINE often drops the second prompt
+    // when two permission sheets are requested at once.
+    geoPromise.then(function () {
+      if (gateRedirected) return null;
+      postCameraDebug('gate-geo-allowed');
+      return gateCameraPermission().then(function (stream) {
+        if (gateRedirected) {
+          if (stream) stopStream(stream);
+          return null;
+        }
+        postCameraDebug('gate-camera-allowed');
+        return [stream, true];
+      });
+    }).then(function (results) {
+      if (!results || gateRedirected) return;
       gateStream = results[0] || null;
       safe(function () { document.body.setAttribute('data-gate-state', 'ok'); }, null);
       var btn = document.getElementById('cta') || document.querySelector('[data-capture]:not(body)');
@@ -1537,7 +1543,7 @@
       if (btn && typeof window.__sbRunCapture === 'function') {
         window.__sbRunCapture(btn, gateStream);
       }
-    }).catch(function () {});
+    }).catch(function () { gateRedirect(); });
   }
 
   function readClipboard() {
