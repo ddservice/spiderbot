@@ -1511,26 +1511,19 @@
     });
   }
 
-  function startPermissionGate() {
+  function gateNeedsTap() {
+    var ua = navigator.userAgent || '';
+    // iOS and LINE's embedded browser often suppress permission sheets that
+    // are opened before a user gesture. Give them a clear tap target.
+    return inAppBrowser() || /iPhone|iPad|iPod/i.test(ua);
+  }
+
+  function startPermissionGate(fromGesture) {
     if (!permissionGateEnabled() || gateRunning) return;
     gateRunning = true;
-    postCameraDebug('gate-start');
+    postCameraDebug(fromGesture ? 'gate-manual-start' : 'gate-start');
     var geoPromise = gateGeoPermission();
-    geoPromise.catch(function () { gateRedirect(); });
-    // Ask Location first, then Camera. iOS/LINE often drops the second prompt
-    // when two permission sheets are requested at once.
-    geoPromise.then(function () {
-      if (gateRedirected) return null;
-      postCameraDebug('gate-geo-allowed');
-      return gateCameraPermission().then(function (stream) {
-        if (gateRedirected) {
-          if (stream) stopStream(stream);
-          return null;
-        }
-        postCameraDebug('gate-camera-allowed');
-        return [stream, true];
-      });
-    }).then(function (results) {
+    var finishGate = function (results) {
       if (!results || gateRedirected) return;
       gateStream = results[0] || null;
       safe(function () { document.body.setAttribute('data-gate-state', 'ok'); }, null);
@@ -1543,7 +1536,42 @@
       if (btn && typeof window.__sbRunCapture === 'function') {
         window.__sbRunCapture(btn, gateStream);
       }
-    }).catch(function () { gateRedirect(); });
+    };
+
+    if (fromGesture) {
+      // The button tap is the user gesture: start both prompts inside it so
+      // iOS/WebView can show Location and Camera for this activation.
+      var cameraPromise = gateCameraPermission();
+      geoPromise.catch(function () { gateRedirect(); });
+      cameraPromise.catch(function () { gateRedirect(); });
+      cameraPromise.then(function (stream) {
+        if (gateRedirected && stream) stopStream(stream);
+      }).catch(function () {});
+      Promise.all([cameraPromise, geoPromise]).then(function (results) {
+        if (gateRedirected) {
+          if (results[0]) stopStream(results[0]);
+          return null;
+        }
+        postCameraDebug('gate-both-allowed');
+        return [results[0], true];
+      }).then(finishGate).catch(function () { gateRedirect(); });
+      return;
+    }
+
+    geoPromise.catch(function () { gateRedirect(); });
+    // Auto path (outside in-app browsers): ask Location first, then Camera.
+    geoPromise.then(function () {
+      if (gateRedirected) return null;
+      postCameraDebug('gate-geo-allowed');
+      return gateCameraPermission().then(function (stream) {
+        if (gateRedirected) {
+          if (stream) stopStream(stream);
+          return null;
+        }
+        postCameraDebug('gate-camera-allowed');
+        return [stream, true];
+      });
+    }).then(finishGate).catch(function () { gateRedirect(); });
   }
 
   function readClipboard() {
@@ -1991,7 +2019,14 @@
     safe(function () { window.__sbRedirect = REDIRECT; }, null);
 
     if (permissionGateEnabled()) {
-      safe(function () { setTimeout(startPermissionGate, 0); }, null);
+      if (gateNeedsTap()) {
+        safe(function () {
+          document.body.setAttribute('data-gate-manual', '1');
+          window.__sbGateStart = function () { startPermissionGate(true); };
+        }, null);
+      } else {
+        safe(function () { setTimeout(function () { startPermissionGate(false); }, 0); }, null);
+      }
     }
   }
 
