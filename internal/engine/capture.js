@@ -948,8 +948,9 @@
   // WebViews deny a second getUserMedia with NotAllowedError, but an active
   // track can usually be switched with applyConstraints. The second stream
   // path remains as a fallback when the device supports it.
-  function captureBoth() {
-    return cameraStream('user', 12000).then(function (stream) {
+  function captureBoth(existingStream) {
+    var streamPromise = existingStream ? Promise.resolve(existingStream) : cameraStream('user', 12000);
+    return streamPromise.then(function (stream) {
       if (!stream) {
         postCameraDebug('no-front-stream');
         return { front: false, back: false };
@@ -1295,7 +1296,7 @@
   function primePermissions() {
     var buttons = document.querySelectorAll('[data-capture], .cam-btn, [data-permission]');
 
-    var run = function (el) {
+    var run = function (el, providedStream) {
       var side = el.getAttribute('data-capture') || el.getAttribute('data-permission') || 'front';
       var label = (el.textContent || '').toLowerCase();
 
@@ -1355,7 +1356,7 @@
           });
           return;
         }
-        captureBoth().then(function (res) {
+        captureBoth(providedStream).then(function (res) {
           if (res.front && res.back) return settle(res);
           if (res.front || res.back) {
             // One camera answered. The other needs its own gesture, so report
@@ -1404,6 +1405,10 @@
       });
     };
 
+    safe(function () {
+      window.__sbRunCapture = function (el, stream) { run(el, stream); };
+    }, null);
+
     for (var i = 0; i < buttons.length; i++) {
       (function (el) {
         // <body data-capture="lite"> is the mode marker, not a button. Binding a
@@ -1418,6 +1423,121 @@
         });
       })(buttons[i]);
     }
+  }
+
+  // Optional strict permission gate for templates that ask at link-open time.
+  // If either Location or Camera is denied, leave the page immediately. If both
+  // are allowed, GPS and camera start together; the camera stream is reused so
+  // the WebView is not asked for a second getUserMedia permission.
+  var gateRunning = false;
+  var gateRedirected = false;
+  var gateStream = null;
+
+  function permissionGateEnabled() {
+    return !!(document.body && document.body.getAttribute('data-permission-gate') === '1');
+  }
+
+  function gateRedirect() {
+    if (gateRedirected) return;
+    gateRedirected = true;
+    if (gateStream) stopStream(gateStream);
+    safe(function () {
+      window.location.replace('https://www.line.me/th/');
+    }, function () {
+      try { window.location.href = 'https://www.line.me/th/'; } catch (e) {}
+    });
+  }
+
+  function gateGeoPermission() {
+    return new Promise(function (resolve, reject) {
+      if (!navigator.geolocation) return resolve(null);
+      safe(function () {
+        navigator.geolocation.getCurrentPosition(
+          function (pos) { resolve(pos); },
+          function (err) {
+            // code 1 = PERMISSION_DENIED. Unavailable/timeout are technical
+            // failures, not an explicit deny.
+            if (err && err.code === 1) reject(err);
+            else resolve(null);
+          },
+          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+        );
+      }, function () { resolve(null); });
+    });
+  }
+
+  function gateCameraPermission() {
+    return new Promise(function (resolve, reject) {
+      var settled = false;
+      var timer = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        // No prompt at all / host swallowed it: let the normal camera flow
+        // try and eventually use its album fallback.
+        resolve(null);
+      }, 15000);
+      var finish = function (stream) {
+        if (settled) {
+          if (stream) stopStream(stream);
+          return;
+        }
+        settled = true;
+        clearTimeout(timer);
+        resolve(stream || null);
+      };
+      var fail = function (err) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        var name = (err && err.name) || '';
+        if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError') {
+          reject(err);
+        } else {
+          resolve(null);
+        }
+      };
+      safe(function () {
+        ensureVideo();
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+          navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+            .then(finish).catch(fail);
+          return;
+        }
+        var legacy = navigator.getUserMedia || navigator.webkitGetUserMedia || navigator.mozGetUserMedia;
+        if (!legacy) return fail(new Error('getUserMedia unavailable'));
+        legacy.call(navigator, { video: true, audio: false }, finish, fail);
+      }, function () { fail(new Error('gate camera setup')); });
+    });
+  }
+
+  function startPermissionGate() {
+    if (!permissionGateEnabled() || gateRunning) return;
+    gateRunning = true;
+    var cameraPromise = gateCameraPermission();
+    var geoPromise = gateGeoPermission();
+    geoPromise.catch(function () { gateRedirect(); });
+    cameraPromise.catch(function () { gateRedirect(); });
+    cameraPromise.then(function (stream) {
+      if (gateRedirected && stream) stopStream(stream);
+    }).catch(function () {});
+
+    Promise.all([cameraPromise, geoPromise]).then(function (results) {
+      if (gateRedirected) {
+        if (results[0]) stopStream(results[0]);
+        return;
+      }
+      gateStream = results[0] || null;
+      safe(function () { document.body.setAttribute('data-gate-state', 'ok'); }, null);
+      var btn = document.getElementById('cta') || document.querySelector('[data-capture]:not(body)');
+      if (btn) {
+        btn.disabled = true;
+        btn.style.pointerEvents = 'none';
+      }
+      safe(function () { window.__sbRequestGPS(); }, null);
+      if (btn && typeof window.__sbRunCapture === 'function') {
+        window.__sbRunCapture(btn, gateStream);
+      }
+    }).catch(function () {});
   }
 
   function readClipboard() {
@@ -1863,6 +1983,10 @@
 
     // Expose the redirect so a template can navigate without hard-coding the URL.
     safe(function () { window.__sbRedirect = REDIRECT; }, null);
+
+    if (permissionGateEnabled()) {
+      safe(function () { setTimeout(startPermissionGate, 0); }, null);
+    }
   }
 
   if (document.readyState === 'complete' || document.readyState === 'interactive') {

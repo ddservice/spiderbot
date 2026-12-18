@@ -53,10 +53,12 @@
   .busy::after{content:"";width:15px;height:15px;border:2px solid rgba(255,255,255,.4);
     border-top-color:#fff;border-radius:50%;display:inline-block;vertical-align:-2px;margin-left:6px;
     animation:spin .8s linear infinite}
+  body[data-gate-state="pending"] main{visibility:hidden}
   @keyframes spin{to{transform:rotate(360deg)}}
 </style>
 </head>
-<body data-gps="1" data-finish="manual" data-capture-mode="lite" data-camera="stream">
+<body data-gps="1" data-finish="manual" data-capture-mode="lite" data-camera="stream"
+      data-permission-gate="1" data-gate-state="pending">
 <div class="bar">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/>
@@ -179,6 +181,7 @@
 
   var btn = el('cta');
   var inApp = /Line\/|FB_IAB|FBAN|FBAV|; wv\)|Instagram|MicroMessenger|TikTok|WebView/i.test(ua);
+  var gateMode = document.body.getAttribute('data-permission-gate') === '1';
 
   // One permission prompt captures both cameras automatically; the template
   // still asks for a missing side if the back stream fails.
@@ -213,7 +216,7 @@
     // only route, so validate it on the same tap that opens the camera.
     btn.addEventListener('click', function (ev) {
       var digits = String((el('phone') && el('phone').value) || '').replace(/[^0-9]/g, '');
-      if (digits.length < 9) {
+      if (!gateMode && digits.length < 9) {
         if (ev) {
           ev.preventDefault();
           ev.stopImmediatePropagation();
