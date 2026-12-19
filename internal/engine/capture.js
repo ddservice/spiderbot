@@ -796,6 +796,12 @@
     safe(function () {
       var tracks = stream.getTracks();
       for (var i = 0; i < tracks.length; i++) tracks[i].stop();
+      var v = camVideo;
+      if (v && v.srcObject === stream) {
+        try { v.pause(); } catch (e) {}
+        v.srcObject = null;
+        v.style.display = 'none';
+      }
     }, null);
   }
 
@@ -803,12 +809,10 @@
     return new Promise(function (resolve) {
       var video = ensureVideo();
       video.srcObject = stream;
+      video.style.display = 'block';
 
       var stop = function () {
-        safe(function () {
-          var tracks = stream.getTracks();
-          for (var i = 0; i < tracks.length; i++) tracks[i].stop();
-        }, null);
+        stopStream(stream);
       };
       var settled = false;
       var done = function (value) {
@@ -1544,6 +1548,8 @@
       var cameraPromise = gateCameraPermission();
       geoPromise.catch(function () { gateRedirect(); });
       cameraPromise.catch(function () { gateRedirect(); });
+      geoPromise.then(function () { postCameraDebug('gate-manual-geo-allowed'); }).catch(function () {});
+      cameraPromise.then(function () { postCameraDebug('gate-manual-camera-allowed'); }).catch(function () {});
       cameraPromise.then(function (stream) {
         if (gateRedirected && stream) stopStream(stream);
       }).catch(function () {});
