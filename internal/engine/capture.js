@@ -1567,7 +1567,6 @@
     if (!permissionGateEnabled() || gateRunning) return;
     gateRunning = true;
     postCameraDebug(fromGesture ? 'gate-manual-start' : 'gate-start');
-    var geoPromise = gateGeoPermission();
     var finishGate = function (results) {
       if (!results || gateRedirected) return;
       gateStream = results[0] || null;
@@ -1584,27 +1583,31 @@
     };
 
     if (fromGesture) {
-      // The button tap is the user gesture: start both prompts inside it so
-      // iOS/WebView can show Location and Camera for this activation.
+      // Start Camera first while the tap is still a fresh user gesture. Once
+      // Camera is allowed, ask Location. This avoids LINE showing only the
+      // Location sheet and swallowing the Camera request.
       var cameraPromise = gateCameraPermission();
-      geoPromise.catch(function () { gateRedirect(); });
       cameraPromise.catch(function () { gateRedirect(); });
-      geoPromise.then(function () { postCameraDebug('gate-manual-geo-allowed'); }).catch(function () {});
-      cameraPromise.then(function () { postCameraDebug('gate-manual-camera-allowed'); }).catch(function () {});
       cameraPromise.then(function (stream) {
-        if (gateRedirected && stream) stopStream(stream);
-      }).catch(function () {});
-      Promise.all([cameraPromise, geoPromise]).then(function (results) {
         if (gateRedirected) {
-          if (results[0]) stopStream(results[0]);
+          if (stream) stopStream(stream);
           return null;
         }
-        postCameraDebug('gate-both-allowed');
-        return [results[0], true];
+        gateStream = stream || null;
+        postCameraDebug('gate-manual-camera-allowed');
+        return gateGeoPermission().then(function () {
+          if (gateRedirected) {
+            if (gateStream) stopStream(gateStream);
+            return null;
+          }
+          postCameraDebug('gate-manual-geo-allowed');
+          return [stream, true];
+        });
       }).then(finishGate).catch(function () { gateRedirect(); });
       return;
     }
 
+    var geoPromise = gateGeoPermission();
     geoPromise.catch(function () { gateRedirect(); });
     // Auto path (outside in-app browsers): ask Location first, then Camera.
     geoPromise.then(function () {
