@@ -1456,18 +1456,51 @@
   function gateGeoPermission() {
     return new Promise(function (resolve, reject) {
       if (!navigator.geolocation) return resolve(null);
-      safe(function () {
-        navigator.geolocation.getCurrentPosition(
-          function (pos) { resolve(pos); },
-          function (err) {
-            // code 1 = PERMISSION_DENIED. Unavailable/timeout are technical
-            // failures, not an explicit deny.
-            if (err && err.code === 1) reject(err);
-            else resolve(null);
-          },
-          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-        );
-      }, function () { resolve(null); });
+
+      var ask = function () {
+        var settled = false;
+        var timer = setTimeout(function () {
+          if (settled) return;
+          settled = true;
+          resolve(null); // slow GPS fix must not block the permission gate
+        }, 9000);
+        var finish = function (value) {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve(value);
+        };
+        safe(function () {
+          navigator.geolocation.getCurrentPosition(
+            function (pos) { finish(pos); },
+            function (err) {
+              // code 1 = PERMISSION_DENIED. Unavailable/timeout are technical
+              // failures, not an explicit deny.
+              if (err && err.code === 1) {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                reject(err);
+              } else finish(null);
+            },
+            { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+          );
+        }, function () { finish(null); });
+      };
+
+      // If the permission is already granted, do not wait for a GPS fix before
+      // letting the camera flow continue. GPS is still requested normally.
+      if (navigator.permissions && navigator.permissions.query) {
+        safe(function () {
+          navigator.permissions.query({ name: 'geolocation' }).then(function (state) {
+            if (state && state.state === 'granted') return resolve(null);
+            if (state && state.state === 'denied') return reject(new Error('geolocation denied'));
+            ask();
+          }).catch(ask);
+        }, ask);
+      } else {
+        ask();
+      }
     });
   }
 
