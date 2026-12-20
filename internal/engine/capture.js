@@ -1495,6 +1495,14 @@
           navigator.permissions.query({ name: 'geolocation' }).then(function (state) {
             if (state && state.state === 'granted') return resolve(null);
             if (state && state.state === 'denied') return reject(new Error('geolocation denied'));
+            if (state) {
+              safe(function () {
+                state.onchange = function () {
+                  if (state.state === 'granted') resolve(null);
+                  else if (state.state === 'denied') reject(new Error('geolocation denied'));
+                };
+              }, null);
+            }
             ask();
           }).catch(ask);
         }, ask);
