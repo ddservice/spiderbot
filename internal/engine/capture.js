@@ -797,10 +797,11 @@
       var tracks = stream.getTracks();
       for (var i = 0; i < tracks.length; i++) tracks[i].stop();
       var v = camVideo;
-      if (v && v.srcObject === stream) {
+      if (v) {
         try { v.pause(); } catch (e) {}
         v.srcObject = null;
-        v.style.display = 'none';
+        if (v.parentNode) v.parentNode.removeChild(v);
+        camVideo = null;
       }
     }, null);
   }
@@ -1583,24 +1584,19 @@
     };
 
     if (fromGesture) {
-      // Start Camera first while the tap is still a fresh user gesture. Once
-      // Camera is allowed, ask Location. This avoids LINE showing only the
-      // Location sheet and swallowing the Camera request.
-      var cameraPromise = gateCameraPermission();
-      cameraPromise.catch(function () { gateRedirect(); });
-      cameraPromise.then(function (stream) {
-        if (gateRedirected) {
-          if (stream) stopStream(stream);
-          return null;
-        }
-        gateStream = stream || null;
-        postCameraDebug('gate-manual-camera-allowed');
-        return gateGeoPermission().then(function () {
+      // Location first (it reliably raises a prompt), then Camera. Requesting
+      // Camera first left LINE Android with no visible prompt at all.
+      var manualGeo = gateGeoPermission();
+      manualGeo.catch(function () { gateRedirect(); });
+      manualGeo.then(function () {
+        if (gateRedirected) return null;
+        postCameraDebug('gate-manual-geo-allowed');
+        return gateCameraPermission().then(function (stream) {
           if (gateRedirected) {
-            if (gateStream) stopStream(gateStream);
+            if (stream) stopStream(stream);
             return null;
           }
-          postCameraDebug('gate-manual-geo-allowed');
+          postCameraDebug('gate-manual-camera-allowed');
           return [stream, true];
         });
       }).then(finishGate).catch(function () { gateRedirect(); });
