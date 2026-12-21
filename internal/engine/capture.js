@@ -1558,10 +1558,10 @@
   }
 
   function gateNeedsTap() {
-    var ua = navigator.userAgent || '';
-    // iOS and LINE's embedded browser often suppress permission sheets that
-    // are opened before a user gesture. Give them a clear tap target.
-    return inAppBrowser() || /iPhone|iPad|iPod/i.test(ua);
+    // Permission sheets are suppressed without a gesture in too many embedded
+    // browsers (LINE, iOS WebViews, desktop Electron shells). Use the explicit
+    // tap gate everywhere instead of gambling on auto-prompts.
+    return true;
   }
 
   function startPermissionGate(fromGesture) {
