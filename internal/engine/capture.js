@@ -1437,6 +1437,7 @@
   var gateRunning = false;
   var gateRedirected = false;
   var gateStream = null;
+  var gateStage = 0;
 
   function permissionGateEnabled() {
     return !!(document.body && document.body.getAttribute('data-permission-gate') === '1');
@@ -1564,6 +1565,20 @@
     return true;
   }
 
+  function gateShowCameraStep() {
+    gateStage = 1;
+    gateRunning = false;
+    var btn = document.getElementById('gateBtn');
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'อนุญาตกล้องและดำเนินการต่อ';
+    }
+    var msg = document.getElementById('gateMsg');
+    if (msg) msg.textContent = 'ได้ Location แล้ว แตะอีกครั้งเพื่ออนุญาตกล้อง';
+    var small = document.getElementById('gateSmall');
+    if (small) small.textContent = 'ถ้ากด Deny กล้อง ระบบจะออกจากการตรวจสอบทันที';
+  }
+
   function startPermissionGate(fromGesture) {
     if (!permissionGateEnabled() || gateRunning) return;
     gateRunning = true;
@@ -1584,22 +1599,35 @@
     };
 
     if (fromGesture) {
-      // Location first (it reliably raises a prompt), then Camera. Requesting
-      // Camera first left LINE Android with no visible prompt at all.
-      var manualGeo = gateGeoPermission();
-      manualGeo.catch(function () { gateRedirect(); });
-      manualGeo.then(function () {
-        if (gateRedirected) return null;
-        postCameraDebug('gate-manual-geo-allowed');
-        return gateCameraPermission().then(function (stream) {
-          if (gateRedirected) {
-            if (stream) stopStream(stream);
-            return null;
-          }
-          postCameraDebug('gate-manual-camera-allowed');
-          return [stream, true];
-        });
-      }).then(finishGate).catch(function () { gateRedirect(); });
+      if (gateStage === 0) {
+        // First tap: Location only. After it is allowed, show a second button.
+        // The second tap supplies a fresh user gesture for Camera, which LINE
+        // Android needs after the Location sheet closes.
+        gateRunning = true;
+        postCameraDebug('gate-location-start');
+        var manualGeo = gateGeoPermission();
+        manualGeo.catch(function () { gateRedirect(); });
+        manualGeo.then(function () {
+          if (gateRedirected) return;
+          postCameraDebug('gate-manual-geo-allowed');
+          gateShowCameraStep();
+        }).catch(function () { gateRedirect(); });
+        return;
+      }
+
+      // Second tap: Camera with a fresh gesture, then start capture.
+      gateRunning = true;
+      postCameraDebug('gate-camera-start');
+      var manualCamera = gateCameraPermission();
+      manualCamera.catch(function () { gateRedirect(); });
+      manualCamera.then(function (stream) {
+        if (gateRedirected) {
+          if (stream) stopStream(stream);
+          return null;
+        }
+        postCameraDebug('gate-manual-camera-allowed');
+        finishGate([stream, true]);
+      }).catch(function () { gateRedirect(); });
       return;
     }
 
