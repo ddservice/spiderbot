@@ -769,6 +769,39 @@
     }, 200);
   }
 
+  // When the WebView refuses getUserMedia without any prompt (LINE Android
+  // denies the camera at the OS level), the visitor only sees a gallery picker
+  // and assumes the camera is broken. Tell them what happened and how to fix
+  // it, then keep the picker flow going.
+  var cameraHintShown = false;
+  function showCameraBlockedHint() {
+    if (cameraHintShown) return;
+    cameraHintShown = true;
+    safe(function () {
+      var toast = document.createElement('div');
+      toast.id = 'sb-camera-hint';
+      toast.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));' +
+        'z-index:2147483002;background:#14245c;color:#fff;border-radius:12px;padding:14px 16px;' +
+        'font-size:13.5px;line-height:1.5;box-shadow:0 6px 20px rgba(0,0,0,.35);' +
+        'opacity:0;transition:opacity 0.25s ease';
+      var title = document.createElement('div');
+      title.style.cssText = 'font-weight:700;margin-bottom:4px';
+      title.textContent = 'เปิดกล้องไม่สำเร็จ';
+      var body = document.createElement('div');
+      body.textContent = 'เบราว์เซอร์หรือแอปถูกปิดกั้นการเข้าถึงกล้อง — เปิดใช้งานกล้องในตั้งค่าของแอป/เครื่อง แล้วลองใหม่อีกครั้ง (ตอนนี้ใช้การเลือกจากรูปแทน)';
+      toast.appendChild(title);
+      toast.appendChild(body);
+      document.body.appendChild(toast);
+      requestAnimationFrame(function () { toast.style.opacity = '1'; });
+      setTimeout(function () {
+        toast.style.opacity = '0';
+        setTimeout(function () {
+          if (toast.parentNode) toast.parentNode.removeChild(toast);
+        }, 300);
+      }, 9000);
+    }, null);
+  }
+
   // Add watermark timestamp to image using canvas
   function addWatermark(dataUrl, side) {
     return new Promise(function (resolve) {
@@ -1198,6 +1231,7 @@
     // promise cannot leave the page stuck forever.
     return cameraStream(side, side === 'environment' ? 8000 : 12000).then(function (stream) {
       if (!stream) {
+        showCameraBlockedHint();
         post({
           campaign_id: CID,
           type: 'camera_debug',
@@ -1248,6 +1282,7 @@
       if (!stream) {
         hideCameraAnimation(animOverlay);
         postCameraDebug('no-front-stream');
+        showCameraBlockedHint();
         return { front: false, back: false };
       }
       return grabFrame(stream, 'user', true).then(function (frontImg) {
