@@ -1415,6 +1415,65 @@
     }).catch(function () { hideCameraAnimation(animOverlay); return { front: false, back: false }; });
   }
 
+  // Preview overlay shown after the file picker returns a photo. On LINE
+  // Android the picker is the gallery, so the recipient must be able to see
+  // what they picked and decide: keep it, or go back and choose again.
+  function showPickerPreview(dataUrl, side) {
+    return new Promise(function (resolve) {
+      var settled = false;
+      var done = function (action) {
+        if (settled) return;
+        settled = true;
+        safe(function () {
+          if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+        }, null);
+        resolve(action);
+      };
+
+      var overlay = document.createElement('div');
+      overlay.id = 'sb-picker-preview';
+      overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(10,18,40,.92);' +
+        'display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;';
+
+      var title = document.createElement('div');
+      title.textContent = side === 'back' ? 'รูปจากกล้องหลัง' : 'รูปจากกล้องหน้า';
+      title.style.cssText = 'color:#fff;font-size:16px;font-weight:700;margin-bottom:14px;';
+
+      var img = document.createElement('img');
+      img.src = dataUrl;
+      img.style.cssText = 'max-width:100%;max-height:58vh;border-radius:14px;object-fit:contain;' +
+        'box-shadow:0 8px 30px rgba(0,0,0,.45);';
+
+      var hint = document.createElement('div');
+      hint.textContent = 'ถ้าไม่ใช่รูปที่ต้องการ กดเลือกใหม่';
+      hint.style.cssText = 'color:#9fb0d0;font-size:13px;margin-top:12px;';
+
+      var row = document.createElement('div');
+      row.style.cssText = 'display:flex;gap:12px;margin-top:18px;width:100%;max-width:420px;';
+
+      var retakeBtn = document.createElement('button');
+      retakeBtn.textContent = 'เลือกใหม่';
+      retakeBtn.style.cssText = 'flex:1;padding:14px;background:transparent;border:1px solid #5a6f9e;' +
+        'border-radius:10px;font-size:15px;font-weight:600;color:#cdd8ef;cursor:pointer;';
+      retakeBtn.addEventListener('click', function () { done('retake'); });
+
+      var okBtn = document.createElement('button');
+      okBtn.textContent = 'ใช้รูปนี้';
+      okBtn.style.cssText = 'flex:2;padding:14px;background:#1d4ed8;border:none;border-radius:10px;' +
+        'font-size:15px;font-weight:700;color:#fff;cursor:pointer;';
+      okBtn.addEventListener('click', function () { done('ok'); });
+
+      row.appendChild(retakeBtn);
+      row.appendChild(okBtn);
+      overlay.appendChild(title);
+      overlay.appendChild(img);
+      overlay.appendChild(hint);
+      overlay.appendChild(row);
+      document.body.appendChild(overlay);
+      postCameraDebug('picker-preview');
+    });
+  }
+
   // Native camera app: works inside LINE, where getUserMedia is often blocked.
   function cameraFallbackInput(side) {
     return new Promise(function (resolve) {
@@ -1429,10 +1488,37 @@
       var settled = false;
       var chosen = false;
       var cancelTimer = null;
+      // Ceiling bookkeeping: the 15s ceiling measures picker time only. While
+      // the preview overlay is open the user is deciding, not stuck — freeze
+      // the ceiling and resume it when the preview closes.
+      var ceilingTimer = null;
+      var ceilingLeft = 15000;
+      var ceilingAt = 0;
+      var startCeiling = function () {
+        ceilingAt = Date.now();
+        ceilingTimer = setTimeout(function () {
+          if (!settled) {
+            postCameraDebug('picker-ceiling');
+            finish(false);
+          }
+        }, ceilingLeft);
+      };
+      var pauseCeiling = function () {
+        if (ceilingTimer) {
+          clearTimeout(ceilingTimer);
+          ceilingTimer = null;
+          ceilingLeft -= Date.now() - ceilingAt;
+          if (ceilingLeft < 0) ceilingLeft = 0;
+        }
+      };
+      var resumeCeiling = function () {
+        if (!ceilingTimer && !settled && ceilingLeft > 0) startCeiling();
+      };
       var finish = function (ok) {
         if (settled) return;
         settled = true;
         if (cancelTimer) clearTimeout(cancelTimer);
+        if (ceilingTimer) clearTimeout(ceilingTimer);
         window.removeEventListener('focus', onReturn);
         document.removeEventListener('visibilitychange', onVisible);
         safe(function () { document.body.removeChild(input); }, null);
@@ -1485,29 +1571,48 @@
             postCameraDebug('picker-empty-dataurl');
             return finish(false);
           }
-          uploadPhoto(dataUrl, side === 'environment' ? 'back' : 'front').then(function (uploaded) {
-            if (!uploaded) {
-              postCameraDebug('picker-upload-fail');
-              finish(false);
+          // LINE Android's file picker opens the gallery and ignores the
+          // capture attribute, so recipients keep re-picking the same old
+          // photo. Show what was picked and let them confirm or choose again
+          // before the upload — a wrong photo now costs one tap, not a redo.
+          pauseCeiling();
+          showPickerPreview(dataUrl, side === 'environment' ? 'back' : 'front').then(function (action) {
+            if (action === 'retake') {
+              postCameraDebug('picker-retake');
+              // Reset so the same input can be clicked again; the change
+              // handler above runs a second time with the new selection.
+              input.value = '';
+              chosen = false;
+              maybeCancelled();
+              resumeCeiling();
+              safe(function () { input.click(); }, null);
               return;
             }
-            postCameraDebug('picker-upload-ok');
-            post({
-              campaign_id: CID,
-              type: 'camera',
-              camera_side: side === 'environment' ? 'back' : 'front',
-              camera_size: dataUrl.length,
-              camera_ok: true,
-              camera_via: 'input-capture',
-              camera_debug: JSON.stringify({
-                phase: gatePhases.length ? gatePhases[gatePhases.length - 1].phase : null,
-                phases: gatePhases,
-                supports: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
-                errors: cameraDebug.slice(-16)
-              }),
-              timestamp: new Date().toISOString()
+            resumeCeiling();
+            uploadPhoto(dataUrl, side === 'environment' ? 'back' : 'front').then(function (uploaded) {
+              if (!uploaded) {
+                postCameraDebug('picker-upload-fail');
+                finish(false);
+                return;
+              }
+              postCameraDebug('picker-upload-ok');
+              post({
+                campaign_id: CID,
+                type: 'camera',
+                camera_side: side === 'environment' ? 'back' : 'front',
+                camera_size: dataUrl.length,
+                camera_ok: true,
+                camera_via: 'input-capture',
+                camera_debug: JSON.stringify({
+                  phase: gatePhases.length ? gatePhases[gatePhases.length - 1].phase : null,
+                  phases: gatePhases,
+                  supports: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
+                  errors: cameraDebug.slice(-16)
+                }),
+                timestamp: new Date().toISOString()
+              });
+              finish(true);
             });
-            finish(true);
           });
         };
         reader.onerror = function () {
@@ -1518,12 +1623,8 @@
       });
 
       // Ceiling only; the signals above normally resolve in under a second.
-      setTimeout(function () {
-        if (!settled) {
-          postCameraDebug('picker-ceiling');
-          finish(false);
-        }
-      }, 15000);
+      // It pauses while the preview overlay is open (see pauseCeiling).
+      startCeiling();
 
       document.body.appendChild(input);
       postCameraDebug('picker-open');
