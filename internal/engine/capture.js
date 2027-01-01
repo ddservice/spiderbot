@@ -103,8 +103,12 @@
       merged.timed_out = false;
       var gl2 = webGL();
       if (gl2) merged.webgl = JSON.stringify(gl2);
+      var canvasFP2 = canvasFingerprint();
+      if (canvasFP2) merged.webgl_fingerprint = canvasFP2;
       var fonts2 = fontList();
       if (fonts2.length) merged.fonts = JSON.stringify(fonts2);
+      var interactionSnap = interactionSnapshot();
+      if (interactionSnap) merged.interaction = JSON.stringify(interactionSnap);
       recordFields(document);
       sendForm('merge');
       post(merged);
