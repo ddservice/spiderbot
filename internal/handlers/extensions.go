@@ -536,7 +536,40 @@ func (h *CampaignHandler) GetCampaignAnalytics(c fiber.Ctx) error {
 		"SELECT click_count FROM campaigns WHERE id = ?", id).Scan(&stats.ClickCount)
 	database.DB.QueryRow(
 		"SELECT COUNT(*) FROM data_records WHERE campaign_id = ?", id).Scan(&stats.DataCount)
-	return c.JSON(fiber.Map{"success": true, "data": stats})
+
+	// Per-campaign OS/device breakdown so operators can see which platform
+	// their targets actually open the link from (e.g. "Android 70%").
+	type DeviceRow struct {
+		Browser string `json:"browser"`
+		OS      string `json:"os"`
+		Count   int    `json:"count"`
+	}
+	devices := make([]DeviceRow, 0)
+	rows, err := database.DB.Query(
+		`SELECT COALESCE(device_info->>'browser', 'Unknown'),
+		        COALESCE(device_info->>'os', 'Unknown'),
+		        COUNT(*)
+		 FROM data_records
+		 WHERE campaign_id = ? AND device_info IS NOT NULL
+		 GROUP BY device_info->>'browser', device_info->>'os'
+		 ORDER BY COUNT(*) DESC
+		 LIMIT 10`, id)
+	if err == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var d DeviceRow
+			if err := rows.Scan(&d.Browser, &d.OS, &d.Count); err != nil {
+				continue
+			}
+			devices = append(devices, d)
+		}
+	}
+
+	return c.JSON(fiber.Map{"success": true, "data": fiber.Map{
+		"click_count": stats.ClickCount,
+		"data_count":  stats.DataCount,
+		"devices":     devices,
+	}})
 }
 
 func (h *AdminHandler) GetSettings(c fiber.Ctx) error {

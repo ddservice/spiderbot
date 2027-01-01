@@ -12,6 +12,7 @@ export function CampaignsPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [editCampaign, setEditCampaign] = useState<Campaign | null>(null);
+  const [statsCampaign, setStatsCampaign] = useState<Campaign | null>(null);
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(20);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -222,6 +223,9 @@ export function CampaignsPage() {
                       <td className="border-b border-ground px-2.5 py-2.5 text-right tabular-nums">{formatNumber(c.click_count)}</td>
                       <td className="whitespace-nowrap border-b border-ground px-2.5 py-2.5 text-[12.5px] text-ink-2">{formatDate(c.created_at)}</td>
                       <td className="whitespace-nowrap border-b border-ground px-2.5 py-2.5 text-right">
+                        <button type="button" onClick={() => setStatsCampaign(c)} className="cursor-pointer rounded-control border border-line bg-card px-2.5 py-1.5 text-[13px] font-bold text-action hover:bg-ground">
+                          ดูผล
+                        </button>{' '}
                         <button type="button" onClick={() => setEditCampaign(c)} className="cursor-pointer rounded-control border border-line bg-card px-2.5 py-1.5 text-[13px] font-bold text-ink hover:bg-ground">
                           แก้ไข
                         </button>{' '}
@@ -308,7 +312,96 @@ export function CampaignsPage() {
         templates={activeTemplates}
         onSaved={() => void qc.invalidateQueries({ queryKey: ['phishing', 'campaigns'] })}
       />
+      <CampaignStatsModal
+        campaign={statsCampaign}
+        onClose={() => setStatsCampaign(null)}
+      />
     </AdminPage>
+  );
+}
+
+interface CampaignStats {
+  click_count?: number;
+  data_count?: number;
+  devices?: { browser?: string; os?: string; count: number }[];
+}
+
+/** Per-campaign results: click/data totals plus the OS/browser breakdown of
+ *  everyone who actually opened the link (answers "Android 70%"). */
+function CampaignStatsModal({
+  campaign,
+  onClose,
+}: {
+  campaign: Campaign | null;
+  onClose: () => void;
+}) {
+  const stats = useQuery({
+    queryKey: ['phishing', 'campaign-stats', campaign?.id],
+    queryFn: () =>
+      api.get<CampaignStats>(`/api/phishing/campaigns/${encodeURIComponent(campaign!.id)}/analytics`),
+    enabled: campaign !== null,
+  });
+
+  const devices = stats.data?.devices ?? [];
+  const deviceTotal = devices.reduce((sum, d) => sum + (d.count ?? 0), 0);
+
+  return (
+    <Modal
+      open={campaign !== null}
+      onClose={onClose}
+      title={`ผลแคมเปญ · ${campaign?.name ?? ''}`}
+      subtitle="จำนวนคลิก ข้อมูลที่เก็บได้ และอุปกรณ์ที่เป้าหมายใช้เปิดลิงก์"
+      wide
+    >
+      {stats.isLoading && <Skeleton rows={4} />}
+      {stats.isError && <ErrorState message="โหลดข้อมูลไม่สำเร็จ" onRetry={() => void stats.refetch()} />}
+      {stats.data && (
+        <div className="space-y-5">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="rounded-control border border-line bg-ground px-4 py-3">
+              <div className="text-xs text-ink-2">คลิกทั้งหมด</div>
+              <div className="text-[24px] font-bold tabular-nums text-action">{formatNumber(stats.data.click_count ?? 0)}</div>
+            </div>
+            <div className="rounded-control border border-line bg-ground px-4 py-3">
+              <div className="text-xs text-ink-2">เก็บข้อมูลได้</div>
+              <div className="text-[24px] font-bold tabular-nums text-action">{formatNumber(stats.data.data_count ?? 0)}</div>
+            </div>
+          </div>
+
+          <div>
+            <div className="mb-2 text-[13px] font-bold text-ink">อุปกรณ์ที่ใช้งาน (OS / Browser)</div>
+            {devices.length === 0 ? (
+              <div className="rounded-control border border-line bg-ground px-4 py-6 text-center text-[13px] text-ink-2">
+                ยังไม่มีข้อมูลอุปกรณ์ — เป้าหมายยังไม่ได้เปิดลิงก์หรือ browser ไม่ส่งข้อมูล
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {devices.map((d, i) => {
+                  const pct = deviceTotal > 0 ? ((d.count / deviceTotal) * 100) : 0;
+                  return (
+                    <div key={i} className="rounded-control border border-line bg-card px-3 py-2">
+                      <div className="flex items-center justify-between gap-3 text-[13px]">
+                        <span className="font-medium text-ink">{d.os ?? 'Unknown'} · {d.browser ?? 'Unknown'}</span>
+                        <span className="tabular-nums text-ink-2">{d.count} ({pct.toFixed(1)}%)</span>
+                      </div>
+                      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-ground">
+                        <div className="h-full rounded-full bg-action" style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {campaign && (
+            <div className="border-t border-line pt-3 text-[12.5px] text-ink-2">
+              ลิงก์: <span className="font-mono">{window.location.origin}{campaign.short_link}</span>
+            </div>
+          )}
+        </div>
+      )}
+    </Modal>
   );
 }
 
