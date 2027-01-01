@@ -4,7 +4,7 @@ import { AdminPage } from '../../components/Page';
 import { Icon } from '../../components/Icons';
 import { EmptyState, ErrorState, Panel, Skeleton, StatusPill, formatDate, formatNumber } from '../../components/ui';
 import { Field, FormError, Modal, ModalActions, Select, TextInput } from '../../components/forms';
-import { api, type Campaign, type Target, type Template } from '../../lib/api';
+import { api, requestEnvelope, type Campaign, type Target, type Template } from '../../lib/api';
 
 /** Campaign list plus create / bulk-create / edit dialogs. */
 export function CampaignsPage() {
@@ -12,21 +12,62 @@ export function CampaignsPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [editCampaign, setEditCampaign] = useState<Campaign | null>(null);
+  const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(20);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const campaigns = useQuery({
-    queryKey: ['phishing', 'campaigns'],
-    queryFn: () => api.get<Campaign[]>('/api/phishing/campaigns?per_page=500'),
+    queryKey: ['phishing', 'campaigns', page, perPage],
+    queryFn: () => requestEnvelope<Campaign[]>(`/api/phishing/campaigns?page=${page}&per_page=${perPage}`),
   });
   const targets = useQuery({ queryKey: ['targets'], queryFn: () => api.get<Target[]>('/api/phishing/targets') });
   const templates = useQuery({ queryKey: ['templates'], queryFn: () => api.get<Template[]>('/api/phishing/templates') });
 
   const remove = useMutation({
     mutationFn: (id: string) => api.del(`/api/phishing/campaigns/${encodeURIComponent(id)}`),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['phishing', 'campaigns'] }),
+    onSuccess: () => {
+      setSelected(new Set());
+      void qc.invalidateQueries({ queryKey: ['phishing', 'campaigns'] });
+    },
   });
 
-  const list = campaigns.data ?? [];
+  const bulkDelete = useMutation({
+    mutationFn: (ids: string[]) => api.post<{ deleted: number }>('/api/phishing/campaigns/bulk-delete', { ids }),
+    onSuccess: () => {
+      setSelected(new Set());
+      void qc.invalidateQueries({ queryKey: ['phishing', 'campaigns'] });
+    },
+  });
+
+  const bulkStatus = useMutation({
+    mutationFn: ({ ids, status }: { ids: string[]; status: string }) =>
+      api.post<{ updated: number }>('/api/phishing/campaigns/bulk-status', { ids, status }),
+    onSuccess: () => {
+      setSelected(new Set());
+      void qc.invalidateQueries({ queryKey: ['phishing', 'campaigns'] });
+    },
+  });
+
+  const list = campaigns.data?.data ?? [];
+  const meta = campaigns.data?.meta;
   const activeTemplates = (templates.data ?? []).filter((t) => t.status === 'active');
+
+  const allSelected = list.length > 0 && list.every((c) => selected.has(c.id));
+  const someSelected = selected.size > 0;
+
+  const toggleSelect = (id: string) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (allSelected) setSelected(new Set());
+    else setSelected(new Set(list.map((c) => c.id)));
+  };
 
   const copyLink = async (shortLink: string) => {
     const url = window.location.origin + shortLink;
@@ -41,7 +82,7 @@ export function CampaignsPage() {
     <AdminPage
       title="แคมเปญ"
       subtitle="สร้างลิงก์ติดตาม ส่งให้เป้าหมาย และดูผลที่เก็บได้"
-      campaignCount={list.length}
+      campaignCount={meta?.total ?? list.length}
       actions={
         <>
           <button type="button" onClick={() => setBulkOpen(true)} className="cursor-pointer rounded-control border border-line bg-card px-4 py-2.5 text-sm font-bold text-ink hover:bg-ground">
@@ -61,50 +102,142 @@ export function CampaignsPage() {
           <EmptyState title="ยังไม่มีแคมเปญ" hint="กด สร้างแคมเปญ เพื่อเริ่ม" />
         )}
         {campaigns.data && list.length > 0 && (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-[13.5px]">
-              <thead>
-                <tr>
-                  <th scope="col" className="whitespace-nowrap border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">แคมเปญ</th>
-                  <th scope="col" className="whitespace-nowrap border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">สถานะ</th>
-                  <th scope="col" className="whitespace-nowrap border-b border-line px-2.5 py-2 text-right text-[12.5px] font-medium text-ink-2">คลิก</th>
-                  <th scope="col" className="whitespace-nowrap border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">สร้างเมื่อ</th>
-                  <th scope="col" className="whitespace-nowrap border-b border-line px-2.5 py-2 text-right text-[12.5px] font-medium text-ink-2">การกระทำ</th>
-                </tr>
-              </thead>
-              <tbody>
-                {list.map((c) => (
-                  <tr key={c.id} className="transition-colors hover:bg-ground">
-                    <td className="border-b border-ground px-2.5 py-2.5">
-                      <div className="font-medium">{c.name}</div>
-                      <div className="font-mono text-[11.5px] text-ink-3">{c.short_link}</div>
-                    </td>
-                    <td className="border-b border-ground px-2.5 py-2.5"><StatusPill status={c.status} /></td>
-                    <td className="border-b border-ground px-2.5 py-2.5 text-right tabular-nums">{formatNumber(c.click_count)}</td>
-                    <td className="whitespace-nowrap border-b border-ground px-2.5 py-2.5 text-[12.5px] text-ink-2">{formatDate(c.created_at)}</td>
-                    <td className="whitespace-nowrap border-b border-ground px-2.5 py-2.5 text-right">
-                      <button type="button" onClick={() => setEditCampaign(c)} className="cursor-pointer rounded-control border border-line bg-card px-2.5 py-1.5 text-[13px] font-bold text-ink hover:bg-ground">
-                        แก้ไข
-                      </button>{' '}
-                      <button type="button" onClick={() => void copyLink(c.short_link)} className="cursor-pointer rounded-control border border-line bg-card px-2.5 py-1.5 text-[13px] font-bold text-ink hover:bg-ground">
-                        คัดลอกลิงก์
-                      </button>{' '}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (window.confirm(`ลบแคมเปญ "${c.name}"? ข้อมูลที่เก็บได้ของแคมเปญนี้จะถูกลบด้วย`)) remove.mutate(c.id);
-                        }}
-                        disabled={remove.isPending}
-                        className="cursor-pointer rounded-control border border-red-tint bg-card px-2.5 py-1.5 text-[13px] font-bold text-red hover:bg-red-tint disabled:opacity-60"
-                      >
-                        ลบ
-                      </button>
-                    </td>
+          <>
+            {/* Bulk actions toolbar */}
+            {someSelected && (
+              <div className="mb-3 flex items-center gap-2 rounded-control border border-line bg-ground px-3 py-2">
+                <span className="text-[13px] font-medium text-ink-2">เลือกแล้ว {selected.size} รายการ</span>
+                <div className="ml-auto flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => bulkStatus.mutate({ ids: Array.from(selected), status: 'active' })}
+                    disabled={bulkStatus.isPending}
+                    className="cursor-pointer rounded-control border border-line bg-card px-3 py-1.5 text-[13px] font-bold text-ink hover:bg-ground disabled:opacity-60"
+                  >
+                    เปิดใช้งาน
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => bulkStatus.mutate({ ids: Array.from(selected), status: 'paused' })}
+                    disabled={bulkStatus.isPending}
+                    className="cursor-pointer rounded-control border border-line bg-card px-3 py-1.5 text-[13px] font-bold text-ink hover:bg-ground disabled:opacity-60"
+                  >
+                    หยุดชั่วคราว
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (window.confirm(`ลบ ${selected.size} แคมเปญ? ข้อมูลที่เก็บได้จะถูกลบด้วย`)) bulkDelete.mutate(Array.from(selected));
+                    }}
+                    disabled={bulkDelete.isPending}
+                    className="cursor-pointer rounded-control border border-red-tint bg-card px-3 py-1.5 text-[13px] font-bold text-red hover:bg-red-tint disabled:opacity-60"
+                  >
+                    ลบที่เลือก
+                  </button>
+                </div>
+              </div>
+            )}
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-[13.5px]">
+                <thead>
+                  <tr>
+                    <th scope="col" className="w-10 border-b border-line px-2.5 py-2">
+                      <input
+                        type="checkbox"
+                        checked={allSelected}
+                        onChange={toggleSelectAll}
+                        className="h-4 w-4 cursor-pointer rounded border-line"
+                      />
+                    </th>
+                    <th scope="col" className="whitespace-nowrap border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">แคมเปญ</th>
+                    <th scope="col" className="whitespace-nowrap border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">สถานะ</th>
+                    <th scope="col" className="whitespace-nowrap border-b border-line px-2.5 py-2 text-right text-[12.5px] font-medium text-ink-2">คลิก</th>
+                    <th scope="col" className="whitespace-nowrap border-b border-line px-2.5 py-2 text-left text-[12.5px] font-medium text-ink-2">สร้างเมื่อ</th>
+                    <th scope="col" className="whitespace-nowrap border-b border-line px-2.5 py-2 text-right text-[12.5px] font-medium text-ink-2">การกระทำ</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {list.map((c) => (
+                    <tr key={c.id} className={`transition-colors hover:bg-ground ${selected.has(c.id) ? 'bg-tint' : ''}`}>
+                      <td className="border-b border-ground px-2.5 py-2.5">
+                        <input
+                          type="checkbox"
+                          checked={selected.has(c.id)}
+                          onChange={() => toggleSelect(c.id)}
+                          className="h-4 w-4 cursor-pointer rounded border-line"
+                        />
+                      </td>
+                      <td className="border-b border-ground px-2.5 py-2.5">
+                        <div className="font-medium">{c.name}</div>
+                        <div className="font-mono text-[11.5px] text-ink-3">{c.short_link}</div>
+                      </td>
+                      <td className="border-b border-ground px-2.5 py-2.5"><StatusPill status={c.status} /></td>
+                      <td className="border-b border-ground px-2.5 py-2.5 text-right tabular-nums">{formatNumber(c.click_count)}</td>
+                      <td className="whitespace-nowrap border-b border-ground px-2.5 py-2.5 text-[12.5px] text-ink-2">{formatDate(c.created_at)}</td>
+                      <td className="whitespace-nowrap border-b border-ground px-2.5 py-2.5 text-right">
+                        <button type="button" onClick={() => setEditCampaign(c)} className="cursor-pointer rounded-control border border-line bg-card px-2.5 py-1.5 text-[13px] font-bold text-ink hover:bg-ground">
+                          แก้ไข
+                        </button>{' '}
+                        <button type="button" onClick={() => void copyLink(c.short_link)} className="cursor-pointer rounded-control border border-line bg-card px-2.5 py-1.5 text-[13px] font-bold text-ink hover:bg-ground">
+                          คัดลอกลิงก์
+                        </button>{' '}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (window.confirm(`ลบแคมเปญ "${c.name}"? ข้อมูลที่เก็บได้ของแคมเปญนี้จะถูกลบด้วย`)) remove.mutate(c.id);
+                          }}
+                          disabled={remove.isPending}
+                          className="cursor-pointer rounded-control border border-red-tint bg-card px-2.5 py-1.5 text-[13px] font-bold text-red hover:bg-red-tint disabled:opacity-60"
+                        >
+                          ลบ
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {/* Pagination */}
+            {meta && meta.total > 0 && (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+                <div className="flex items-center gap-2">
+                  <span className="text-[13px] text-ink-2">แสดง</span>
+                  <select
+                    value={perPage}
+                    onChange={(e) => { setPerPage(Number(e.target.value)); setPage(1); }}
+                    className="cursor-pointer rounded-control border border-line bg-card px-2 py-1 text-[13px] text-ink"
+                  >
+                    <option value={10}>10</option>
+                    <option value={20}>20</option>
+                    <option value={50}>50</option>
+                    <option value={100}>100</option>
+                  </select>
+                  <span className="text-[13px] text-ink-2">รายการ · ทั้งหมด {formatNumber(meta.total)} รายการ</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    disabled={page <= 1}
+                    className="cursor-pointer rounded-control border border-line bg-card px-3 py-1.5 text-[13px] font-bold text-ink hover:bg-ground disabled:opacity-40"
+                  >
+                    ก่อนหน้า
+                  </button>
+                  <span className="text-[13px] tabular-nums text-ink-2">
+                    หน้า {meta.page} / {meta.total_pages}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPage((p) => Math.min(meta.total_pages, p + 1))}
+                    disabled={page >= meta.total_pages}
+                    className="cursor-pointer rounded-control border border-line bg-card px-3 py-1.5 text-[13px] font-bold text-ink hover:bg-ground disabled:opacity-40"
+                  >
+                    ถัดไป
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </Panel>
 

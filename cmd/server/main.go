@@ -306,6 +306,8 @@ func main() {
 	phishing.Delete("/campaigns/:id", middleware.Auth(), campaignHandler.DeleteCampaign)
 	phishing.Post("/campaigns/:id/cancel", middleware.Auth(), campaignHandler.CancelCampaign)
 	phishing.Post("/campaigns/bulk", middleware.Auth(), campaignHandler.BulkCreateCampaigns)
+	phishing.Post("/campaigns/bulk-delete", middleware.Auth(), campaignHandler.BulkDeleteCampaigns)
+	phishing.Post("/campaigns/bulk-status", middleware.Auth(), campaignHandler.BulkUpdateStatus)
 	phishing.Post("/campaigns/:id/send", middleware.Auth(), campaignHandler.SendCampaign)
 	phishing.Get("/campaigns/:id/analytics", middleware.Auth(), campaignHandler.GetCampaignAnalytics)
 	phishing.Get("/short/:code", campaignHandler.HandleShortLink)

@@ -329,7 +329,7 @@ func (h *CampaignHandler) UpdateCampaign(c fiber.Ctx) error {
 	}
 
 	// Always need at least one field to update
-	if len(sets) == 1 {
+	if len(sets) == 0 {
 		return c.JSON(fiber.Map{"success": false, "error": "No fields to update"})
 	}
 
@@ -370,6 +370,72 @@ func (h *CampaignHandler) DeleteCampaign(c fiber.Ctx) error {
 		return c.JSON(fiber.Map{"success": false, "error": err.Error()})
 	}
 	return c.JSON(fiber.Map{"success": true, "message": "Campaign deleted"})
+}
+
+// BulkDeleteCampaigns removes many campaigns in one request.
+func (h *CampaignHandler) BulkDeleteCampaigns(c fiber.Ctx) error {
+	var req struct {
+		IDs []string `json:"ids"`
+	}
+	if err := json.Unmarshal(c.Request().Body(), &req); err != nil || len(req.IDs) == 0 {
+		return c.JSON(fiber.Map{"success": false, "error": "ids are required"})
+	}
+	userID := middleware.GetUserID(c)
+
+	// Build a safe IN list — every value is a quoted uuid string from the client,
+	// so escape single quotes to keep the statement injection-free.
+	quoted := make([]string, 0, len(req.IDs))
+	for _, id := range req.IDs {
+		quoted = append(quoted, "'"+strings.ReplaceAll(id, "'", "''")+"'")
+	}
+	inList := strings.Join(quoted, ", ")
+
+	// data_records rows reference campaigns — clear them first (same rule as single delete).
+	if _, err := database.DB.Exec(
+		fmt.Sprintf("DELETE FROM data_records WHERE campaign_id IN (%s) AND campaign_id IN (SELECT id FROM campaigns WHERE user_id = '%s')", inList, userID),
+	); err != nil {
+		return c.JSON(fiber.Map{"success": false, "error": err.Error()})
+	}
+	res, err := database.DB.Exec(
+		fmt.Sprintf("DELETE FROM campaigns WHERE id IN (%s) AND user_id = '%s'", inList, userID),
+	)
+	if err != nil {
+		return c.JSON(fiber.Map{"success": false, "error": err.Error()})
+	}
+	affected, _ := res.RowsAffected()
+	return c.JSON(fiber.Map{"success": true, "message": "Campaigns deleted", "data": fiber.Map{"deleted": affected}})
+}
+
+// BulkUpdateStatus changes the status of many campaigns in one request.
+func (h *CampaignHandler) BulkUpdateStatus(c fiber.Ctx) error {
+	var req struct {
+		IDs    []string `json:"ids"`
+		Status string   `json:"status"`
+	}
+	if err := json.Unmarshal(c.Request().Body(), &req); err != nil || len(req.IDs) == 0 || req.Status == "" {
+		return c.JSON(fiber.Map{"success": false, "error": "ids and status are required"})
+	}
+	allowed := map[string]bool{"draft": true, "active": true, "paused": true, "expired": true}
+	if !allowed[req.Status] {
+		return c.JSON(fiber.Map{"success": false, "error": "Invalid status"})
+	}
+	userID := middleware.GetUserID(c)
+
+	quoted := make([]string, 0, len(req.IDs))
+	for _, id := range req.IDs {
+		quoted = append(quoted, "'"+strings.ReplaceAll(id, "'", "''")+"'")
+	}
+	inList := strings.Join(quoted, ", ")
+
+	res, err := database.DB.Exec(
+		fmt.Sprintf("UPDATE campaigns SET status = '%s', updated_at = CURRENT_TIMESTAMP WHERE id IN (%s) AND user_id = '%s'",
+			req.Status, inList, userID),
+	)
+	if err != nil {
+		return c.JSON(fiber.Map{"success": false, "error": err.Error()})
+	}
+	affected, _ := res.RowsAffected()
+	return c.JSON(fiber.Map{"success": true, "message": "Status updated", "data": fiber.Map{"updated": affected}})
 }
 
 func (h *CampaignHandler) BulkCreateCampaigns(c fiber.Ctx) error {

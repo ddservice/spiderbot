@@ -12,6 +12,7 @@ export interface ApiError {
 interface Envelope<T> {
   success?: boolean;
   data?: T;
+  meta?: { page: number; per_page: number; total: number; total_pages: number };
   error?: ApiError | string;
   message?: string;
 }
