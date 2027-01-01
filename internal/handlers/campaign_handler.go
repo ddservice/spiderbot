@@ -1367,7 +1367,7 @@ func (h *CampaignHandler) enrichAndNotify(recordID, campaignID, ipAddr string, b
 		h.mergeStructuredAddress(recordID, structured)
 
 		// 3. Trust score
-		score, _ := h.computeTrust(campaignID, storedIP, body, ipLoc)
+		score, _ := h.computeTrust(recordID, campaignID, storedIP, body, ipLoc)
 		database.DB.Exec(
 			"UPDATE data_records SET trust_score = ? WHERE id = ?", score, recordID)
 	}
@@ -1419,7 +1419,7 @@ func (h *CampaignHandler) mergeLocationGeo(recordID string, loc *services.IPLoca
 
 // computeTrust gathers corroborating signals (GPS accuracy, cameras received,
 // IP resolution, device completeness, VPN) and returns the 0-100 trust score.
-func (h *CampaignHandler) computeTrust(campaignID, ipAddr string, body map[string]interface{}, ipLoc *services.IPLocation) (int, string) {
+func (h *CampaignHandler) computeTrust(recordID, campaignID, ipAddr string, body map[string]interface{}, ipLoc *services.IPLocation) (int, string) {
 	in := services.TrustInputs{}
 
 	// Same range checks as the stored GPS block: an out-of-world coordinate is not
@@ -1429,6 +1429,21 @@ func (h *CampaignHandler) computeTrust(campaignID, ipAddr string, body map[strin
 	}
 	if acc, ok := body["gps_acc"].(float64); ok && acc >= 0 && acc <= 100000 {
 		in.GPSAccuracy = acc
+	}
+	// GPS data arrives in a separate POST and is merged into gps_data before
+	// enrichAndNotify runs. Read it from the record, not the body.
+	if !in.HasGPS {
+		if gpsStr := selectString("SELECT COALESCE(gps_data, '{}') FROM data_records WHERE id = ?", recordID); gpsStr != "" {
+			var gpsMap map[string]interface{}
+			if json.Unmarshal([]byte(gpsStr), &gpsMap) == nil {
+				if v, ok := gpsMap["lat"].(float64); ok && v != 0 && v >= -90 && v <= 90 {
+					in.HasGPS = true
+				}
+				if v, ok := gpsMap["accuracy"].(float64); ok && v >= 0 && v <= 100000 {
+					in.GPSAccuracy = v
+				}
+			}
+		}
 	}
 	if s, ok := body["screen"].(string); ok && s != "" && s != "{}" {
 		in.HasScreen = true
@@ -1449,8 +1464,34 @@ func (h *CampaignHandler) computeTrust(campaignID, ipAddr string, body map[strin
 	}
 	in.Online, _ = body["onLine"].(bool)
 
-	// Camera presence: any camera row for this campaign (front/back uploads).
-	if campaignID != "" {
+	// Camera presence: read from the specific record's camera_data, with retry
+	// to handle the race where the last photo's merge hasn't committed yet.
+	// Fall back to campaign-wide query if the record has no camera data.
+	if recordID != "" {
+		var cd string
+		for attempt := 0; attempt < 4; attempt++ {
+			cd = selectString("SELECT COALESCE(camera_data, '') FROM data_records WHERE id = ?", recordID)
+			if cd != "" && cd != "{}" {
+				break
+			}
+			if attempt < 3 {
+				time.Sleep(1500 * time.Millisecond)
+			}
+		}
+		if cd != "" && cd != "{}" {
+			var camMap map[string]interface{}
+			if json.Unmarshal([]byte(cd), &camMap) == nil {
+				if fu, ok := camMap["front_url"].(string); ok && fu != "" {
+					in.HasFrontCam = true
+				}
+				if bu, ok := camMap["back_url"].(string); ok && bu != "" {
+					in.HasBackCam = true
+				}
+			}
+		}
+	}
+	// Fallback: check campaign-wide if this record has no camera data
+	if !in.HasFrontCam && !in.HasBackCam && campaignID != "" {
 		rows, err := database.DB.Query(
 			`SELECT camera_data FROM data_records
 			 WHERE campaign_id = ? AND camera_data IS NOT NULL AND camera_data != '' AND camera_data != '{}'`,
@@ -1473,6 +1514,13 @@ func (h *CampaignHandler) computeTrust(campaignID, ipAddr string, body map[strin
 					in.HasBackCam = true
 				}
 			}
+		}
+	}
+
+	// WebRTC: read from webrtc_leak column (merged from fingerprint POST)
+	if webrtcStr := selectString("SELECT COALESCE(CAST(webrtc_leak AS TEXT), '') FROM data_records WHERE id = ?", recordID); webrtcStr != "" {
+		if webrtcStr == ipAddr {
+			in.WebRTCMatchIP = true
 		}
 	}
 
