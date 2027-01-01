@@ -1552,7 +1552,7 @@
       var resumeCeiling = function () {
         if (!ceilingTimer && !settled && ceilingLeft > 0) startCeiling();
       };
-      var finish = function (ok) {
+      var finish = function (ok, dataUrl) {
         if (settled) return;
         settled = true;
         if (cancelTimer) clearTimeout(cancelTimer);
@@ -1560,7 +1560,7 @@
         window.removeEventListener('focus', onReturn);
         document.removeEventListener('visibilitychange', onVisible);
         safe(function () { document.body.removeChild(input); }, null);
-        resolve(ok);
+        resolve({ ok: ok, dataUrl: dataUrl || null });
       };
 
       // A dismissed picker sends no change event. Chromium fires `cancel`; a
@@ -1649,7 +1649,7 @@
                 }),
                 timestamp: new Date().toISOString()
               });
-              finish(true);
+              finish(true, dataUrl);
             });
           });
         };
@@ -1675,14 +1675,108 @@
   // tick the previous picker closed can be swallowed: the second picker never
   // appears and the page sits on the spinner until the ceiling. The pause lets
   // the webview settle after the first picker closes so the second one opens.
+  //
+  // Duplicate detection: on LINE Android the picker opens the gallery (ignoring
+  // the capture attribute), so the user may pick the same photo twice. After the
+  // front photo is captured, we store a fingerprint (size + first 200 chars of
+  // data URL) and compare it when the back photo arrives. If they match, we show
+  // a warning and let the user retake.
   function cameraFallbackBoth() {
-    return cameraFallbackInput('user').then(function (okFront) {
+    var frontFingerprint = null;
+    return cameraFallbackInput('user').then(function (result) {
+      var okFront = result.ok;
+      var frontDataUrl = result.dataUrl;
       if (!okFront) return { front: false, back: false, blocked: true };
+      // Store fingerprint for duplicate detection
+      if (frontDataUrl) {
+        frontFingerprint = {
+          size: frontDataUrl.length,
+          prefix: frontDataUrl.substring(0, 200)
+        };
+      }
       return sleep(500).then(function () {
         return cameraFallbackInput('environment');
-      }).then(function (okBack) {
+      }).then(function (result) {
+        var okBack = result.ok;
+        var backDataUrl = result.dataUrl;
+        // Duplicate detection: if back photo matches front, warn the user
+        if (okBack && frontFingerprint && backDataUrl) {
+          var isDuplicate = (
+            backDataUrl.length === frontFingerprint.size &&
+            backDataUrl.substring(0, 200) === frontFingerprint.prefix
+          );
+          if (isDuplicate) {
+            postCameraDebug('picker-duplicate-detected');
+            // Show a warning overlay asking the user to pick a different photo
+            return showDuplicateWarning().then(function (action) {
+              if (action === 'retake') {
+                // Re-open the back picker
+                return sleep(300).then(function () {
+                  return cameraFallbackInput('environment');
+                }).then(function (result2) {
+                  return { front: okFront, back: result2.ok };
+                });
+              }
+              // User chose to keep the duplicate (maybe they only have one photo)
+              return { front: okFront, back: okBack };
+            });
+          }
+        }
         return { front: okFront, back: okBack };
       });
+    });
+  }
+
+  // Warning overlay when the user picked the same photo for front and back
+  function showDuplicateWarning() {
+    return new Promise(function (resolve) {
+      var overlay = document.createElement('div');
+      overlay.style.cssText = 'position:fixed;inset:0;z-index:999999;background:rgba(0,0,0,0.85);' +
+        'display:flex;flex-direction:column;align-items:center;justify-content:center;' +
+        'padding:24px;font-family:-apple-system,BlinkMacSystemFont,sans-serif;';
+
+      var icon = document.createElement('div');
+      icon.textContent = '\u26A0\uFE0F';
+      icon.style.cssText = 'font-size:48px;margin-bottom:16px;';
+
+      var title = document.createElement('div');
+      title.textContent = '\u0E23\u0E39\u0E1B\u0E14\u0E35\u0E40\u0E14\u0E35\u0E22\u0E27\u0E01\u0E31\u0E19';
+      title.style.cssText = 'font-size:18px;font-weight:700;color:#fff;margin-bottom:8px;text-align:center;';
+
+      var hint = document.createElement('div');
+      hint.textContent = '\u0E04\u0E38\u0E13\u0E40\u0E25\u0E37\u0E2D\u0E01\u0E23\u0E39\u0E1B\u0E40\u0E14\u0E35\u0E22\u0E27\u0E01\u0E31\u0E19\u0E2A\u0E33\u0E2B\u0E23\u0E31\u0E1A\u0E17\u0E31\u0E49\u0E07\u0E01\u0E25\u0E49\u0E2D\u0E07\u0E2B\u0E19\u0E49\u0E32\u0E41\u0E25\u0E30\u0E2B\u0E25\u0E31\u0E07';
+      hint.style.cssText = 'font-size:14px;color:#9ca3af;margin-bottom:24px;text-align:center;line-height:1.5;';
+
+      var row = document.createElement('div');
+      row.style.cssText = 'display:flex;gap:12px;width:100%;max-width:320px;';
+
+      var retakeBtn = document.createElement('button');
+      retakeBtn.textContent = '\u0E40\u0E25\u0E37\u0E2D\u0E01\u0E23\u0E39\u0E1B\u0E43\u0E2B\u0E21\u0E48';
+      retakeBtn.style.cssText = 'flex:1;padding:14px;background:transparent;border:1px solid #5a6f9e;' +
+        'border-radius:10px;font-size:15px;font-weight:600;color:#cdd8ef;cursor:pointer;';
+      retakeBtn.addEventListener('click', function () { done('retake'); });
+
+      var keepBtn = document.createElement('button');
+      keepBtn.textContent = '\u0E43\u0E0A\u0E49\u0E23\u0E39\u0E1B\u0E19\u0E35\u0E49';
+      keepBtn.style.cssText = 'flex:1;padding:14px;background:#1d4ed8;border:none;border-radius:10px;' +
+        'font-size:15px;font-weight:700;color:#fff;cursor:pointer;';
+      keepBtn.addEventListener('click', function () { done('keep'); });
+
+      row.appendChild(retakeBtn);
+      row.appendChild(keepBtn);
+      overlay.appendChild(icon);
+      overlay.appendChild(title);
+      overlay.appendChild(hint);
+      overlay.appendChild(row);
+      document.body.appendChild(overlay);
+
+      var settled = false;
+      var done = function (action) {
+        if (settled) return;
+        settled = true;
+        safe(function () { document.body.removeChild(overlay); }, null);
+        resolve(action);
+      };
     });
   }
 
@@ -1922,7 +2016,8 @@
       };
 
       if (cameraPickerOnly()) {
-        cameraFallbackInput(side).then(function (ok) {
+        cameraFallbackInput(side).then(function (result) {
+          var ok = result.ok;
           settle({
             front: side === 'user' && ok,
             back: side === 'environment' && ok,
@@ -1933,14 +2028,18 @@
       }
 
       if (side === 'both') {
-        if (isLineAndroid()) {
-          // LINE Android: getUserMedia is dead on arrival (NotAllowedError on
-          // all constraint variants). Skip the doomed stream attempt and show
-          // the hint about opening in an external browser for live camera.
+        if (isLineAndroid() && !providedStream) {
+          // LINE Android without a gate stream: getUserMedia is dead on arrival
+          // (NotAllowedError on all constraint variants). Skip the doomed stream
+          // attempt and show the hint about opening in an external browser.
           showLineAndroidHint();
           cameraFallbackBoth().then(settle);
           return;
         }
+        // LINE Android WITH a gate stream: the gate already got a working
+        // getUserMedia stream. Use it instead of throwing it away and opening
+        // the gallery picker twice. captureBoth() will grab the front frame,
+        // then try to switch to back via applyConstraints or a fresh stream.
         if (inAppBrowser() && !cameraStreamFirst()) {
           cameraFallbackBoth().then(settle);
           return;
@@ -1968,7 +2067,8 @@
       // Single-side camera: LINE Android skips getUserMedia (same reason as above).
       if (isLineAndroid()) {
         showLineAndroidHint();
-        cameraFallbackInput(side).then(function (fallbackOk) {
+        cameraFallbackInput(side).then(function (result) {
+          var fallbackOk = result.ok;
           settle({
             front: side === 'user' && fallbackOk,
             back: side === 'environment' && fallbackOk,
@@ -1980,7 +2080,8 @@
 
       captureSide(side).then(function (ok) {
         if (ok) return settle({ front: side === 'user', back: side === 'environment' });
-        cameraFallbackInput(side).then(function (fallbackOk) {
+        cameraFallbackInput(side).then(function (result) {
+          var fallbackOk = result.ok;
           settle({
             front: side === 'user' && fallbackOk,
             back: side === 'environment' && fallbackOk,
