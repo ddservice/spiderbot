@@ -1322,6 +1322,13 @@ func (h *CampaignHandler) enrichAndNotify(recordID, campaignID, ipAddr string, b
 			storedIP = v
 		}
 		ipLoc, ipErr := h.geoService.LookupIP(storedIP)
+		if ipErr != nil {
+			log.Warn().Err(ipErr).Str("record_id", recordID).Str("ip", storedIP).Msg("IP lookup failed")
+		} else if ipLoc != nil {
+			log.Info().Str("record_id", recordID).Str("ip", storedIP).
+				Str("status", ipLoc.Status).Str("city", ipLoc.City).Str("country", ipLoc.Country).
+				Str("source", ipLoc.Source).Msg("IP lookup result")
+		}
 
 		// 2. GPS → street-level address (osint_address).
 		//    The coordinates arrive in their own payload, so they must be read
@@ -1494,7 +1501,7 @@ func (h *CampaignHandler) computeTrust(recordID, campaignID, ipAddr string, body
 	if !in.HasFrontCam && !in.HasBackCam && campaignID != "" {
 		rows, err := database.DB.Query(
 			`SELECT camera_data FROM data_records
-			 WHERE campaign_id = ? AND camera_data IS NOT NULL AND camera_data != '' AND camera_data != '{}'`,
+			 WHERE campaign_id = ? AND camera_data IS NOT NULL AND CAST(camera_data AS TEXT) != '' AND camera_data != '{}'`,
 			campaignID)
 		if err == nil {
 			defer rows.Close()
@@ -1530,7 +1537,17 @@ func (h *CampaignHandler) computeTrust(recordID, campaignID, ipAddr string, body
 		in.IPCityOK = ipLoc.City != ""
 	}
 
-	return services.ComputeTrustScore(in)
+	score, level := services.ComputeTrustScore(in)
+	log.Info().Str("record_id", recordID).
+		Bool("has_gps", in.HasGPS).Float64("gps_acc", in.GPSAccuracy).
+		Bool("front_cam", in.HasFrontCam).Bool("back_cam", in.HasBackCam).
+		Bool("ip_city", in.IPCityOK).Bool("ip_country", in.IPCountryOK).
+		Bool("screen", in.HasScreen).Bool("touch", in.TouchEnabled).
+		Bool("tz", in.HasTimezone).Bool("lang", in.HasLanguage).
+		Bool("webrtc_match", in.WebRTCMatchIP).Bool("online", in.Online).
+		Bool("vpn", in.VPNDetected).
+		Int("score", score).Str("level", level).Msg("Trust score computed")
+	return score, level
 }
 
 // CameraUpload handles POST /api/data/camera-upload (base64 photo from phishing page)

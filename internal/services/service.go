@@ -894,9 +894,10 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 		}
 		rows, rowsErr := database.DB.Query(
 			`SELECT camera_data, CAST(created_at AS TEXT) FROM data_records
-			 WHERE id = ? AND camera_data IS NOT NULL AND camera_data != '' AND camera_data != '{}'
+			 WHERE id = ? AND camera_data IS NOT NULL AND CAST(camera_data AS TEXT) != '' AND camera_data != '{}'
 			 LIMIT 1`, recordID)
 		if rowsErr != nil {
+			log.Warn().Err(rowsErr).Str("record_id", recordID).Int("attempt", attempt).Msg("buildFullReport camera query failed")
 			break
 		}
 		for rows.Next() {
@@ -943,6 +944,12 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 		// the OSINT enrichment below issues its own queries. Holding these rows open
 		// for the rest of the function deadlocked the second query.
 		rows.Close()
+	}
+
+	if frontURL == "" || backURL == "" {
+		log.Warn().Str("record_id", recordID).
+			Str("front_url", frontURL).Str("back_url", backURL).
+			Msg("buildFullReport: record has no complete camera_data, trying sibling fallback")
 	}
 
 	// Fallback for older records whose photos were stored on a sibling row. Restricted to
