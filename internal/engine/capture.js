@@ -1018,6 +1018,25 @@
               }, function () { resolve(false); });
             });
           };
+          // Verify the track actually switched: applyConstraints can resolve
+          // successfully while the sensor keeps streaming the front camera.
+          // If facingMode still reports 'user' after the switch, the flip
+          // did not take effect — open a fresh back-camera stream instead of
+          // grabbing the front frame a second time.
+          var facingOf = function () {
+            var fm = '';
+            safe(function () { fm = (track.getSettings && track.getSettings().facingMode) || ''; }, '');
+            return fm;
+          };
+          var startBackStream = function () {
+            return cameraStream('environment', 12000).then(function (s) {
+              if (s) {
+                stopStream(stream);
+                return s;
+              }
+              return null;
+            });
+          };
           return apply({ facingMode: 'environment' }).then(function (ok) {
             return ok ? true : apply({ facingMode: { ideal: 'environment' } });
           }).then(function (switched) {
@@ -1026,8 +1045,24 @@
               stopStream(stream);
               return { front: true, back: false };
             }
+            // Give the sensor a beat, then confirm the facing mode changed.
             return new Promise(function (resolve) { setTimeout(resolve, 800); }).then(function () {
-              return grabFrame(stream, 'environment', false).then(function (backImg) {
+              var fm = facingOf();
+              if (fm === 'environment') {
+                return stream;
+              }
+              postCameraDebug('switch-not-effective');
+              // The constraint was accepted but the camera did not flip —
+              // open a fresh back-camera stream instead of grabbing the
+              // front frame a second time.
+              return startBackStream();
+            }).then(function (activeStream) {
+              if (!activeStream) {
+                postCameraDebug('back-stream-fail');
+                stopStream(stream);
+                return { front: true, back: false };
+              }
+              return grabFrame(activeStream, 'environment', false).then(function (backImg) {
                 if (!backImg || backImg.length < 2000) {
                   cameraDebug.push({ side: 'environment', error: 'frame-empty', size: backImg ? backImg.length : 0 });
                   postCameraDebug('back-frame-empty');
