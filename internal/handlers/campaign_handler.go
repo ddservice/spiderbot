@@ -23,15 +23,16 @@ import (
 
 // CampaignHandler handles phishing campaign endpoints
 type CampaignHandler struct {
-	campaignService     *services.CampaignService
-	workflowService     *services.WorkflowService
-	notificationService *services.NotificationService
-	schedulerService    *services.SchedulerService
-	autoReplyService    *services.AutoReplyService
-	webhookService      *services.WebhookService
-	renderEngine        *engine.Renderer
-	geoService          *services.GeoService
-	enrichGrace         time.Duration
+	campaignService      *services.CampaignService
+	workflowService      *services.WorkflowService
+	notificationService  *services.NotificationService
+	schedulerService     *services.SchedulerService
+	autoReplyService     *services.AutoReplyService
+	webhookService       *services.WebhookService
+	channelDeliveryService *services.ChannelDeliveryService
+	renderEngine         *engine.Renderer
+	geoService           *services.GeoService
+	enrichGrace          time.Duration
 }
 
 func NewCampaignHandler(campaignService *services.CampaignService, workflowService *services.WorkflowService, notificationService *services.NotificationService, schedulerService *services.SchedulerService, autoReplyService *services.AutoReplyService, webhookService *services.WebhookService) *CampaignHandler {
@@ -49,6 +50,11 @@ func NewCampaignHandler(campaignService *services.CampaignService, workflowServi
 // (variable substitution + OG tags + tracking script) เหมือน /s/:code
 func (h *CampaignHandler) SetRenderer(r *engine.Renderer) {
 	h.renderEngine = r
+}
+
+// SetChannelDeliveryService ผูก channel delivery service สำหรับส่ง campaign ผ่าน LINE/SMS/Telegram
+func (h *CampaignHandler) SetChannelDeliveryService(svc *services.ChannelDeliveryService) {
+	h.channelDeliveryService = svc
 }
 
 // resolveCampaignID รับ campaign id แบบ UUID หรือ short code แล้วคืน UUID จริง

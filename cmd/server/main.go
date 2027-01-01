@@ -206,6 +206,9 @@ func main() {
 	// แสดง template แบบ render penuh เหมือน /s/:code
 	campaignHandler.SetRenderer(renderEngine)
 
+	// ผูก channel delivery service สำหรับส่ง campaign ผ่าน LINE/SMS/Telegram
+	campaignHandler.SetChannelDeliveryService(channelDeliveryService)
+
 	// ========== Geo Enrichment (IP geolocation + GPS reverse geocoding) ==========
 	// ใช้ใน CaptureDataV5: enrich record แล้วส่งรายงานรวมทาง LINE
 	geoService := services.NewGeoService(cfg.GeoIPURL, cfg.NominatimURL)

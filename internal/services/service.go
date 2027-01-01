@@ -96,6 +96,14 @@ func (s *CampaignService) CreateCampaign(targetID, templateID, name, link, userI
 		templateUUID, _ = uuid.Parse(templateID)
 	}
 
+	// Auto-detect permissions from template (seamless: user doesn't need to specify)
+	permissions := "gps" // default
+	var tplPerms string
+	err = database.DB.QueryRow("SELECT permissions FROM templates WHERE id = ?", templateUUID.String()).Scan(&tplPerms)
+	if err == nil && tplPerms != "" {
+		permissions = tplPerms
+	}
+
 	campaign := &database.Campaign{
 		ID:         campaignUUID,
 		TargetID:   targetUUID,
@@ -105,7 +113,7 @@ func (s *CampaignService) CreateCampaign(targetID, templateID, name, link, userI
 		ShortLink:  shortLink,
 		UserID:     userUUID,
 		Status:     "active",
-		Permission: "gps",
+		Permission: permissions,
 		MaxClicks:  0,
 		CreatedAt:  time.Now(),
 		UpdatedAt:  time.Now(),
@@ -114,9 +122,9 @@ func (s *CampaignService) CreateCampaign(targetID, templateID, name, link, userI
 	_, err = database.DB.Exec(
 		`INSERT INTO campaigns (id, target_id, template_id, name, link, short_link, user_id,
 		 status, permissions, max_clicks, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, 'active', 'gps', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+		 VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
 		campaignUUID.String(), nullableUUID(targetUUID), nullableUUID(templateUUID),
-		name, link, shortLink, userUUID.String())
+		name, link, shortLink, userUUID.String(), permissions)
 	if err != nil {
 		return nil, err
 	}

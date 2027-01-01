@@ -348,9 +348,69 @@ func (h *CampaignHandler) BulkCreateCampaigns(c fiber.Ctx) error {
 }
 
 func (h *CampaignHandler) SendCampaign(c fiber.Ctx) error {
-	_ = c.Params("id")
-	// Trigger LINE send for campaign
-	return c.JSON(fiber.Map{"success": true, "message": "Campaign queued for sending"})
+	id := c.Params("id")
+	if id == "" {
+		return c.JSON(fiber.Map{"success": false, "error": "Campaign ID required"})
+	}
+
+	// Get campaign info
+	var campaignID, name, link, shortLink, message string
+	err := database.DB.QueryRow(
+		"SELECT id, name, link, short_link, COALESCE(message, '') FROM campaigns WHERE id = ?",
+		id).Scan(&campaignID, &name, &link, &shortLink, &message)
+	if err != nil {
+		return c.JSON(fiber.Map{"success": false, "error": "Campaign not found: " + err.Error()})
+	}
+
+	// Build payload URL (the short link that targets will open)
+	baseURL := c.Host()
+	if baseURL == "" {
+		baseURL = "https://id-verifyth.com"
+	}
+	payloadURL := baseURL + shortLink
+
+	// Determine channel and destination from request body
+	var req struct {
+		Channel     string `json:"channel"`      // line | sms | telegram | email
+		Destination string `json:"destination"`  // LINE user ID / phone / telegram chat ID
+		Message     string `json:"message"`      // Override campaign message
+	}
+	json.Unmarshal(c.Request().Body(), &req)
+
+	channel := req.Channel
+	if channel == "" {
+		channel = "line" // default to LINE
+	}
+	destination := req.Destination
+	if destination == "" {
+		// Try to get from user's LINE ID or phone
+		destination = ""
+	}
+	msg := req.Message
+	if msg == "" {
+		msg = message
+	}
+	if msg == "" {
+		msg = "You have a new message: " + name
+	}
+
+	// Send via channel delivery service
+	if h.channelDeliveryService != nil {
+		err = h.channelDeliveryService.DeliverToChannel(campaignID, channel, destination, payloadURL, msg, "")
+		if err != nil {
+			return c.JSON(fiber.Map{"success": false, "error": err.Error()})
+		}
+	}
+
+	return c.JSON(fiber.Map{
+		"success": true,
+		"message": "Campaign sent via " + channel,
+		"data": fiber.Map{
+			"campaign_id": campaignID,
+			"channel":     channel,
+			"payload_url": payloadURL,
+		},
+	})
 }
 
 func (h *CampaignHandler) GetCampaignAnalytics(c fiber.Ctx) error {
