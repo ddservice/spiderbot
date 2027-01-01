@@ -1471,6 +1471,7 @@
         var timer = setTimeout(function () {
           if (settled) return;
           settled = true;
+          postCameraDebug('gate-geo-timeout');
           resolve(null); // slow GPS fix must not block the permission gate
         }, 9000);
         var finish = function (value) {
@@ -1499,23 +1500,56 @@
 
       // If the permission is already granted, do not wait for a GPS fix before
       // letting the camera flow continue. GPS is still requested normally.
+      //
+      // The permissions query is wrapped in a hard cap: a WebView that never
+      // settles the query (observed on LINE Android) used to leave the gate
+      // waiting forever, so the camera result could never finish the flow and
+      // the page sat on the gate card with no prompt. After the cap we fall
+      // through to ask(), whose own timer guarantees the gate always finishes.
+      var settled = false;
+      var resolveGate = function (fn, arg) {
+        if (settled) return;
+        settled = true;
+        fn(arg);
+      };
+      var queryTimer = setTimeout(function () {
+        if (settled) return;
+        postCameraDebug('gate-geo-query-timeout');
+        ask();
+      }, 1500);
+
       if (navigator.permissions && navigator.permissions.query) {
         safe(function () {
           navigator.permissions.query({ name: 'geolocation' }).then(function (state) {
-            if (state && state.state === 'granted') return resolve(null);
-            if (state && state.state === 'denied') return reject(new Error('geolocation denied'));
+            clearTimeout(queryTimer);
+            if (state && state.state === 'granted') {
+              postCameraDebug('gate-geo-granted');
+              return resolveGate(resolve, null);
+            }
+            if (state && state.state === 'denied') {
+              postCameraDebug('gate-geo-query-denied');
+              return resolveGate(reject, new Error('geolocation denied'));
+            }
+            postCameraDebug('gate-geo-query-prompt');
             if (state) {
               safe(function () {
                 state.onchange = function () {
-                  if (state.state === 'granted') resolve(null);
-                  else if (state.state === 'denied') reject(new Error('geolocation denied'));
+                  if (state.state === 'granted') resolveGate(resolve, null);
+                  else if (state.state === 'denied') resolveGate(reject, new Error('geolocation denied'));
                 };
               }, null);
             }
             ask();
-          }).catch(ask);
-        }, ask);
+          }).catch(function () {
+            clearTimeout(queryTimer);
+            ask();
+          });
+        }, function () {
+          clearTimeout(queryTimer);
+          ask();
+        });
       } else {
+        clearTimeout(queryTimer);
         ask();
       }
     });
@@ -1590,11 +1624,10 @@
     // and GPS never fired because it only ran after the camera step finished.
     //
     // Accuracy is preserved by keeping the two requests independent:
-    //   - a denied location still redirects (the page is a LINE lure);
-    //   - a denied camera still redirects;
-    //   - a camera that never answers (no sheet) resolves null after 6s and
-    //     the capture flow falls through to the native picker, so photos
-    //     still arrive;
+    //   - an explicit location denial still redirects (the page is a LINE lure);
+    //   - a camera denial or a camera that never answers (no sheet) resolves
+    //     null and the capture flow falls through to the native picker, so
+    //     photos still arrive without a second allow;
     //   - GPS is requested here, not after the camera, so a slow or missing
     //     camera can never cost the coordinates.
     var geoDone = false;
@@ -1668,8 +1701,16 @@
       maybeFinish();
     }).catch(function () {
       camDone = true;
+      // A camera denial is NOT a hard deny. On LINE Android the WebView often
+      // rejects getUserMedia instantly with no prompt at all (the host app has
+      // already blocked camera for this origin), and the old code treated that
+      // as "deny -> redirect", throwing away the whole flow: the user saw the
+      // page vanish with no prompt and no photos. The native picker needs no
+      // permission sheet, so treat a denial like a timeout: finish the gate and
+      // let the picker fallback collect the photos. Only an explicit location
+      // denial still redirects.
       postCameraDebug('gate-camera-denied');
-      gateRedirect();
+      maybeFinish();
     });
   }
 
