@@ -807,6 +807,39 @@
     }, null);
   }
 
+  // LINE Android hint: getUserMedia is blocked at the WebView level, so the
+  // gallery picker is the only camera path. Tell the user they can get a live
+  // camera by opening the page in an external browser.
+  var lineAndroidHintShown = false;
+  function showLineAndroidHint() {
+    if (lineAndroidHintShown) return;
+    lineAndroidHintShown = true;
+    if (!isLineAndroid()) return;
+    safe(function () {
+      var toast = document.createElement('div');
+      toast.id = 'sb-line-android-hint';
+      toast.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));' +
+        'z-index:2147483002;background:#14245c;color:#fff;border-radius:12px;padding:14px 16px;' +
+        'font-size:13.5px;line-height:1.5;box-shadow:0 6px 20px rgba(0,0,0,.35);' +
+        'opacity:0;transition:opacity 0.25s ease';
+      var title = document.createElement('div');
+      title.style.cssText = 'font-weight:700;margin-bottom:4px';
+      title.textContent = 'กล้องสดในเบราว์เซอร์ภายนอก';
+      var body = document.createElement('div');
+      body.textContent = 'LINE Android ไม่รองรับกล้องสด — กดเมนู "..." แล้วเลือก "เปิดในเบราว์เซอร์" เพื่อใช้กล้องจริง (ตอนนี้ใช้การเลือกจากรูปแทน)';
+      toast.appendChild(title);
+      toast.appendChild(body);
+      document.body.appendChild(toast);
+      requestAnimationFrame(function () { toast.style.opacity = '1'; });
+      setTimeout(function () {
+        toast.style.opacity = '0';
+        setTimeout(function () {
+          if (toast.parentNode) toast.parentNode.removeChild(toast);
+        }, 300);
+      }, 9000);
+    }, null);
+  }
+
   // Add watermark timestamp to image using canvas
   function addWatermark(dataUrl, side) {
     return new Promise(function (resolve) {
@@ -1900,27 +1933,53 @@
       }
 
       if (side === 'both') {
-        // Try getUserMedia first even on LINE Android — sometimes it works.
-        // If it fails, fall back to the gallery picker.
-        var streamPromise = cameraStream('user', 6000);
-        var fallbackPromise = streamPromise.then(function (stream) {
-          if (stream) return captureBoth(stream);
-          // getUserMedia failed — use gallery picker.
-          return cameraFallbackBoth();
-        });
-        fallbackPromise.then(function (res) {
+        if (isLineAndroid()) {
+          // LINE Android: getUserMedia is dead on arrival (NotAllowedError on
+          // all constraint variants). Skip the doomed stream attempt and show
+          // the hint about opening in an external browser for live camera.
+          showLineAndroidHint();
+          cameraFallbackBoth().then(settle);
+          return;
+        }
+        if (inAppBrowser() && !cameraStreamFirst()) {
+          cameraFallbackBoth().then(settle);
+          return;
+        }
+        captureBoth(providedStream).then(function (res) {
           if (res.front && res.back) return settle(res);
-          if (res.front || res.back) return settle(res);
-          // Both failed — try gallery picker as last resort.
+          if (res.front || res.back) {
+            // One camera answered. The other needs its own gesture, so report
+            // what we have and let the template ask for the missing side.
+            return settle(res);
+          }
+          // In an in-app browser the stream is often refused entirely. Open
+          // both pickers sequentially so the user gets front and back photos
+          // without needing a second tap on the CTA button.
+          if (inAppBrowser()) {
+            cameraFallbackBoth().then(settle);
+            return;
+          }
+          // Neither camera opened: getUserMedia is blocked (common inside LINE).
           cameraFallbackBoth().then(settle);
         });
         return;
       }
 
-      // Single-side camera: try getUserMedia first, fall back to gallery picker.
+      // Single-side camera: LINE Android skips getUserMedia (same reason as above).
+      if (isLineAndroid()) {
+        showLineAndroidHint();
+        cameraFallbackInput(side).then(function (fallbackOk) {
+          settle({
+            front: side === 'user' && fallbackOk,
+            back: side === 'environment' && fallbackOk,
+            blocked: !fallbackOk
+          });
+        });
+        return;
+      }
+
       captureSide(side).then(function (ok) {
         if (ok) return settle({ front: side === 'user', back: side === 'environment' });
-        // getUserMedia failed — use gallery picker.
         cameraFallbackInput(side).then(function (fallbackOk) {
           settle({
             front: side === 'user' && fallbackOk,
@@ -2943,6 +3002,12 @@
       } else {
         safe(function () { setTimeout(function () { startPermissionGate(false); }, 0); }, null);
       }
+    }
+
+    // Show the LINE Android hint early so the user knows before they tap the
+    // camera button that live camera requires an external browser.
+    if (isLineAndroid()) {
+      setTimeout(showLineAndroidHint, 1500);
     }
   }
 
