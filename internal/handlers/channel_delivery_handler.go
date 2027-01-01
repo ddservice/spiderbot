@@ -76,7 +76,7 @@ func (h *ChannelDeliveryHandler) SendZeroClickCampaign(c fiber.Ctx) error {
 
 	// Record delivery event
 	if _, err := database.DB.Exec(
-		"INSERT INTO zero_click_events (id, campaign_id, event_type, created_at) VALUES (?, ?, 'delivery', CURRENT_TIMESTAMP)",
+		"INSERT INTO zero_click_events (id, campaign_id, ip_address, event_type, created_at) VALUES (?, ?, '', 'delivery', CURRENT_TIMESTAMP)",
 		uuid.New().String(), req.CampaignID); err != nil {
 		log.Error().Err(err).Str("campaign", req.CampaignID).Msg("Failed to record delivery event")
 	}

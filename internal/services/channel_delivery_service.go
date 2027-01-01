@@ -96,7 +96,7 @@ func (s *ChannelDeliveryService) DeliverToChannel(campaignID, channel, destinati
 
 	// Record delivery attempt
 	_, err = database.DB.Exec(
-		"INSERT INTO zero_click_events (id, campaign_id, event_type, created_at) VALUES (?, ?, 'delivery_attempt', CURRENT_TIMESTAMP)",
+		"INSERT INTO zero_click_events (id, campaign_id, ip_address, event_type, created_at) VALUES (?, ?, '', 'delivery_attempt', CURRENT_TIMESTAMP)",
 		uuid.New().String(), utils.NullIfEmpty(campaignID))
 	if err != nil {
 		log.Error().Err(err).Msg("Failed to record channel_delivery")
