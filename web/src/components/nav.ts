@@ -20,49 +20,41 @@ export interface NavGroup {
 }
 
 /**
- * Admin panel. Terminology follows international security-tooling convention
- * (see docs/TERMINOLOGY.md): the English technical term is canonical, the Thai
- * label is the local explanation.
+ * Admin panel — reduced to 9 items in 4 groups.
+ *
+ * Merged pages (still reachable by URL, just not in the menu):
+ *   - Import from Link  → Templates page (button)
+ *   - A/B Testing       → hidden until used
+ *   - Monitor (Hits)    → Analytics page (tab)
+ *   - Media Library     → Zero-Click page (tab)
+ *   - Webhooks          → Settings page (tab)
+ *   - Audit Log         → Settings page (tab)
  */
 export const ADMIN_NAV: NavGroup[] = [
   {
-    group: 'Overview',
-    items: [{ key: 'dashboard', to: '/admin/dashboard', label: 'Dashboard', icon: Icon.Dashboard }],
+    group: 'ภาพรวม',
+    items: [{ key: 'dashboard', to: '/admin/dashboard', label: 'แดชบอร์ด', icon: Icon.Dashboard }],
   },
   {
-    group: 'Operations',
+    group: 'การทำงาน',
     items: [
-      { key: 'campaigns', to: '/admin/campaigns', label: 'Campaigns', icon: Icon.Campaigns, badge: 'campaigns' },
-      { key: 'templates', to: '/admin/templates', label: 'Templates', icon: Icon.Templates },
-      { key: 'template-import', to: '/admin/templates/import', label: 'Import from Link', icon: Icon.Media },
-      { key: 'abtest', to: '/admin/ab-test', label: 'A/B Testing', icon: Icon.ABTest },
+      { key: 'campaigns', to: '/admin/campaigns', label: 'แคมเปญ', icon: Icon.Campaigns, badge: 'campaigns' },
+      { key: 'templates', to: '/admin/templates', label: 'เทมเพลต', icon: Icon.Templates },
       { key: 'zeroclick', to: '/admin/zero-click', label: 'Zero-Click', icon: Icon.ZeroClick },
     ],
   },
   {
-    group: 'Tracking',
+    group: 'ติดตามผล',
     items: [
-      { key: 'devices', to: '/admin/devices', label: 'Device Tracking', icon: Icon.Devices },
-      { key: 'hits', to: '/admin/hits', label: 'Monitor', icon: Icon.Analytics },
+      { key: 'devices', to: '/admin/devices', label: 'อุปกรณ์', icon: Icon.Devices },
+      { key: 'analytics', to: '/admin/analytics', label: 'วิเคราะห์', icon: Icon.Analytics },
     ],
   },
   {
-    group: 'Data',
+    group: 'ระบบ',
     items: [
-      { key: 'analytics', to: '/admin/analytics', label: 'Analytics', icon: Icon.Analytics },
-      { key: 'media', to: '/admin/media', label: 'Media Library', icon: Icon.Media },
-    ],
-  },
-  {
-    group: 'Integrations',
-    items: [{ key: 'webhooks', to: '/admin/webhooks', label: 'Webhooks', icon: Icon.Webhooks }],
-  },
-  {
-    group: 'Administration',
-    items: [
-      { key: 'users', to: '/admin/users', label: 'Users', icon: Icon.Users },
-      { key: 'audit', to: '/admin/audit', label: 'Audit Log', icon: Icon.Audit },
-      { key: 'settings', to: '/admin/settings', label: 'Settings', icon: Icon.Settings },
+      { key: 'users', to: '/admin/users', label: 'ผู้ใช้', icon: Icon.Users },
+      { key: 'settings', to: '/admin/settings', label: 'ตั้งค่า', icon: Icon.Settings },
     ],
   },
 ];
@@ -84,7 +76,7 @@ export const MEMBER_NAV: NavGroup[] = [
 ];
 
 /** Mobile tab bar: the five most used destinations per tree. */
-export const ADMIN_TABS = ['dashboard', 'campaigns', 'zeroclick', 'devices', 'menu'];
+export const ADMIN_TABS = ['dashboard', 'campaigns', 'templates', 'analytics', 'menu'];
 export const MEMBER_TABS = ['home', 'campaigns', 'new', 'account'];
 
 export function flattenNav(groups: NavGroup[]): NavItem[] {

@@ -45,13 +45,21 @@ export function TemplatesPage() {
       subtitle="หน้าเว็บที่เหยื่อเห็นเมื่อเปิดลิงก์ แก้ไขและจัดการเวอร์ชัน"
       campaignCount={undefined}
       actions={
-        <Link
-          to="/admin/templates/new"
-          className="inline-flex items-center gap-2 rounded-control bg-action px-4 py-2.5 text-sm font-bold text-white hover:bg-action-hover hover:no-underline"
-        >
-          <Icon.Plus size={18} />
-          สร้างเทมเพลต
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link
+            to="/admin/templates/import"
+            className="rounded-control border border-line bg-card px-4 py-2.5 text-sm font-bold text-ink hover:bg-ground hover:no-underline"
+          >
+            นำเข้าจากลิงก์
+          </Link>
+          <Link
+            to="/admin/templates/new"
+            className="inline-flex items-center gap-2 rounded-control bg-action px-4 py-2.5 text-sm font-bold text-white hover:bg-action-hover hover:no-underline"
+          >
+            <Icon.Plus size={18} />
+            สร้างเทมเพลต
+          </Link>
+        </div>
       }
     >
       <div className="mb-4 flex flex-wrap items-center gap-2">

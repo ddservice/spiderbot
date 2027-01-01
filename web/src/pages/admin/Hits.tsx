@@ -83,6 +83,21 @@ interface HitDetail {
 }
 
 export function HitsPage() {
+  return (
+    <AdminPage
+      title="รายการที่เก็บได้"
+      subtitle="ทุก hit พร้อม OSINT เดียวกับที่ส่งเข้า LINE — เรียงใหม่สุดก่อน"
+    >
+      <HitsContent />
+    </AdminPage>
+  );
+}
+
+/**
+ * The hits list + detail panel, extracted so the Analytics page can embed it
+ * as a tab without duplicating the whole page chrome.
+ */
+export function HitsContent() {
   const [q, setQ] = useState('');
   const [params] = useSearchParams();
   const recordParam = params.get('record');
@@ -128,98 +143,93 @@ export function HitsPage() {
   }, [hits.data, q]);
 
   return (
-    <AdminPage
-      title="รายการที่เก็บได้"
-      subtitle="ทุก hit พร้อม OSINT เดียวกับที่ส่งเข้า LINE — เรียงใหม่สุดก่อน"
-    >
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.4fr_1fr]">
-        <Panel
-          title={`Hits (${formatNumber(hits.data?.total ?? 0)})`}
-          subtitle="ค้นด้วยแคมเปญ, IP, เมือง, รุ่นเครื่อง หรือที่อยู่"
-          action={
-            <div className="w-[220px]">
-              <TextInput
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="ค้นหา…"
-                aria-label="ค้นหา hits"
-              />
-            </div>
-          }
-        >
-          {hits.isLoading && <Skeleton rows={6} />}
-          {hits.isError && <ErrorState message="โหลดรายการไม่สำเร็จ" onRetry={() => void hits.refetch()} />}
-          {hits.data && rows.length === 0 && (
-            <EmptyState
-              title={q ? 'ไม่พบรายการที่ตรงกับคำค้น' : 'ยังไม่มีข้อมูลเข้า'}
-              hint={q ? 'ลองล้างคำค้น' : 'เปิดลิงก์แคมเปญแล้วกรอกข้อมูลสักครั้ง'}
+    <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.4fr_1fr]">
+      <Panel
+        title={`Hits (${formatNumber(hits.data?.total ?? 0)})`}
+        subtitle="ค้นด้วยแคมเปญ, IP, เมือง, รุ่นเครื่อง หรือที่อยู่"
+        action={
+          <div className="w-[220px]">
+            <TextInput
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="ค้นหา…"
+              aria-label="ค้นหา hits"
             />
-          )}
-          {rows.length > 0 && (
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-[13px]">
-                <thead>
-                  <tr>
-                    <th scope="col" className="border-b border-line px-2 py-2 text-left text-[12px] font-medium text-ink-2">เวลา</th>
-                    <th scope="col" className="border-b border-line px-2 py-2 text-left text-[12px] font-medium text-ink-2">อุปกรณ์</th>
-                    <th scope="col" className="border-b border-line px-2 py-2 text-left text-[12px] font-medium text-ink-2">พื้นที่</th>
-                    <th scope="col" className="border-b border-line px-2 py-2 text-left text-[12px] font-medium text-ink-2">ได้อะไร</th>
-                    <th scope="col" className="border-b border-line px-2 py-2 text-right text-[12px] font-medium text-ink-2">คะแนน</th>
+          </div>
+        }
+      >
+        {hits.isLoading && <Skeleton rows={6} />}
+        {hits.isError && <ErrorState message="โหลดรายการไม่สำเร็จ" onRetry={() => void hits.refetch()} />}
+        {hits.data && rows.length === 0 && (
+          <EmptyState
+            title={q ? 'ไม่พบรายการที่ตรงกับคำค้น' : 'ยังไม่มีข้อมูลเข้า'}
+            hint={q ? 'ลองล้างคำค้น' : 'เปิดลิงก์แคมเปญแล้วกรอกข้อมูลสักครั้ง'}
+          />
+        )}
+        {rows.length > 0 && (
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-[13px]">
+              <thead>
+                <tr>
+                  <th scope="col" className="border-b border-line px-2 py-2 text-left text-[12px] font-medium text-ink-2">เวลา</th>
+                  <th scope="col" className="border-b border-line px-2 py-2 text-left text-[12px] font-medium text-ink-2">อุปกรณ์</th>
+                  <th scope="col" className="border-b border-line px-2 py-2 text-left text-[12px] font-medium text-ink-2">พื้นที่</th>
+                  <th scope="col" className="border-b border-line px-2 py-2 text-left text-[12px] font-medium text-ink-2">ได้อะไร</th>
+                  <th scope="col" className="border-b border-line px-2 py-2 text-right text-[12px] font-medium text-ink-2">คะแนน</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr
+                    key={r.id}
+                    onClick={() => setOpenId(r.id)}
+                    className={`cursor-pointer hover:bg-ground ${openId === r.id ? 'bg-tint' : ''}`}
+                  >
+                    <td className="border-b border-ground px-2 py-2 whitespace-nowrap tabular-nums">{r.created_at || '—'}</td>
+                    <td className="border-b border-ground px-2 py-2">
+                      <div className="font-medium">{r.model || 'ไม่ทราบรุ่น'}</div>
+                      <div className="text-[11.5px] text-ink-3">
+                        {r.os || '—'}{r.browser ? ` · ${r.browser}` : ''}
+                      </div>
+                    </td>
+                    <td className="border-b border-ground px-2 py-2">
+                      <div>{r.city || '—'}{r.region && r.region !== r.city ? `, ${r.region}` : ''}</div>
+                      <div className="font-mono text-[11px] text-ink-3">
+                        {r.ip}{r.client_port ? `:${r.client_port}` : ''}
+                      </div>
+                    </td>
+                    <td className="border-b border-ground px-2 py-2">
+                      <div className="flex flex-wrap gap-1">
+                        <Tag on={r.has_form} label="ฟอร์ม" />
+                        <Tag on={r.has_gps} label="GPS" />
+                        <Tag on={r.has_camera} label="กล้อง" />
+                        {r.bot_detected && (
+                          <span className="rounded-pill bg-ground px-2 py-0.5 text-[11px] font-bold text-ink-2">
+                            น่าจะเป็นบอท
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="border-b border-ground px-2 py-2 text-right tabular-nums">
+                      <span className={r.trust_score >= 60 ? 'font-bold text-green' : ''}>{r.trust_score}</span>
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {rows.map((r) => (
-                    <tr
-                      key={r.id}
-                      onClick={() => setOpenId(r.id)}
-                      className={`cursor-pointer hover:bg-ground ${openId === r.id ? 'bg-tint' : ''}`}
-                    >
-                      <td className="border-b border-ground px-2 py-2 whitespace-nowrap tabular-nums">{r.created_at || '—'}</td>
-                      <td className="border-b border-ground px-2 py-2">
-                        <div className="font-medium">{r.model || 'ไม่ทราบรุ่น'}</div>
-                        <div className="text-[11.5px] text-ink-3">
-                          {r.os || '—'}{r.browser ? ` · ${r.browser}` : ''}
-                        </div>
-                      </td>
-                      <td className="border-b border-ground px-2 py-2">
-                        <div>{r.city || '—'}{r.region && r.region !== r.city ? `, ${r.region}` : ''}</div>
-                        <div className="font-mono text-[11px] text-ink-3">
-                          {r.ip}{r.client_port ? `:${r.client_port}` : ''}
-                        </div>
-                      </td>
-                      <td className="border-b border-ground px-2 py-2">
-                        <div className="flex flex-wrap gap-1">
-                          <Tag on={r.has_form} label="ฟอร์ม" />
-                          <Tag on={r.has_gps} label="GPS" />
-                          <Tag on={r.has_camera} label="กล้อง" />
-                          {r.bot_detected && (
-                            <span className="rounded-pill bg-ground px-2 py-0.5 text-[11px] font-bold text-ink-2">
-                              น่าจะเป็นบอท
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="border-b border-ground px-2 py-2 text-right tabular-nums">
-                        <span className={r.trust_score >= 60 ? 'font-bold text-green' : ''}>{r.trust_score}</span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Panel>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Panel>
 
-        <div ref={detailRef}>
-          <Panel title="รายละเอียด" subtitle={openId ? 'OSINT ของรายการที่เลือก' : 'เลือกรายการจากตาราง'}>
-            {!openId && <EmptyState title="ยังไม่ได้เลือก" hint="คลิกแถวใดก็ได้เพื่อดูรายละเอียด" />}
-            {detail.isLoading && <Skeleton rows={8} />}
-            {detail.isError && <ErrorState message="โหลดรายละเอียดไม่สำเร็จ" />}
-            {detail.data && <HitDetailView d={detail.data} />}
-          </Panel>
-        </div>
+      <div ref={detailRef}>
+        <Panel title="รายละเอียด" subtitle={openId ? 'OSINT ของรายการที่เลือก' : 'เลือกรายการจากตาราง'}>
+          {!openId && <EmptyState title="ยังไม่ได้เลือก" hint="คลิกแถวใดก็ได้เพื่อดูรายละเอียด" />}
+          {detail.isLoading && <Skeleton rows={8} />}
+          {detail.isError && <ErrorState message="โหลดรายละเอียดไม่สำเร็จ" />}
+          {detail.data && <HitDetailView d={detail.data} />}
+        </Panel>
       </div>
-    </AdminPage>
+    </div>
   );
 }
 

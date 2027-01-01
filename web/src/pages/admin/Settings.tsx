@@ -4,6 +4,7 @@ import { AdminPage } from '../../components/Page';
 import { EmptyState, ErrorState, Panel, Skeleton } from '../../components/ui';
 import { Field, FormError, FormSuccess, Select, TextInput } from '../../components/forms';
 import { api, type LineHealth } from '../../lib/api';
+import { WebhooksContent, AuditContent } from './Webhooks';
 
 interface SettingsResponse {
   port?: string | number;
@@ -21,6 +22,7 @@ interface SettingsResponse {
  */
 export function SettingsPage() {
   const qc = useQueryClient();
+  const [tab, setTab] = useState<'settings' | 'webhooks' | 'audit'>('settings');
   const [notice, setNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
   const [port, setPort] = useState('8080');
@@ -75,7 +77,45 @@ export function SettingsPage() {
   const lineConfigured = health.data?.line_configured;
 
   return (
-    <AdminPage title="ตั้งค่า" subtitle="การเชื่อมต่อ LINE เซิร์ฟเวอร์ และฐานข้อมูล">
+    <AdminPage title="ตั้งค่า" subtitle="การเชื่อมต่อ LINE เซิร์ฟเวอร์ ฐานข้อมูล Webhooks และบันทึกกิจกรรม">
+      <div className="mb-5 flex gap-2" role="tablist" aria-label="การตั้งค่า">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'settings'}
+          onClick={() => setTab('settings')}
+          className={`cursor-pointer rounded-control border px-4 py-2 text-[13px] font-bold ${
+            tab === 'settings' ? 'border-action bg-tint text-action' : 'border-line bg-card text-ink hover:bg-ground'
+          }`}
+        >
+          ตั้งค่า
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'webhooks'}
+          onClick={() => setTab('webhooks')}
+          className={`cursor-pointer rounded-control border px-4 py-2 text-[13px] font-bold ${
+            tab === 'webhooks' ? 'border-action bg-tint text-action' : 'border-line bg-card text-ink hover:bg-ground'
+          }`}
+        >
+          Webhooks
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'audit'}
+          onClick={() => setTab('audit')}
+          className={`cursor-pointer rounded-control border px-4 py-2 text-[13px] font-bold ${
+            tab === 'audit' ? 'border-action bg-tint text-action' : 'border-line bg-card text-ink hover:bg-ground'
+          }`}
+        >
+          บันทึกกิจกรรม
+        </button>
+      </div>
+
+      {tab === 'settings' && (
+        <>
       {notice && (notice.kind === 'ok' ? <FormSuccess message={notice.text} /> : <FormError message={notice.text} />)}
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
@@ -175,6 +215,11 @@ export function SettingsPage() {
       {settings.data && Object.keys(settings.data).length === 0 && (
         <Panel className="mt-5"><EmptyState title="ยังไม่มีการตั้งค่าที่บันทึกไว้" hint="ค่าเริ่มต้นมาจาก environment variables" /></Panel>
       )}
+        </>
+      )}
+
+      {tab === 'webhooks' && <WebhooksContent />}
+      {tab === 'audit' && <AuditContent />}
     </AdminPage>
   );
 }

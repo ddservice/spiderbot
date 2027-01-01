@@ -36,6 +36,18 @@ const CATEGORY_LABELS: Record<string, string> = {
 
 /** Media library: upload, filter by category, copy URL, delete. */
 export function MediaPage() {
+  return (
+    <AdminPage title="คลังภาพ" subtitle="ภาพสำหรับแคมเปญ Zero-Click">
+      <MediaContent />
+    </AdminPage>
+  );
+}
+
+/**
+ * The photo library, extracted so the Zero-Click page can embed it as a tab
+ * without duplicating the whole page chrome.
+ */
+export function MediaContent() {
   const qc = useQueryClient();
   const [filter, setFilter] = useState('');
   const [toast, setToast] = useState<string | null>(null);
@@ -108,7 +120,7 @@ export function MediaPage() {
   };
 
   return (
-    <AdminPage title="คลังภาพ" subtitle={`ภาพสำหรับแคมเปญ Zero-Click (${all.length} รูป)`}>
+    <>
       <Panel className="mb-5">
         <h2 className="m-0 mb-3 text-base font-bold">อัปโหลดภาพ</h2>
         <form
@@ -253,6 +265,6 @@ export function MediaPage() {
           {toast}
         </div>
       )}
-    </AdminPage>
+    </>
   );
 }

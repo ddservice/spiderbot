@@ -6,6 +6,7 @@ import { Icon } from '../../components/Icons';
 import { EmptyState, ErrorState, Panel, Skeleton, formatDate, formatNumber } from '../../components/ui';
 import { Field, Modal, Select, TextInput } from '../../components/forms';
 import { api, type Campaign } from '../../lib/api';
+import { MediaContent } from './Media';
 
 /**
  * Zero-click delivery.
@@ -139,6 +140,7 @@ function appLink(channel: ChannelKey, text: string, phone: string): string {
 export function ZeroClickPage() {
   const qc = useQueryClient();
 
+  const [tab, setTab] = useState<'compose' | 'media'>('compose');
   const [channel, setChannel] = useState<ChannelKey>('line');
   const [name, setName] = useState('');
   const [targetId, setTargetId] = useState('');
@@ -234,6 +236,35 @@ export function ZeroClickPage() {
       title="Zero-Click"
       subtitle="ส่งภาพหรือลิงก์ผ่าน LINE, SMS, Telegram แล้ววัดผลด้วย pixel และคลิก"
     >
+      <div className="mb-5 flex gap-2" role="tablist" aria-label="Zero-Click">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'compose'}
+          onClick={() => setTab('compose')}
+          className={`cursor-pointer rounded-control border px-4 py-2 text-[13px] font-bold ${
+            tab === 'compose' ? 'border-action bg-tint text-action' : 'border-line bg-card text-ink hover:bg-ground'
+          }`}
+        >
+          สร้าง
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'media'}
+          onClick={() => setTab('media')}
+          className={`cursor-pointer rounded-control border px-4 py-2 text-[13px] font-bold ${
+            tab === 'media' ? 'border-action bg-tint text-action' : 'border-line bg-card text-ink hover:bg-ground'
+          }`}
+        >
+          คลังภาพ
+        </button>
+      </div>
+
+      {tab === 'media' && <MediaContent />}
+
+      {tab === 'compose' && (
+        <>
       {!made && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.1fr_1fr]">
           {/* left: compose */}
@@ -325,8 +356,16 @@ export function ZeroClickPage() {
               {photos.data && photos.data.length === 0 && (
                 <EmptyState
                   title="คลังภาพว่าง"
-                  hint="อัปโหลดภาพที่เมนู คลังภาพ ก่อนส่ง"
-                  action={<a href="/app/admin/media" className="font-bold text-action">ไปที่คลังภาพ</a>}
+                  hint="อัปโหลดภาพที่แท็บ คลังภาพ ก่อนส่ง"
+                  action={
+                    <button
+                      type="button"
+                      onClick={() => setTab('media')}
+                      className="cursor-pointer border-none bg-transparent p-0 font-bold text-action"
+                    >
+                      ไปที่คลังภาพ
+                    </button>
+                  }
                 />
               )}
               {photos.data && photos.data.length > 0 && (
@@ -568,8 +607,8 @@ export function ZeroClickPage() {
                     <div key={v.id} className="rounded-control border border-line p-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="font-medium">{deviceLabel(v.device_info)}</div>
-                        <a href={`/admin/hits?record=${encodeURIComponent(v.id)}`} className="text-[12px] font-bold text-action">
-                          เปิดใน Monitor
+                        <a href={`/admin/analytics?record=${encodeURIComponent(v.id)}`} className="text-[12px] font-bold text-action">
+                          เปิดในรายการ
                         </a>
                       </div>
                       <div className="mt-1 text-[11.5px] text-ink-2">
@@ -588,6 +627,8 @@ export function ZeroClickPage() {
           </div>
         )}
       </Modal>
+        </>
+      )}
     </AdminPage>
   );
 }

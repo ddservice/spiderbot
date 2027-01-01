@@ -18,6 +18,21 @@ interface Webhook {
 
 /** Outbound webhooks: create, toggle, test and delete. */
 export function WebhooksPage() {
+  return (
+    <AdminPage
+      title="Webhooks"
+      subtitle="ส่งเหตุการณ์ออกระบบภายนอกเมื่อเกิด hit, ภาพจากกล้อง หรือ GPS"
+    >
+      <WebhooksContent />
+    </AdminPage>
+  );
+}
+
+/**
+ * The webhook list + create modal, extracted so the Settings page can embed it
+ * as a tab without duplicating the whole page chrome.
+ */
+export function WebhooksContent() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
@@ -71,10 +86,8 @@ export function WebhooksPage() {
   const list = webhooks.data ?? [];
 
   return (
-    <AdminPage
-      title="Webhooks"
-      subtitle="ส่งเหตุการณ์ออกระบบภายนอกเมื่อเกิด hit, ภาพจากกล้อง หรือ GPS"
-      actions={
+    <>
+      <div className="mb-5 flex justify-end">
         <button
           type="button"
           onClick={() => setOpen(true)}
@@ -83,8 +96,8 @@ export function WebhooksPage() {
           <Icon.Plus size={18} />
           สร้าง Webhook
         </button>
-      }
-    >
+      </div>
+
       {notice && (
         <div role="status" className="mb-5 rounded-control bg-tint px-3.5 py-2.5 text-[13.5px] text-action">
           {notice}
@@ -184,7 +197,7 @@ export function WebhooksPage() {
           </ModalActions>
         </form>
       </Modal>
-    </AdminPage>
+    </>
   );
 }
 
@@ -201,6 +214,18 @@ interface AuditRow {
 }
 
 export function AuditPage() {
+  return (
+    <AdminPage title="บันทึกกิจกรรม" subtitle="ทุกคำขอที่เปลี่ยนข้อมูล พร้อมผู้ใช้ IP และผลลัพธ์">
+      <AuditContent />
+    </AdminPage>
+  );
+}
+
+/**
+ * The audit table, extracted so the Settings page can embed it as a tab
+ * without duplicating the whole page chrome.
+ */
+export function AuditContent() {
   const [query, setQuery] = useState('');
   const [action, setAction] = useState('');
 
@@ -221,7 +246,7 @@ export function AuditPage() {
   });
 
   return (
-    <AdminPage title="บันทึกกิจกรรม" subtitle="ทุกคำขอที่เปลี่ยนข้อมูล พร้อมผู้ใช้ IP และผลลัพธ์">
+    <>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <input
           value={query}
@@ -280,6 +305,6 @@ export function AuditPage() {
           </div>
         )}
       </Panel>
-    </AdminPage>
+    </>
   );
 }

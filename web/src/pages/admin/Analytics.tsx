@@ -1,7 +1,10 @@
+import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { AdminPage } from '../../components/Page';
 import { EmptyState, ErrorState, Panel, Skeleton, StatusPill, formatNumber } from '../../components/ui';
 import { api, type Campaign } from '../../lib/api';
+import { HitsContent } from './Hits';
 
 interface GeoRow { city?: string; region?: string; country?: string; count: number }
 interface DeviceRow { browser?: string; os?: string; count: number }
@@ -12,6 +15,9 @@ interface TimelineRow { date: string; count: number }
  * page: each block reports its own state.
  */
 export function AnalyticsPage() {
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<'overview' | 'hits'>(params.get('record') ? 'hits' : 'overview');
+
   const overview = useQuery({
     queryKey: ['analytics', 'campaigns'],
     queryFn: () =>
@@ -65,6 +71,33 @@ export function AnalyticsPage() {
         </>
       }
     >
+      <div className="mb-5 flex gap-2" role="tablist" aria-label="มุมมองข้อมูล">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'overview'}
+          onClick={() => setTab('overview')}
+          className={`cursor-pointer rounded-control border px-4 py-2 text-[13px] font-bold ${
+            tab === 'overview' ? 'border-action bg-tint text-action' : 'border-line bg-card text-ink hover:bg-ground'
+          }`}
+        >
+          ภาพรวม
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'hits'}
+          onClick={() => setTab('hits')}
+          className={`cursor-pointer rounded-control border px-4 py-2 text-[13px] font-bold ${
+            tab === 'hits' ? 'border-action bg-tint text-action' : 'border-line bg-card text-ink hover:bg-ground'
+          }`}
+        >
+          รายการ
+        </button>
+      </div>
+
+      {tab === 'overview' && (
+        <>
       <section aria-label="ตัวเลขรวม" className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
         <Metric label="แคมเปญ" note="ทั้งหมดในระบบ" q={overview} pick={(d) => formatNumber(d.total_campaigns)} />
         <Metric label="คลิก" note="การเปิดลิงก์" q={overview} pick={(d) => formatNumber(d.total_clicks)} />
@@ -180,6 +213,10 @@ export function AnalyticsPage() {
           )}
         </Panel>
       </div>
+        </>
+      )}
+
+      {tab === 'hits' && <HitsContent />}
     </AdminPage>
   );
 }

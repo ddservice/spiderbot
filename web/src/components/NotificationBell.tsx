@@ -114,7 +114,7 @@ export function NotificationBell() {
     if (rec.kind?.startsWith('zero_click') && rec.campaign_id) {
       navigate(`/admin/zero-click?audit=${encodeURIComponent(rec.campaign_id)}`);
     } else {
-      navigate(`/admin/hits?record=${encodeURIComponent(rec.id)}`);
+      navigate(`/admin/analytics?record=${encodeURIComponent(rec.id)}`);
     }
   };
 
