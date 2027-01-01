@@ -111,8 +111,13 @@ export interface Campaign {
   status: string;
   click_count: number;
   created_at?: string;
+  updated_at?: string;
   template_id?: string;
   target_id?: string;
+  link?: string;
+  permissions?: string;
+  message?: string;
+  expires_at?: string;
 }
 
 export interface Target {

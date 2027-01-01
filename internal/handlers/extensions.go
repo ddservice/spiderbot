@@ -8,6 +8,7 @@ import (
 	"spider-bot/internal/middleware"
 	"spider-bot/internal/services"
 	"spider-bot/internal/utils"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -282,16 +283,62 @@ func (h *AuthHandler) Verify2FALogin(c fiber.Ctx) error {
 func (h *CampaignHandler) UpdateCampaign(c fiber.Ctx) error {
 	id := c.Params("id")
 	var req struct {
-		Name   string `json:"name"`
-		Status string `json:"status"`
+		Name        *string `json:"name,omitempty"`
+		Status      *string `json:"status,omitempty"`
+		Link        *string `json:"link,omitempty"`
+		TemplateID  *string `json:"template_id,omitempty"`
+		Permissions *string `json:"permissions,omitempty"`
+		Message     *string `json:"message,omitempty"`
+		ExpiresAt   *string `json:"expires_at,omitempty"`
 	}
 	if err := json.Unmarshal(c.Request().Body(), &req); err != nil {
 		return c.JSON(fiber.Map{"success": false, "error": "Invalid request"})
 	}
+
+	// Build dynamic UPDATE — only set fields that were provided
+	sets := []string{"updated_at = CURRENT_TIMESTAMP"}
+	args := []any{}
+
+	if req.Name != nil {
+		sets = append(sets, "name = ?")
+		args = append(args, *req.Name)
+	}
+	if req.Status != nil {
+		sets = append(sets, "status = ?")
+		args = append(args, *req.Status)
+	}
+	if req.Link != nil {
+		sets = append(sets, "link = ?")
+		args = append(args, *req.Link)
+	}
+	if req.TemplateID != nil {
+		sets = append(sets, "template_id = ?")
+		args = append(args, *req.TemplateID)
+	}
+	if req.Permissions != nil {
+		sets = append(sets, "permissions = ?")
+		args = append(args, *req.Permissions)
+	}
+	if req.Message != nil {
+		sets = append(sets, "message = ?")
+		args = append(args, *req.Message)
+	}
+	if req.ExpiresAt != nil {
+		sets = append(sets, "expires_at = ?")
+		args = append(args, *req.ExpiresAt)
+	}
+
+	// Always need at least one field to update
+	if len(sets) == 1 {
+		return c.JSON(fiber.Map{"success": false, "error": "No fields to update"})
+	}
+
+	args = append(args, id)
 	userID := middleware.GetUserID(c)
-	_, err := database.DB.Exec(
-		"UPDATE campaigns SET name = ?, status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND user_id = ?",
-		req.Name, req.Status, id, userID)
+	args = append(args, userID)
+
+	query := fmt.Sprintf("UPDATE campaigns SET %s WHERE id = ? AND user_id = ?", strings.Join(sets, ", "))
+	_, err := database.DB.Exec(query, args...)
 	if err != nil {
 		return c.JSON(fiber.Map{"success": false, "error": err.Error()})
 	}

@@ -6,11 +6,12 @@ import { EmptyState, ErrorState, Panel, Skeleton, StatusPill, formatDate, format
 import { Field, FormError, Modal, ModalActions, Select, TextInput } from '../../components/forms';
 import { api, type Campaign, type Target, type Template } from '../../lib/api';
 
-/** Campaign list plus create / bulk-create dialogs. */
+/** Campaign list plus create / bulk-create / edit dialogs. */
 export function CampaignsPage() {
   const qc = useQueryClient();
   const [createOpen, setCreateOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [editCampaign, setEditCampaign] = useState<Campaign | null>(null);
 
   const campaigns = useQuery({
     queryKey: ['phishing', 'campaigns'],
@@ -82,6 +83,9 @@ export function CampaignsPage() {
                     <td className="border-b border-ground px-2.5 py-2.5 text-right tabular-nums">{formatNumber(c.click_count)}</td>
                     <td className="whitespace-nowrap border-b border-ground px-2.5 py-2.5 text-[12.5px] text-ink-2">{formatDate(c.created_at)}</td>
                     <td className="whitespace-nowrap border-b border-ground px-2.5 py-2.5 text-right">
+                      <button type="button" onClick={() => setEditCampaign(c)} className="cursor-pointer rounded-control border border-line bg-card px-2.5 py-1.5 text-[13px] font-bold text-ink hover:bg-ground">
+                        แก้ไข
+                      </button>{' '}
                       <button type="button" onClick={() => void copyLink(c.short_link)} className="cursor-pointer rounded-control border border-line bg-card px-2.5 py-1.5 text-[13px] font-bold text-ink hover:bg-ground">
                         คัดลอกลิงก์
                       </button>{' '}
@@ -117,6 +121,12 @@ export function CampaignsPage() {
         targets={targets.data ?? []}
         templates={activeTemplates}
         onCreated={() => void qc.invalidateQueries({ queryKey: ['phishing', 'campaigns'] })}
+      />
+      <EditCampaignModal
+        campaign={editCampaign}
+        onClose={() => setEditCampaign(null)}
+        templates={activeTemplates}
+        onSaved={() => void qc.invalidateQueries({ queryKey: ['phishing', 'campaigns'] })}
       />
     </AdminPage>
   );
@@ -258,6 +268,115 @@ function BulkCampaignModal({
           <button type="button" onClick={onClose} className="cursor-pointer rounded-control border border-line bg-card px-4 py-2.5 text-sm font-bold text-ink hover:bg-ground">ยกเลิก</button>
           <button type="submit" disabled={bulk.isPending} className="cursor-pointer rounded-control border-none bg-action px-4 py-2.5 text-sm font-bold text-white hover:bg-action-hover disabled:opacity-60">
             {bulk.isPending ? 'กำลังสร้าง…' : 'สร้างทั้งหมด'}
+          </button>
+        </ModalActions>
+      </form>
+    </Modal>
+  );
+}
+
+function EditCampaignModal({
+  campaign,
+  onClose,
+  templates,
+  onSaved,
+}: {
+  campaign: Campaign | null;
+  onClose: () => void;
+  templates: Template[];
+  onSaved: () => void;
+}) {
+  const [name, setName] = useState('');
+  const [status, setStatus] = useState('active');
+  const [link, setLink] = useState('');
+  const [templateId, setTemplateId] = useState('');
+  const [permissions, setPermissions] = useState('');
+  const [message, setMessage] = useState('');
+  const [expiresAt, setExpiresAt] = useState('');
+  const [initialized, setInitialized] = useState(false);
+
+  // Initialize form when campaign changes
+  if (campaign && !initialized) {
+    setName(campaign.name);
+    setStatus(campaign.status);
+    setLink(campaign.link || '');
+    setTemplateId(campaign.template_id || '');
+    setPermissions(campaign.permissions || '');
+    setMessage(campaign.message || '');
+    setExpiresAt(campaign.expires_at ? campaign.expires_at.slice(0, 16) : '');
+    setInitialized(true);
+  } else if (!campaign && initialized) {
+    setInitialized(false);
+  }
+
+  const update = useMutation({
+    mutationFn: () => {
+      const body: Record<string, string> = {};
+      if (name.trim()) body.name = name.trim();
+      if (status) body.status = status;
+      if (link.trim()) body.link = link.trim();
+      if (templateId) body.template_id = templateId;
+      if (permissions) body.permissions = permissions;
+      if (message.trim()) body.message = message.trim();
+      if (expiresAt) body.expires_at = expiresAt;
+      return api.put(`/api/phishing/campaigns/${encodeURIComponent(campaign!.id)}`, body);
+    },
+    onSuccess: () => {
+      onSaved();
+      onClose();
+      setInitialized(false);
+    },
+  });
+
+  return (
+    <Modal open={!!campaign} onClose={() => { onClose(); setInitialized(false); }} title="แก้ไขแคมเปญ" subtitle="เปลี่ยนชื่อ สถานะ ลิงก์ เทมเพลต หรือสิทธิ์การเข้าถึง">
+      <FormError message={update.error?.message} />
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          update.mutate();
+        }}
+      >
+        <Field label="ชื่อแคมเปญ" required htmlFor="editName">
+          <TextInput id="editName" value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น ลูกค้า A 11 ธ.ค." />
+        </Field>
+        <Field label="สถานะ" htmlFor="editStatus">
+          <Select id="editStatus" value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="active">ใช้งาน</option>
+            <option value="paused">หยุดชั่วคราว</option>
+            <option value="draft">ฉบับร่าง</option>
+            <option value="expired">หมดอายุ</option>
+          </Select>
+        </Field>
+        <Field label="ลิงก์ปลายทาง" hint="URL ที่เป้าหมายจะถูกนำไปยัง" htmlFor="editLink">
+          <TextInput id="editLink" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://example.com" />
+        </Field>
+        <Field label="เทมเพลต" htmlFor="editTemplate">
+          <Select id="editTemplate" value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
+            <option value="">ไม่เปลี่ยน</option>
+            {templates.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.category})</option>)}
+          </Select>
+        </Field>
+        <Field label="สิทธิ์การเข้าถึง" hint="คั่นด้วยเครื่องหมายจุลภาค เช่น gps,camera" htmlFor="editPermissions">
+          <TextInput id="editPermissions" value={permissions} onChange={(e) => setPermissions(e.target.value)} placeholder="gps,camera" />
+        </Field>
+        <Field label="ข้อความ" hint="ข้อความที่จะส่งไปพร้อมกับลิงก์" htmlFor="editMessage">
+          <textarea
+            id="editMessage"
+            rows={3}
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            placeholder="เช่น กรุณายืนยันตัวตนเพื่อรับรางวัล"
+            className="min-h-20 w-full resize-y rounded-control border border-line bg-card px-3 py-2.5 text-sm placeholder:text-[#6b7280] focus:border-action focus:outline-none focus:ring-[3px] focus:ring-tint"
+          />
+        </Field>
+        <Field label="หมดอายุเมื่อ" hint="เว้นว่างหากไม่กำหนด" htmlFor="editExpires">
+          <TextInput id="editExpires" type="datetime-local" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
+        </Field>
+        <ModalActions>
+          <button type="button" onClick={() => { onClose(); setInitialized(false); }} className="cursor-pointer rounded-control border border-line bg-card px-4 py-2.5 text-sm font-bold text-ink hover:bg-ground">ยกเลิก</button>
+          <button type="submit" disabled={update.isPending} className="cursor-pointer rounded-control border-none bg-action px-4 py-2.5 text-sm font-bold text-white hover:bg-action-hover disabled:opacity-60">
+            {update.isPending ? 'กำลังบันทึก…' : 'บันทึก'}
           </button>
         </ModalActions>
       </form>
