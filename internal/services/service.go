@@ -1967,7 +1967,8 @@ func (s *TemplateService) GetTemplateBySlug(slug string) (*database.Template, er
 	var statusStr, versionStr string
 	var createdAtStr, updatedAtStr string
 	var subCat, desc, headTags, ogTitle, ogDesc, ogImg, redirectURL, previewURL *string
-	var permissionsStr, templateTypeStr, userIdStr string
+	var permissionsStr, templateTypeStr string
+	var userIdStr *string
 
 	err := database.DB.QueryRow(
 		"SELECT id, name, slug, category, subcategory, description, html_body, "+
@@ -2004,7 +2005,9 @@ func (s *TemplateService) GetTemplateBySlug(slug string) (*database.Template, er
 	template.PreviewURL = previewURL
 	template.Status = statusStr
 	template.Version, _ = strconv.Atoi(versionStr)
-	template.UserID, _ = uuid.Parse(userIdStr)
+	if userIdStr != nil {
+		template.UserID, _ = uuid.Parse(*userIdStr)
+	}
 
 	if t, e := time.Parse(time.RFC3339, createdAtStr); e == nil {
 		template.CreatedAt = t
