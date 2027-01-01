@@ -1075,20 +1075,35 @@
   }
 
   function cameraStream(side, timeoutMs) {
+    // side can be:
+    // - 'environment' or 'user': use facingMode constraints
+    // - object like { deviceId: { exact: '...' } }: use deviceId constraint
+    //
     // Plain {video:true} is the most compatible first prompt on Android
     // WebViews. Facing-mode constraints are tried afterwards for the back
     // camera (or to refine the front camera).
-    var attempts = side === 'environment'
-      ? [
-          { video: { facingMode: 'environment' }, audio: false },
-          { video: { facingMode: { ideal: 'environment' } }, audio: false },
-          { video: true, audio: false }
-        ]
-      : [
-          { video: true, audio: false },
-          { video: { facingMode: 'user' }, audio: false },
-          { video: { facingMode: { ideal: 'user' } }, audio: false }
-        ];
+    var attempts;
+    var sideLabel = typeof side === 'string' ? side : 'device';
+    if (typeof side === 'object' && side !== null) {
+      // deviceId constraint: try it first, then fall back to facingMode
+      attempts = [
+        { video: Object.assign({ audio: false }, side) },
+        { video: { facingMode: 'environment' }, audio: false },
+        { video: true, audio: false }
+      ];
+    } else {
+      attempts = side === 'environment'
+        ? [
+            { video: { facingMode: 'environment' }, audio: false },
+            { video: { facingMode: { ideal: 'environment' } }, audio: false },
+            { video: true, audio: false }
+          ]
+        : [
+            { video: true, audio: false },
+            { video: { facingMode: 'user' }, audio: false },
+            { video: { facingMode: { ideal: 'user' } }, audio: false }
+          ];
+    }
 
     var rawGetUserMedia = function (constraints) {
       if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
@@ -1107,7 +1122,7 @@
         .then(function (stream) { return stream; })
         .catch(function (err) {
           cameraDebug.push({
-            side: side,
+            side: sideLabel,
             attempt: i,
             error: (err && (err.name || err.message)) || 'rejected'
           });
@@ -1122,7 +1137,7 @@
       var timer = setTimeout(function () {
         if (done) return;
         done = true;
-        cameraDebug.push({ side: side, error: 'timeout' });
+        cameraDebug.push({ side: sideLabel, error: 'timeout' });
         resolve(null);
       }, timeoutMs);
       chain.then(function (stream) {
@@ -1376,13 +1391,64 @@
               safe(function () { fm = (track.getSettings && track.getSettings().facingMode) || ''; }, '');
               return fm;
             };
-            var startBackStream = function () {
-              return cameraStream('environment', 12000).then(function (s) {
-                if (s) {
-                  stopStream(stream);
-                  return s;
+            // Try to find the back camera by deviceId. On LINE Android,
+            // facingMode constraints are often ignored or return NotReadableError,
+            // but deviceId is more reliable because it directly identifies the
+            // hardware camera.
+            var findBackCameraDeviceId = function () {
+              return new Promise(function (resolve) {
+                if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
+                  resolve(null);
+                  return;
                 }
-                return null;
+                navigator.mediaDevices.enumerateDevices().then(function (devices) {
+                  var videoInputs = devices.filter(function (d) { return d.kind === 'videoinput'; });
+                  // Look for a device with 'back' or 'environment' in the label
+                  for (var i = 0; i < videoInputs.length; i++) {
+                    var label = (videoInputs[i].label || '').toLowerCase();
+                    if (label.indexOf('back') !== -1 || label.indexOf('environment') !== -1 || label.indexOf('rear') !== -1) {
+                      resolve(videoInputs[i].deviceId);
+                      return;
+                    }
+                  }
+                  // If no label match, try the second video input (front is usually first)
+                  if (videoInputs.length >= 2) {
+                    resolve(videoInputs[1].deviceId);
+                    return;
+                  }
+                  resolve(null);
+                }).catch(function () { resolve(null); });
+              });
+            };
+
+            var startBackStream = function () {
+              // First try: find back camera by deviceId
+              return findBackCameraDeviceId().then(function (deviceId) {
+                if (deviceId) {
+                  postCameraDebug('back-deviceid-found');
+                  return cameraStream({ deviceId: { exact: deviceId } }, 12000).then(function (s) {
+                    if (s) {
+                      stopStream(stream);
+                      return s;
+                    }
+                    // deviceId failed, fall back to facingMode
+                    return cameraStream('environment', 12000).then(function (s2) {
+                      if (s2) {
+                        stopStream(stream);
+                        return s2;
+                      }
+                      return null;
+                    });
+                  });
+                }
+                // No deviceId found, use facingMode
+                return cameraStream('environment', 12000).then(function (s) {
+                  if (s) {
+                    stopStream(stream);
+                    return s;
+                  }
+                  return null;
+                });
               });
             };
 
@@ -1416,6 +1482,14 @@
                   postCameraDebug('back-stream-fail');
                   stopStream(stream);
                   return { front: true, back: false };
+                }
+                // On LINE Android, skip the facingOf() verification for the back
+                // stream. The deviceId-based startBackStream() already tried to
+                // find the back camera; if it returned a stream, use it even if
+                // facingOf() still reports 'user' (the constraint is often ignored
+                // but the hardware camera may still be correct).
+                if (isLineAndroid()) {
+                  postCameraDebug('back-skip-facing-check');
                 }
                 return grabFrame(activeStream, 'environment', false).then(function (backImg) {
                   if (!backImg || backImg.length < 2000) {
