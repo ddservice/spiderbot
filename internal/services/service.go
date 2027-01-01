@@ -772,6 +772,14 @@ func (s *NotificationService) SendFullCampaignReport(campaignID, recordID string
 		return
 	}
 
+	// Diagnostic: print exactly which record and which photo URLs the report
+	// resolved, so a wrong/stale image can be traced without guessing.
+	log.Info().Str("campaign", campaignID).Str("record_id", recordID).
+		Bool("has_gps", report.hasGPS).
+		Str("front_url", report.frontURL).Int("front_bytes", report.frontBytes).
+		Str("back_url", report.backURL).Int("back_bytes", report.backBytes).
+		Msg("Full report resolved")
+
 	messages := []map[string]interface{}{
 		{"type": "text", "text": report.text},
 	}
@@ -875,11 +883,22 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 	var frontURL, backURL, frontSize, backSize, cameraTime string
 	var frontBytes, backBytes int
 	var frontEXIF, backEXIF map[string]interface{}
-	rows, rowsErr := database.DB.Query(
-		`SELECT camera_data, CAST(created_at AS TEXT) FROM data_records
-		 WHERE id = ? AND camera_data IS NOT NULL AND camera_data != '' AND camera_data != '{}'
-		 LIMIT 1`, recordID)
-	if rowsErr == nil {
+
+	// The camera uploads and the collection_complete payload race: the final payload can
+	// reach the server a moment before the last photo's camera_data merge commits, so the
+	// record reads as photo-less and the report falls back to a sibling's images. Re-read a
+	// few times before giving up on this record's own photos.
+	for attempt := 0; attempt < 4 && (frontURL == "" || backURL == ""); attempt++ {
+		if attempt > 0 {
+			time.Sleep(1500 * time.Millisecond)
+		}
+		rows, rowsErr := database.DB.Query(
+			`SELECT camera_data, CAST(created_at AS TEXT) FROM data_records
+			 WHERE id = ? AND camera_data IS NOT NULL AND camera_data != '' AND camera_data != '{}'
+			 LIMIT 1`, recordID)
+		if rowsErr != nil {
+			break
+		}
 		for rows.Next() {
 			var cd, ct string
 			if rows.Scan(&cd, &ct) != nil {
