@@ -156,6 +156,7 @@ func (s *ChannelDeliveryService) sendToLINE(userID, payloadURL, message, imageUR
 		if !strings.HasPrefix(absImageURL, "http") && s.cfg.BaseURL != "" {
 			absImageURL = s.cfg.BaseURL + imageURL
 		}
+		log.Info().Str("user_id", userID).Str("image_url", absImageURL).Msg("Sending LINE image message")
 		messages = append(messages, map[string]interface{}{
 			"type":      "image",
 			"originalContentUrl": absImageURL,
