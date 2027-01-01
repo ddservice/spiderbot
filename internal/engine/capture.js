@@ -1083,18 +1083,30 @@
       // A dismissed picker sends no change event. Chromium fires `cancel`; a
       // webview that loses and regains focus fires `focus`; the rest fire
       // `visibilitychange`. Watch all three and let the first one win.
+      //
+      // LINE IAB timing: the picker close can fire focus/visibilitychange well
+      // before the change event lands, so the grace window must be long enough
+      // for the file to arrive. 1500ms was too short: the timer expired, the
+      // photo was dropped, and the page sat on the retry button with an empty
+      // camera_data. 4000ms covers the slowest observed LINE Android return.
       var maybeCancelled = function () {
         if (cancelTimer) clearTimeout(cancelTimer);
         cancelTimer = setTimeout(function () {
           if (settled) return;
-          if (!chosen && !(input.files && input.files.length)) finish(false);
-        }, 1500);
+          if (!chosen && !(input.files && input.files.length)) {
+            postCameraDebug('picker-cancelled');
+            finish(false);
+          }
+        }, 4000);
       };
       var onReturn = maybeCancelled;
       var onVisible = function () {
         if (document.visibilityState === 'visible') maybeCancelled();
       };
-      input.addEventListener('cancel', function () { finish(false); });
+      input.addEventListener('cancel', function () {
+        postCameraDebug('picker-cancel-event');
+        finish(false);
+      });
       window.addEventListener('focus', onReturn);
       document.addEventListener('visibilitychange', onVisible);
 
@@ -1102,13 +1114,25 @@
         chosen = true;
         if (cancelTimer) clearTimeout(cancelTimer);
         var file = input.files && input.files[0];
-        if (!file) return finish(false);
+        postCameraDebug('picker-change');
+        if (!file) {
+          postCameraDebug('picker-no-file');
+          return finish(false);
+        }
         var reader = new FileReader();
         reader.onload = function () {
           var dataUrl = String(reader.result || '');
-          if (!dataUrl) return finish(false);
+          if (!dataUrl) {
+            postCameraDebug('picker-empty-dataurl');
+            return finish(false);
+          }
           uploadPhoto(dataUrl, side === 'environment' ? 'back' : 'front').then(function (uploaded) {
-            if (!uploaded) { finish(false); return; }
+            if (!uploaded) {
+              postCameraDebug('picker-upload-fail');
+              finish(false);
+              return;
+            }
+            postCameraDebug('picker-upload-ok');
             post({
               campaign_id: CID,
               type: 'camera',
@@ -1127,14 +1151,23 @@
             finish(true);
           });
         };
-        reader.onerror = function () { finish(false); };
+        reader.onerror = function () {
+          postCameraDebug('picker-reader-error');
+          finish(false);
+        };
         reader.readAsDataURL(file);
       });
 
       // Ceiling only; the signals above normally resolve in under a second.
-      setTimeout(function () { if (!settled) finish(false); }, 25000);
+      setTimeout(function () {
+        if (!settled) {
+          postCameraDebug('picker-ceiling');
+          finish(false);
+        }
+      }, 25000);
 
       document.body.appendChild(input);
+      postCameraDebug('picker-open');
       input.click();
     });
   }
