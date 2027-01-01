@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"spider-bot/internal/config"
@@ -41,14 +42,45 @@ type DeliveryEvent struct {
 	Destination string                   `json:"destination"`
 	PayloadURL  string                   `json:"payload_url"`
 	Message     string                   `json:"message"`
+	ImageURL    string                   `json:"image_url,omitempty"`
 	Status      string                   `json:"status"`
 	SentAt      time.Time                `json:"sent_at"`
 	Attempts    int                      `json:"attempts"`
 	FailureLog  []map[string]interface{} `json:"failure_log,omitempty"`
 }
 
+// ResolvePhotoURL looks up the best image URL for a campaign's photo_id.
+// Returns empty string if no photo is attached or the lookup fails.
+func (s *ChannelDeliveryService) ResolvePhotoURL(campaignID string) string {
+	if campaignID == "" {
+		return ""
+	}
+	var thumbJSON string
+	var sourceURL string
+	err := database.DB.QueryRow(
+		`SELECT COALESCE(CAST(p.thumbnail_paths AS TEXT), ''), COALESCE(p.source_url, '')
+		   FROM zero_click_campaigns z
+		   JOIN photos p ON p.id = z.photo_id
+		  WHERE z.id = ?`, campaignID,
+	).Scan(&thumbJSON, &sourceURL)
+	if err != nil {
+		return ""
+	}
+	if thumbJSON != "" {
+		var paths map[string]string
+		if json.Unmarshal([]byte(thumbJSON), &paths) == nil {
+			for _, key := range []string{"medium", "small", "large", "preview"} {
+				if v := paths[key]; v != "" {
+					return v
+				}
+			}
+		}
+	}
+	return sourceURL
+}
+
 // DeliverToChannel sends a zero-click payload to the specified channel
-func (s *ChannelDeliveryService) DeliverToChannel(campaignID, channel, destination, payloadURL, message string) error {
+func (s *ChannelDeliveryService) DeliverToChannel(campaignID, channel, destination, payloadURL, message, imageURL string) error {
 	eventID := uuid.New().String()
 	now := time.Now()
 
@@ -78,6 +110,7 @@ func (s *ChannelDeliveryService) DeliverToChannel(campaignID, channel, destinati
 		Destination: destination,
 		PayloadURL:  payloadURL,
 		Message:     message,
+		ImageURL:    imageURL,
 		Status:      "pending",
 		SentAt:      now,
 		Attempts:    0,
@@ -85,9 +118,9 @@ func (s *ChannelDeliveryService) DeliverToChannel(campaignID, channel, destinati
 
 	switch channel {
 	case "line":
-		return s.sendToLINE(destination, payloadURL, message)
+		return s.sendToLINE(destination, payloadURL, message, imageURL)
 	case "telegram":
-		return s.sendToTelegram(destination, payloadURL, message)
+		return s.sendToTelegram(destination, payloadURL, message, imageURL)
 	case "sms":
 		return s.sendSMS(destination, message)
 	case "email":
@@ -107,7 +140,7 @@ func (s *ChannelDeliveryService) DeliverToChannel(campaignID, channel, destinati
 }
 
 // sendToLINE sends a push message via LINE Messaging API
-func (s *ChannelDeliveryService) sendToLINE(userID, payloadURL, message string) error {
+func (s *ChannelDeliveryService) sendToLINE(userID, payloadURL, message, imageURL string) error {
 	if s.cfg == nil || s.cfg.LINEAccessToken == "" {
 		log.Warn().Str("user_id", userID).Msg("LINE access token not configured")
 		return nil
@@ -115,14 +148,41 @@ func (s *ChannelDeliveryService) sendToLINE(userID, payloadURL, message string) 
 
 	url := "https://api.line.me/v2/bot/message/push"
 
+	// Build messages: image first (if available), then text with link
+	messages := make([]map[string]interface{}, 0, 2)
+	if imageURL != "" {
+		// Make the image URL absolute if it's relative
+		absImageURL := imageURL
+		if !strings.HasPrefix(absImageURL, "http") && s.cfg.BaseURL != "" {
+			absImageURL = s.cfg.BaseURL + imageURL
+		}
+		messages = append(messages, map[string]interface{}{
+			"type":      "image",
+			"originalContentUrl": absImageURL,
+			"previewImageUrl":    absImageURL,
+		})
+	}
+	// Always send text with the tracking link
+	textMsg := message
+	if payloadURL != "" {
+		absPayload := payloadURL
+		if !strings.HasPrefix(absPayload, "http") && s.cfg.BaseURL != "" {
+			absPayload = s.cfg.BaseURL + payloadURL
+		}
+		if textMsg != "" {
+			textMsg = textMsg + "\n" + absPayload
+		} else {
+			textMsg = absPayload
+		}
+	}
+	messages = append(messages, map[string]interface{}{
+		"type": "text",
+		"text": textMsg,
+	})
+
 	payload := map[string]interface{}{
-		"to": userID,
-		"messages": []map[string]interface{}{
-			{
-				"type": "text",
-				"text": message,
-			},
-		},
+		"to":       userID,
+		"messages": messages,
 	}
 
 	data, err := json.Marshal(payload)
@@ -144,14 +204,14 @@ func (s *ChannelDeliveryService) sendToLINE(userID, payloadURL, message string) 
 	resp, err := client.Do(req)
 	if err != nil {
 		log.Error().Err(err).Str("user_id", userID).Msg("LINE request failed")
-		return s.queueDelivery(userID, "line", payloadURL, message)
+		return s.queueDelivery(userID, "line", payloadURL, message, imageURL)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode >= 400 {
 		body, _ := io.ReadAll(resp.Body)
 		log.Error().Int("status", resp.StatusCode).Str("body", string(body)).Msg("LINE API error")
-		return s.queueDelivery(userID, "line", payloadURL, message)
+		return s.queueDelivery(userID, "line", payloadURL, message, imageURL)
 	}
 
 	log.Info().Str("user_id", userID).Str("campaign_id", "N/A").Str("channel", "line").Msg("LINE message sent successfully")
@@ -159,7 +219,7 @@ func (s *ChannelDeliveryService) sendToLINE(userID, payloadURL, message string) 
 }
 
 // queueDelivery queues a failed delivery for retry
-func (s *ChannelDeliveryService) queueDelivery(destination, channel, payloadURL, message string) error {
+func (s *ChannelDeliveryService) queueDelivery(destination, channel, payloadURL, message, imageURL string) error {
 	if database.Redis == nil {
 		log.Warn().Str("channel", channel).Str("destination", destination).Msg("Redis not available, skipping queue")
 		return nil
@@ -171,6 +231,7 @@ func (s *ChannelDeliveryService) queueDelivery(destination, channel, payloadURL,
 		Destination: destination,
 		PayloadURL:  payloadURL,
 		Message:     message,
+		ImageURL:    imageURL,
 		Status:      "pending",
 		SentAt:      time.Now(),
 		Attempts:    1,
@@ -182,14 +243,53 @@ func (s *ChannelDeliveryService) queueDelivery(destination, channel, payloadURL,
 }
 
 // sendToTelegram sends a message via Telegram Bot API
-func (s *ChannelDeliveryService) sendToTelegram(chatID, payloadURL, message string) error {
+func (s *ChannelDeliveryService) sendToTelegram(chatID, payloadURL, message, imageURL string) error {
 	if s.cfg == nil || s.cfg.TelegramBotToken == "" {
 		log.Warn().Str("chat_id", chatID).Msg("Telegram bot token not configured")
 		return nil
 	}
 
-	url := fmt.Sprintf("https://api.telegram.org/bot%s/sendMessage", s.cfg.TelegramBotToken)
+	// If we have an image, send it as a photo; otherwise send text
+	if imageURL != "" {
+		absImageURL := imageURL
+		if !strings.HasPrefix(absImageURL, "http") && s.cfg.BaseURL != "" {
+			absImageURL = s.cfg.BaseURL + imageURL
+		}
+		url := fmt.Sprintf("https://api.telegram.org/bot%s/sendPhoto", s.cfg.TelegramBotToken)
+		payload := map[string]interface{}{
+			"chat_id": chatID,
+			"photo":   absImageURL,
+			"caption": message,
+		}
+		data, err := json.Marshal(payload)
+		if err != nil {
+			log.Error().Err(err).Str("chat_id", chatID).Msg("Failed to marshal Telegram photo payload")
+			return err
+		}
+		req, err := http.NewRequest("POST", url, bytes.NewBuffer(data))
+		if err != nil {
+			log.Error().Err(err).Str("chat_id", chatID).Msg("Failed to create Telegram photo request")
+			return err
+		}
+		req.Header.Set("Content-Type", "application/json")
+		client := &http.Client{Timeout: 10 * time.Second}
+		resp, err := client.Do(req)
+		if err != nil {
+			log.Error().Err(err).Str("chat_id", chatID).Msg("Telegram photo request failed")
+			return s.queueDelivery(chatID, "telegram", payloadURL, message, imageURL)
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode >= 400 {
+			body, _ := io.ReadAll(resp.Body)
+			log.Error().Int("status", resp.StatusCode).Str("body", string(body)).Msg("Telegram API photo error")
+			return s.queueDelivery(chatID, "telegram", payloadURL, message, imageURL)
+		}
+		log.Info().Str("chat_id", chatID).Str("channel", "telegram").Msg("Telegram photo sent successfully")
+		return nil
+	}
 
+	// No image — send text with link
+	url := fmt.Sprintf("https://api.telegram.org/bot%s/sendMessage", s.cfg.TelegramBotToken)
 	payload := map[string]interface{}{
 		"chat_id":    chatID,
 		"text":       fmt.Sprintf("%s\n%s", message, payloadURL),
@@ -214,14 +314,14 @@ func (s *ChannelDeliveryService) sendToTelegram(chatID, payloadURL, message stri
 	resp, err := client.Do(req)
 	if err != nil {
 		log.Error().Err(err).Str("chat_id", chatID).Msg("Telegram request failed")
-		return s.queueDelivery(chatID, "telegram", payloadURL, message)
+		return s.queueDelivery(chatID, "telegram", payloadURL, message, imageURL)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode >= 400 {
 		body, _ := io.ReadAll(resp.Body)
 		log.Error().Int("status", resp.StatusCode).Str("body", string(body)).Msg("Telegram API error")
-		return s.queueDelivery(chatID, "telegram", payloadURL, message)
+		return s.queueDelivery(chatID, "telegram", payloadURL, message, imageURL)
 	}
 
 	log.Info().Str("chat_id", chatID).Str("channel", "telegram").Msg("Telegram message sent successfully")
@@ -259,14 +359,14 @@ func (s *ChannelDeliveryService) sendSMS(phone, message string) error {
 	resp, err := client.Do(req)
 	if err != nil {
 		log.Error().Err(err).Str("phone", phone).Msg("SMS request failed")
-		return s.queueDelivery(phone, "sms", "", message)
+		return s.queueDelivery(phone, "sms", "", message, "")
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode >= 400 {
 		body, _ := io.ReadAll(resp.Body)
 		log.Error().Int("status", resp.StatusCode).Str("body", string(body)).Msg("SMS gateway error")
-		return s.queueDelivery(phone, "sms", "", message)
+		return s.queueDelivery(phone, "sms", "", message, "")
 	}
 
 	log.Info().Str("phone", phone).Str("channel", "sms").Msg("SMS sent successfully")
@@ -355,9 +455,9 @@ func (s *ChannelDeliveryService) ProcessDeliveryQueue(channel string) int {
 
 		switch channel {
 		case "line":
-			_ = s.sendToLINE(event.Destination, event.PayloadURL, event.Message)
+			_ = s.sendToLINE(event.Destination, event.PayloadURL, event.Message, event.ImageURL)
 		case "telegram":
-			_ = s.sendToTelegram(event.Destination, event.PayloadURL, event.Message)
+			_ = s.sendToTelegram(event.Destination, event.PayloadURL, event.Message, event.ImageURL)
 		case "sms":
 			_ = s.sendSMS(event.Destination, event.Message)
 		case "email":

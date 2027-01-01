@@ -62,12 +62,15 @@ func (h *ChannelDeliveryHandler) SendZeroClickCampaign(c fiber.Ctx) error {
 		return c.JSON(fiber.Map{"success": false, "error": "Campaign is not active"})
 	}
 
-	// Generate tracking URL
-	trackID := uuid.New().String()
-	payloadURL := "/zero-click/track/pixel/" + trackID
+	// Use the campaign ID as the tracking URL — TrackPixel expects a real campaign ID
+	// so pixel_count increments on the correct row.
+	payloadURL := "/zero-click/track/pixel/" + campaign.ID.String()
+
+	// Resolve the photo URL for image delivery (LINE/Telegram)
+	imageURL := h.deliveryService.ResolvePhotoURL(req.CampaignID)
 
 	// Send via channel
-	if err := h.deliveryService.DeliverToChannel(req.CampaignID, req.Channel, req.Destination, payloadURL, req.Message); err != nil {
+	if err := h.deliveryService.DeliverToChannel(req.CampaignID, req.Channel, req.Destination, payloadURL, req.Message, imageURL); err != nil {
 		return c.JSON(fiber.Map{"success": false, "error": "Failed to deliver: " + err.Error()})
 	}
 
