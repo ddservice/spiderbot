@@ -370,6 +370,46 @@ const zcCollector = `
              downlink: c.downlink || null, rtt: c.rtt || null, saveData: !!c.saveData };
   }
 
+  // Automation signals: a preview fetch from a crawler and a recipient opening
+  // the page must not look identical in the record.
+  function bot(){
+    var out = {};
+    out.webdriver = navigator.webdriver === true;
+    out.chrome_runtime = !!(window.chrome && window.chrome.runtime);
+    out.headless = /HeadlessChrome|headless|phantomjs|selenium|puppeteer/i.test(navigator.userAgent || '');
+    out.plugins_empty = (navigator.plugins || []).length === 0;
+    return out;
+  }
+
+  // Display and rendering capabilities readable without a prompt.
+  function env(){
+    var mm = function(q){ try { return window.matchMedia(q).matches; } catch(e){ return null; } };
+    return {
+      color_gamut: mm('(color-gamut: rec2020)') ? 'rec2020' : mm('(color-gamut: p3)') ? 'p3' : 'srgb',
+      forced_colors: mm('(forced-colors: active)'),
+      reduced_motion: mm('(prefers-reduced-motion: reduce)'),
+      color_scheme: mm('(prefers-color-scheme: dark)') ? 'dark' : 'light',
+      local_storage: (function(){ try { localStorage.setItem('__z','1'); localStorage.removeItem('__z'); return true; } catch(e){ return false; } })(),
+      indexeddb: !!window.indexedDB,
+      service_worker: !!(navigator.serviceWorker && navigator.serviceWorker.controller)
+    };
+  }
+
+  // Optional APIs: presence separates device classes without reading anything private.
+  function caps(){
+    return {
+      bluetooth: !!(navigator.bluetooth),
+      usb: !!(navigator.usb),
+      gamepads: (function(){ try { var p = navigator.getGamepads ? navigator.getGamepads() : []; var n=0; for (var i=0;i<p.length;i++) if (p[i]) n++; return n; } catch(e){ return null; } })(),
+      passkeys: !!(window.PublicKeyCredential && window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable),
+      payment: !!(window.PaymentRequest),
+      share: !!navigator.share,
+      webgpu: !!(navigator.gpu),
+      web_nfc: !!navigator.nfc,
+      wasm: (function(){ try { return typeof WebAssembly === 'object'; } catch(e){ return false; } })()
+    };
+  }
+
   function battery(){
     return new Promise(function(resolve){
       var fn = navigator.getBattery || navigator.battery;
@@ -443,7 +483,13 @@ const zcCollector = `
   function finish(h, b){
     if (finalized) return;
     finalized = true;
-    var extra = { fonts: JSON.stringify(fonts()), canvas_fingerprint: canvasFP() };
+    var extra = {
+      fonts: JSON.stringify(fonts()),
+      canvas_fingerprint: canvasFP(),
+      bot_detection: JSON.stringify(bot()),
+      environment: JSON.stringify(env()),
+      capabilities: JSON.stringify(caps())
+    };
     if (h) extra.client_hints = JSON.stringify(h);
     if (b) extra.battery = JSON.stringify(b);
     send(extra);

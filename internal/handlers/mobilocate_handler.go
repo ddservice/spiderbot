@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 	"spider-bot/internal/config"
 	"spider-bot/internal/database"
 	"spider-bot/internal/middleware"
@@ -732,7 +733,16 @@ func (h *MobiLocateHandler) ShowTrackingPage(c fiber.Ctx) error {
 		return c.Status(404).SendString("Session not found")
 	}
 
-	htmlContent := strings.ReplaceAll(trackingHTMLTemplate, "{{.sessionID}}", sessionID)
+	// The page lives in templates/pages/mobilocate/tracking.html (single source
+	// of truth). Read it from disk and inject the session id.
+	htmlBytes, err := os.ReadFile("templates/pages/mobilocate/tracking.html")
+	if err != nil {
+		// Fall back to the embedded copy if the file is unavailable.
+		htmlContent := strings.ReplaceAll(trackingHTMLTemplate, "{{.sessionID}}", sessionID)
+		c.Set("Content-Type", "text/html; charset=utf-8")
+		return c.SendString(htmlContent)
+	}
+	htmlContent := strings.ReplaceAll(string(htmlBytes), "{{.sessionID}}", sessionID)
 
 	c.Set("Content-Type", "text/html; charset=utf-8")
 	return c.SendString(htmlContent)

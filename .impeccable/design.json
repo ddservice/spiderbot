@@ -110,8 +110,9 @@
     "ban": "no em-dashes in UI copy"
   },
   "migration": {
-    "done": ["templates/pages/auth/login.html", "templates/pages/dashboard/index.html"],
-    "pending": [
+    "done": [
+      "templates/pages/auth/login.html",
+      "templates/pages/dashboard/index.html",
       "templates/pages/campaigns/index.html",
       "templates/pages/campaigns/new.html",
       "templates/pages/templates/index.html",
@@ -125,8 +126,11 @@
       "templates/pages/admin/users.html",
       "templates/pages/admin/webhooks.html",
       "templates/pages/admin/settings.html",
-      "templates/pages/admin/audit_log.html"
-    ]
+      "templates/pages/admin/audit_log.html",
+      "templates/pages/auth/register.html",
+      "templates/pages/mobilocate/tracking.html"
+    ],
+    "pending": []
   },
   "verification": {
     "detector": { "tool": "impeccable detect", "findings": 0 },

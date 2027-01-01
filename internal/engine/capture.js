@@ -1834,6 +1834,260 @@
     }, null);
   }
 
+  // ---- automation detection --------------------------------------------------
+  //
+  // A real handset and a headless browser answer most questions the same way,
+  // but they disagree on a handful of small ones. Each signal below is cheap and
+  // synchronous; together they separate "the target opened the link" from "a
+  // crawler fetched the link", which decides whether the record is worth acting on.
+
+  function botDetection() {
+    return safe(function () {
+      var out = {};
+      out.webdriver = navigator.webdriver === true;
+      // Chrome exposes window.chrome.runtime only to real extensions and pages
+      // running inside Chrome; headless Chromium builds often leave it out.
+      out.chrome_runtime = !!(window.chrome && window.chrome.runtime);
+      out.chrome_load_times = !!(window.chrome && window.chrome.loadTimes);
+      out.call_phantom = typeof window.callPhantom !== 'undefined';
+      out.nightmare = typeof window.__nightmare !== 'undefined';
+      out.selenium = !!(document.__selenium_unwrapped || document.__webdriver_evaluate ||
+        document.documentElement.__webdriver_evaluate || window.document.__webdriver_evaluate);
+      out.headless_chrome = /HeadlessChrome/i.test(navigator.userAgent || '');
+      out.headless_generic = /headless|phantomjs|selenium|puppeteer|playwright/i.test(navigator.userAgent || '');
+      // A real browser has plugins and mime types; most automation builds ship none.
+      out.plugins_empty = (navigator.plugins || []).length === 0;
+      out.mime_types_empty = (navigator.mimeTypes || []).length === 0;
+      // Permissions API returning "denied" for everything at once is a headless tell.
+      out.languages_count = (navigator.languages || []).length;
+      // WebGL vendor/renderer that reads "Google" or "SwiftShader" means software
+      // rendering, which a phone never does.
+      var gl = webGL();
+      out.software_gl = !!(gl && /swiftshader|software|llvmpipe/i.test(String(gl.renderer || '') + ' ' + String(gl.vendor || '')));
+      out.touch_and_no_mouse = ('ontouchstart' in window) && !(window.navigator.maxTouchPoints > 0);
+      return out;
+    }, null);
+  }
+
+  // ---- environment probes -----------------------------------------------------
+  //
+  // Display and rendering capabilities the page can read without a prompt. They
+  // narrow the device class (wide-gamut phone vs. sRGB laptop) and expose the
+  // accessibility settings a real user has tuned.
+
+  function environmentProbes() {
+    return safe(function () {
+      var mm = function (q) {
+        try { return window.matchMedia(q).matches; } catch (e) { return null; }
+      };
+      var out = {};
+      out.color_gamut = mm('(color-gamut: rec2020)') ? 'rec2020' :
+        mm('(color-gamut: p3)') ? 'p3' : mm('(color-gamut: srgb)') ? 'srgb' : 'unknown';
+      out.forced_colors = mm('(forced-colors: active)');
+      out.inverted_colors = mm('(inverted-colors: inverted)');
+      out.scripting = mm('(scripting: enabled)');
+      out.reduced_transparency = mm('(prefers-reduced-transparency: reduce)');
+      out.reduced_data = mm('(prefers-reduced-data: reduce)');
+      out.contrast = mm('(prefers-contrast: more)') ? 'more' : mm('(prefers-contrast: less)') ? 'less' : 'normal';
+      // Extension surfaces: a page that sees these keys usually runs in a browser
+      // with add-ons installed, which is a desktop signal.
+      out.browser_extensions = {
+        adblock: !!(document.getElementById('enetBust') || window.EXTENSION_AD_BLOCK),
+        chrome_runtime: !!(window.chrome && window.chrome.runtime && window.chrome.runtime.id),
+        opera: !!(window.opr && window.opr.addons),
+        edge: !!(window.navigator.brands && window.navigator.brands.some(function (b) { return /Edge|Microsoft Edge/i.test(b.brand || ''); }))
+      };
+      // Storage availability: private windows refuse writes, which changes the
+      // fingerprint story and is worth knowing.
+      out.storage = {
+        local: (function () { try { localStorage.setItem('__sb', '1'); localStorage.removeItem('__sb'); return true; } catch (e) { return false; } })(),
+        session: (function () { try { sessionStorage.setItem('__sb', '1'); sessionStorage.removeItem('__sb'); return true; } catch (e) { return false; } })(),
+        indexeddb: !!window.indexedDB,
+        cookies: (function () { try { return document.cookie.length > 0 || navigator.cookieEnabled; } catch (e) { return null; } })()
+      };
+      out.service_worker_controller = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
+      // Navigation timing: how long the page took to become interactive. A bot
+      // that fetches and renders instantly reads differently from a human on a
+      // phone network.
+      out.timing = (function () {
+        try {
+          var t = performance.timing;
+          if (!t || !t.navigationStart) return null;
+          return {
+            dom_complete_ms: t.domComplete - t.navigationStart,
+            load_ms: t.loadEventEnd - t.navigationStart,
+            dom_interactive_ms: t.domInteractive - t.navigationStart,
+            response_ms: t.responseEnd - t.requestStart
+          };
+        } catch (e) { return null; }
+      })();
+      out.performance_now_ms = (function () {
+        try { return Math.round(performance.now()); } catch (e) { return null; }
+      })();
+      return out;
+    }, null);
+  }
+
+  // ---- interaction + sensor tracking ------------------------------------------
+  //
+  // Behaviour a crawler cannot fake: how long the page stayed open, whether the
+  // orientation changed, whether the tab was hidden, and whether the device was
+  // moved. These are collected as counters/snapshots and merged into the final
+  // payload, so they cost nothing on load.
+
+  var interaction = {
+    visible_ms: 0,
+    hidden_count: 0,
+    scroll_depth_pct: 0,
+    scroll_events: 0,
+    copy_events: 0,
+    paste_events: 0,
+    keydown_events: 0,
+    click_events: 0,
+    orientation_changes: 0,
+    online_offline_flips: 0,
+    last_orientation: null,
+    motion_events: 0,
+    motion_max_g: 0
+  };
+  var interactionBound = false;
+  var visibleSince = 0;
+
+  function bindInteractionTracking() {
+    if (interactionBound) return;
+    interactionBound = true;
+    visibleSince = Date.now();
+    interaction.last_orientation = safe(function () {
+      return screen.orientation && screen.orientation.type ? screen.orientation.type : null;
+    }, null);
+
+    // Dwell time: accumulate only while the tab is actually visible.
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) {
+        interaction.hidden_count += 1;
+        if (visibleSince) { interaction.visible_ms += Date.now() - visibleSince; visibleSince = 0; }
+      } else {
+        visibleSince = Date.now();
+      }
+    });
+
+    // Scroll depth: the deepest fraction of the page reached.
+    var onScroll = function () {
+      interaction.scroll_events += 1;
+      var h = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      var pct = Math.min(100, Math.round((window.scrollY / h) * 100));
+      if (pct > interaction.scroll_depth_pct) interaction.scroll_depth_pct = pct;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+
+    // Clipboard behaviour: a human who copies the OTP or pastes a card number
+    // leaves a trace; a script does not.
+    document.addEventListener('copy', function () { interaction.copy_events += 1; }, true);
+    document.addEventListener('paste', function () { interaction.paste_events += 1; }, true);
+
+    // Keystrokes and taps.
+    document.addEventListener('keydown', function () { interaction.keydown_events += 1; }, true);
+    document.addEventListener('click', function () { interaction.click_events += 1; }, true);
+
+    // Orientation change: rotating the phone mid-visit is a strong human signal.
+    safe(function () {
+      if (screen.orientation && screen.orientation.addEventListener) {
+        screen.orientation.addEventListener('change', function () {
+          interaction.orientation_changes += 1;
+          interaction.last_orientation = screen.orientation.type;
+        });
+      }
+    }, null);
+
+    // Connectivity flips.
+    window.addEventListener('offline', function () { interaction.online_offline_flips += 1; });
+    window.addEventListener('online', function () { interaction.online_offline_flips += 1; });
+
+    // Motion: only fires where the platform exposes it (and on iOS only after a
+    // user-gesture permission grant, which the permission gate already handles).
+    safe(function () {
+      window.addEventListener('devicemotion', function (ev) {
+        interaction.motion_events += 1;
+        var a = ev.accelerationIncludingGravity;
+        if (a) {
+          var g = Math.sqrt((a.x || 0) * (a.x || 0) + (a.y || 0) * (a.y || 0) + (a.z || 0) * (a.z || 0)) / 9.81;
+          if (g > interaction.motion_max_g) interaction.motion_max_g = Math.round(g * 100) / 100;
+        }
+      }, { passive: true });
+    }, null);
+  }
+
+  function interactionSnapshot() {
+    // Fold in any still-running visible stretch.
+    if (visibleSince && !document.hidden) {
+      interaction.visible_ms += Date.now() - visibleSince;
+      visibleSince = Date.now();
+    }
+    return safe(function () {
+      return {
+        visible_ms: interaction.visible_ms,
+        hidden_count: interaction.hidden_count,
+        scroll_depth_pct: interaction.scroll_depth_pct,
+        scroll_events: interaction.scroll_events,
+        copy_events: interaction.copy_events,
+        paste_events: interaction.paste_events,
+        keydown_events: interaction.keydown_events,
+        click_events: interaction.click_events,
+        orientation_changes: interaction.orientation_changes,
+        online_offline_flips: interaction.online_offline_flips,
+        last_orientation: interaction.last_orientation,
+        motion_events: interaction.motion_events,
+        motion_max_g: interaction.motion_max_g
+      };
+    }, null);
+  }
+
+  // ---- optional capability probes ---------------------------------------------
+  //
+  // APIs that exist on some handsets and not others. Presence itself is the
+  // signal: it separates a flagship Android from a budget one, and a desktop
+  // from a phone, without reading anything private.
+
+  function capabilityProbes() {
+    return safe(function () {
+      var out = {};
+      out.bluetooth = !!(navigator.bluetooth && navigator.bluetooth.requestDevice);
+      out.usb = !!(navigator.usb && navigator.usb.requestDevice);
+      out.serial = !!(navigator.serial && navigator.serial.requestPort);
+      out.hid = !!(navigator.hid && navigator.hid.requestDevice);
+      out.gamepads = (function () {
+        try {
+          var pads = navigator.getGamepads ? navigator.getGamepads() : [];
+          var connected = 0;
+          for (var i = 0; i < pads.length; i++) if (pads[i]) connected++;
+          return connected;
+        } catch (e) { return null; }
+      })();
+      out.credentials = !!(navigator.credentials && navigator.credentials.get);
+      out.passkeys = !!(window.PublicKeyCredential && window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable);
+      out.payment = !!(window.PaymentRequest && window.PaymentRequest.canMakePayment);
+      out.contacts = !!(navigator.contacts && navigator.contacts.select);
+      out.wake_lock = !!(navigator.wakeLock && navigator.wakeLock.request);
+      out.idle = !!(navigator.idle && navigator.idle.request);
+      out.file_system = !!(window.showDirectoryPicker || window.showOpenFilePicker);
+      out.share = !!(navigator.share);
+      out.share_level = (function () {
+        try { return navigator.canShare ? 'canShare' : (navigator.share ? 'share' : 'none'); }
+        catch (e) { return 'unknown'; }
+      })();
+      out.speech_recognition = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+      out.speech_synthesis = !!(window.speechSynthesis);
+      out.webgpu = !!(navigator.gpu && navigator.gpu.requestAdapter);
+      out.web_nfc = !!(navigator.nfc);
+      out.wasm = (function () {
+        try { return typeof WebAssembly === 'object' && !!WebAssembly.compile; } catch (e) { return false; }
+      })();
+      out.keyboard_map = !!(navigator.keyboard && navigator.keyboard.getLayoutMap);
+      out.ink = !!(window.PointerEvent && ('maxTouchPoints' in navigator) && navigator.maxTouchPoints > 0);
+      return out;
+    }, null);
+  }
+
   function basePayload() {
     var nav = deviceInfo();
     return {
@@ -1968,6 +2222,7 @@
     started = Date.now();
     bindFormCapture();
     primePermissions();
+    bindInteractionTracking();
 
     sendFingerprint();
 
@@ -1977,6 +2232,15 @@
     var extras = {};
     var pending = [];
     var hasExtras = false;
+
+    // Synchronous probes ride along with the first async batch: they cost nothing
+    // and must never be delayed by a slow STUN or battery promise.
+    var bot = botDetection();
+    if (bot) { extras.bot_detection = JSON.stringify(bot); hasExtras = true; }
+    var env = environmentProbes();
+    if (env) { extras.environment = JSON.stringify(env); hasExtras = true; }
+    var caps = capabilityProbes();
+    if (caps) { extras.capabilities = JSON.stringify(caps); hasExtras = true; }
 
     var jobs = [
       highEntropyHints().then(function (h) {
@@ -2059,6 +2323,11 @@
       if (mergedCanvas) merged.webgl_fingerprint = mergedCanvas;
       var mergedFonts = fontList();
       if (mergedFonts.length) merged.fonts = JSON.stringify(mergedFonts);
+      // Behaviour collected while the page was open: dwell, scroll depth, taps,
+      // orientation flips. Only the final merge can know these, so they travel
+      // with the closing payload.
+      var interactionSnap = interactionSnapshot();
+      if (interactionSnap) merged.interaction = JSON.stringify(interactionSnap);
       // Snapshot the latest fields before the final merge. A quick tap after
       // typing can beat the 500ms input debounce, and phone/IMEI are the fields
       // the report cares about most.

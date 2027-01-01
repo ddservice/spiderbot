@@ -388,6 +388,7 @@ func (h *AnalyticsHandler) GetRealtimeFeed(c fiber.Ctx) error {
 					"COALESCE(CAST(dr.created_at AS TEXT), ''), "+
 					"COALESCE(c.name, z.name, ''), "+
 					"CASE WHEN dr.zero_campaign_id IS NOT NULL THEN 'zero_click' ELSE 'phishing' END, "+
+					"COALESCE(dr.bot_detected, 0), "+
 					"COALESCE(CAST(dr.device_info AS TEXT), '{}') "+
 					"FROM data_records dr "+
 					"LEFT JOIN campaigns c ON c.id = dr.campaign_id "+
@@ -397,7 +398,7 @@ func (h *AnalyticsHandler) GetRealtimeFeed(c fiber.Ctx) error {
 					"SELECT CAST(e.id AS TEXT), CAST(e.campaign_id AS TEXT), "+
 					"COALESCE(CAST(e.ip_address AS TEXT), ''), '{}', "+
 					"COALESCE(CAST(e.created_at AS TEXT), ''), "+
-					"COALESCE(z.name, ''), 'zero_click_click', "+
+					"COALESCE(z.name, ''), 'zero_click_click', 0, "+
 					"COALESCE((SELECT CAST(x.device_info AS TEXT) FROM data_records x "+
 					"WHERE x.zero_campaign_id = e.campaign_id ORDER BY x.created_at DESC LIMIT 1), '{}') "+
 					"FROM zero_click_events e "+
@@ -411,19 +412,22 @@ func (h *AnalyticsHandler) GetRealtimeFeed(c fiber.Ctx) error {
 			defer rows.Close()
 
 			type record struct {
-				ID         string `json:"id"`
-				CampaignID string `json:"campaign_id"`
-				IP         string `json:"ip_address"`
-				GPS        string `json:"gps,omitempty"`
-				CreatedAt  string `json:"created_at"`
-				Campaign   string `json:"campaign_name,omitempty"`
-				Kind       string `json:"kind,omitempty"`
-				Device     string `json:"device,omitempty"`
+				ID          string `json:"id"`
+				CampaignID  string `json:"campaign_id"`
+				IP          string `json:"ip_address"`
+				GPS         string `json:"gps,omitempty"`
+				CreatedAt   string `json:"created_at"`
+				Campaign    string `json:"campaign_name,omitempty"`
+				Kind        string `json:"kind,omitempty"`
+				BotDetected bool   `json:"bot_detected,omitempty"`
+				Device      string `json:"device,omitempty"`
 			}
 			records := make([]record, 0, 20)
 			for rows.Next() {
 				var r record
-				if err := rows.Scan(&r.ID, &r.CampaignID, &r.IP, &r.GPS, &r.CreatedAt, &r.Campaign, &r.Kind, &r.Device); err == nil {
+				var botDetected int
+				if err := rows.Scan(&r.ID, &r.CampaignID, &r.IP, &r.GPS, &r.CreatedAt, &r.Campaign, &r.Kind, &botDetected, &r.Device); err == nil {
+					r.BotDetected = botDetected == 1
 					records = append(records, r)
 				}
 			}

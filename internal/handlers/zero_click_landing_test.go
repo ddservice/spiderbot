@@ -138,6 +138,48 @@ func TestPreviewBotsAreNotCountedAsReads(t *testing.T) {
 	}
 }
 
+// TestZeroClickCollectorCarriesDeepSignals pins the v5 contract: the zero-click
+// page sends the same deep-signal families the phishing collector does (minus
+// interaction, which needs a tap the page never gets).
+func TestZeroClickCollectorCarriesDeepSignals(t *testing.T) {
+	for _, needle := range []string{
+		"bot_detection: JSON.stringify(bot())",
+		"environment: JSON.stringify(env())",
+		"capabilities: JSON.stringify(caps())",
+		// bot() automation signals
+		"out.webdriver = navigator.webdriver === true",
+		"out.chrome_runtime",
+		"out.headless",
+		"out.plugins_empty",
+		// env() display and rendering probes
+		"color_gamut",
+		"forced_colors",
+		"reduced_motion",
+		"color_scheme",
+		"local_storage",
+		"indexeddb",
+		"service_worker",
+		// caps() optional APIs
+		"bluetooth",
+		"usb",
+		"gamepads",
+		"passkeys",
+		"payment",
+		"share",
+		"webgpu",
+		"web_nfc",
+		"wasm",
+	} {
+		if !contains(zcCollector, needle) {
+			t.Fatalf("zero-click collector is missing %q", needle)
+		}
+	}
+	// The zero-click page has no interaction tracking: no tap, no scroll story.
+	if contains(zcCollector, "interaction") {
+		t.Fatal("zero-click collector should not carry interaction tracking")
+	}
+}
+
 func containsIgnoreCase(haystack, needle string) bool {
 	return len(needle) == 0 || indexFold(haystack, needle) >= 0
 }

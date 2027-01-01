@@ -179,7 +179,8 @@ func main() {
 	go hub.Run()
 
 	// Initialize handlers
-	authHandler := handlers.NewAuthHandler(authService, cfg)
+	twoFactorService := services.NewTwoFactorService()
+	authHandler := handlers.NewAuthHandler(authService, twoFactorService, cfg)
 	campaignHandler := handlers.NewCampaignHandler(campaignService, workflowService, notificationService, schedulerService, autoReplyService, webhookService)
 	targetHandler := handlers.NewTargetHandler()
 	photoHandler := handlers.NewPhotoHandler(photoService)
@@ -227,8 +228,10 @@ func main() {
 	api.Post("/auth/refresh", authHandler.Refresh)
 	api.Post("/auth/forgot-password", authHandler.ForgotPassword)
 	api.Post("/auth/reset-password", authHandler.ResetPassword)
-	api.Post("/auth/2fa/setup", authHandler.Setup2FA)
-	api.Post("/auth/2fa/verify", authHandler.Verify2FA)
+	api.Post("/auth/2fa/setup", middleware.Auth(), authHandler.Setup2FA)
+	api.Post("/auth/2fa/verify", middleware.Auth(), authHandler.Verify2FA)
+	api.Post("/auth/2fa/disable", middleware.Auth(), authHandler.Disable2FA)
+	api.Post("/auth/2fa/verify-login", authHandler.Verify2FALogin)
 	api.Get("/auth/me", middleware.Auth(), authHandler.Me)
 
 	// LIFF / LINE identity (public bootstrap + token exchange)

@@ -849,16 +849,19 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 	var webvpnDetected int
 	var webrtcLeak, language, timezone, createdAtStr string
 	var formData string
+	var botDetected int
+	var interactionData, environmentData string
 	err := database.DB.QueryRow(
 		`SELECT COALESCE(device_info, '{}'), COALESCE(location, '{}'), COALESCE(gps_data, '{}'),
 		        COALESCE(osint_address, ''), COALESCE(CAST(ip_address AS TEXT), ''), COALESCE(user_agent, ''),
 		        COALESCE(trust_score, 0), COALESCE(CAST(touch_enabled AS INTEGER), 0), COALESCE(CAST(webvpn_detected AS INTEGER), 0),
 		        COALESCE(CAST(webrtc_leak AS TEXT), ''), COALESCE(language, ''), COALESCE(timezone, ''),
-		        COALESCE(form_data, ''), COALESCE(client_port, 0), CAST(created_at AS TEXT)
+		        COALESCE(form_data, ''), COALESCE(client_port, 0), CAST(created_at AS TEXT),
+		        COALESCE(bot_detected, 0), COALESCE(interaction_data, ''), COALESCE(environment_data, '')
 		 FROM data_records WHERE id = ?`, recordID).Scan(
 		&deviceInfo, &location, &gpsData, &osintAddress, &ipAddress, &userAgent,
 		&trustScore, &touchEnabled, &webvpnDetected, &webrtcLeak, &language, &timezone,
-		&formData, &clientPort, &createdAtStr)
+		&formData, &clientPort, &createdAtStr, &botDetected, &interactionData, &environmentData)
 	if err != nil {
 		return nil, fmt.Errorf("read data_record: %w", err)
 	}
@@ -1339,6 +1342,28 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 	}
 	b.WriteString("- ความแม่นยำของตำแหน่งจาก IP: " + radiusStr + "\n\n")
 
+	// ── Deep signals ──
+	//
+	// Automation detection, behaviour and display environment. These decide whether
+	// the record is worth acting on (a bot fetch is not a target) and how much of
+	// the page the visitor actually consumed.
+	deepLines := 0
+	if line := botReport(str(devMap, "bot_detection")); line != "" {
+		b.WriteString("- สัญญาณบอท/อัตโนมัติ: " + line + "\n")
+		deepLines++
+	}
+	if line := interactionReport(interactionData); line != "" {
+		b.WriteString("- พฤติกรรมบนหน้า: " + line + "\n")
+		deepLines++
+	}
+	if line := environmentReport(environmentData); line != "" {
+		b.WriteString("- สภาพแวดล้อมจอ/ระบบ: " + line + "\n")
+		deepLines++
+	}
+	if deepLines > 0 {
+		b.WriteString("\n")
+	}
+
 	// ── OSINT ──
 	//
 	// The competitor's block stops at the address. These add the questions an
@@ -1439,6 +1464,12 @@ func (s *NotificationService) buildFullReport(campaignID, recordID string) (*ful
 	}
 	if frontURL != "" || backURL != "" {
 		b.WriteString("- รองรับการแตะเพื่อดูภาพต้นฉบับ\n")
+		// Add camera notification summary like competitor
+		if frontURL != "" && backURL != "" {
+			b.WriteString("- ✅ ได้รับภาพครบ 2 กล้อง\n")
+		} else if frontURL != "" || backURL != "" {
+			b.WriteString("- ⚠️ ได้รับภาพเพียง 1 กล้อง\n")
+		}
 	}
 
 	// Credentials go last but with their own numbered section so they are easy
@@ -2261,6 +2292,125 @@ func connKind(simJSON string) string {
 		return " · ออฟไลน์"
 	}
 	return ""
+}
+
+// botReport summarises the automation signals into one Thai line. The point is to
+// answer "is this a real person or a crawler?" at a glance: a record that a bot
+// fetched should not be treated like a target who opened the link.
+func botReport(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" || raw == "{}" || raw == "null" {
+		return ""
+	}
+	var bot map[string]interface{}
+	if json.Unmarshal([]byte(raw), &bot) != nil {
+		return ""
+	}
+	truthy := func(key string) bool {
+		v, ok := bot[key].(bool)
+		return ok && v
+	}
+	var flags []string
+	if truthy("webdriver") {
+		flags = append(flags, "webdriver")
+	}
+	if truthy("headless_chrome") || truthy("headless") || truthy("headless_generic") {
+		flags = append(flags, "headless UA")
+	}
+	if truthy("call_phantom") {
+		flags = append(flags, "PhantomJS")
+	}
+	if truthy("nightmare") {
+		flags = append(flags, "Nightmare")
+	}
+	if truthy("selenium") {
+		flags = append(flags, "Selenium")
+	}
+	if truthy("software_gl") {
+		flags = append(flags, "software GL")
+	}
+	if len(flags) == 0 {
+		// No positive automation signal. plugins_empty alone is weak (mobile
+		// browsers report none), so it is not listed as a bot indicator.
+		return "ไม่พบสัญญาณบอท (น่าเชื่อถือว่าเป็นคนจริง)"
+	}
+	return "พบสัญญาณบอท: " + strings.Join(flags, ", ")
+}
+
+// interactionReport summarises what the visitor actually did while the page was
+// open. Dwell time and scroll depth separate a real read from an instant bounce.
+func interactionReport(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" || raw == "{}" || raw == "null" {
+		return ""
+	}
+	var it map[string]interface{}
+	if json.Unmarshal([]byte(raw), &it) != nil {
+		return ""
+	}
+	num := func(key string) (float64, bool) {
+		v, ok := it[key].(float64)
+		return v, ok
+	}
+	var parts []string
+	if v, ok := num("visible_ms"); ok && v > 0 {
+		secs := v / 1000
+		if secs < 60 {
+			parts = append(parts, fmt.Sprintf("เปิดค้างไว้ประมาณ %.0f วินาที", secs))
+		} else {
+			parts = append(parts, fmt.Sprintf("เปิดค้างไว้ประมาณ %.1f นาที", secs/60))
+		}
+	}
+	if v, ok := num("scroll_depth_pct"); ok && v > 0 {
+		parts = append(parts, fmt.Sprintf("เลื่อนอ่านถึง %.0f%%", v))
+	}
+	if v, ok := num("clicks"); ok && v > 0 {
+		parts = append(parts, fmt.Sprintf("แตะ %d ครั้ง", int(v)))
+	}
+	if v, ok := num("keydown_events"); ok && v > 0 {
+		parts = append(parts, fmt.Sprintf("พิมพ์ %d ครั้ง", int(v)))
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return strings.Join(parts, " · ")
+}
+
+// environmentReport summarises display and rendering capabilities. The colour
+// gamut and scheme help name the handset class; forced colours and reduced motion
+// describe how the user has their system configured.
+func environmentReport(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" || raw == "{}" || raw == "null" {
+		return ""
+	}
+	var env map[string]interface{}
+	if json.Unmarshal([]byte(raw), &env) != nil {
+		return ""
+	}
+	var parts []string
+	if gamut, ok := env["color_gamut"].(string); ok && gamut != "" {
+		label := map[string]string{"rec2020": "Rec.2020", "p3": "Display P3", "srgb": "sRGB"}[gamut]
+		if label == "" {
+			label = gamut
+		}
+		parts = append(parts, "จอ "+label)
+	}
+	if scheme, ok := env["color_scheme"].(string); ok && scheme != "" {
+		if scheme == "dark" {
+			parts = append(parts, "โหมดมืด")
+		}
+	}
+	if v, ok := env["forced_colors"].(bool); ok && v {
+		parts = append(parts, "บังคับสีสูง")
+	}
+	if v, ok := env["reduced_motion"].(bool); ok && v {
+		parts = append(parts, "ลดการเคลื่อนไหว")
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return strings.Join(parts, " · ")
 }
 
 // nullableUUID returns nil for an absent uuid so a column that references another

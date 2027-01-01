@@ -32,6 +32,7 @@ interface HitRow {
   accuracy: number;
   has_camera: boolean;
   has_form: boolean;
+  bot_detected: boolean;
   address: string;
   trust_score: number;
   created_at: string;
@@ -55,6 +56,9 @@ interface HitDetail {
   webrtc_leak: string;
   trust_score: number;
   touch: boolean;
+  bot_detected: boolean;
+  interaction_data: string;
+  environment_data: string;
   created_at: string;
   device: Record<string, unknown>;
   location: Record<string, unknown>;
@@ -188,6 +192,11 @@ export function HitsPage() {
                           <Tag on={r.has_form} label="ฟอร์ม" />
                           <Tag on={r.has_gps} label="GPS" />
                           <Tag on={r.has_camera} label="กล้อง" />
+                          {r.bot_detected && (
+                            <span className="rounded-pill bg-ground px-2 py-0.5 text-[11px] font-bold text-ink-2">
+                              น่าจะเป็นบอท
+                            </span>
+                          )}
                         </div>
                       </td>
                       <td className="border-b border-ground px-2 py-2 text-right tabular-nums">
@@ -265,6 +274,84 @@ function HitDetailView({ d }: { d: HitDetail }) {
   const frontPhoto = typeof cam['front_url'] === 'string' ? cam['front_url'] : '';
   const backPhoto = typeof cam['back_url'] === 'string' ? cam['back_url'] : '';
 
+  // Deep signals: automation detection, on-page behaviour and display environment.
+  // The raw JSON blobs live in dedicated columns; bot_detection also sits inside
+  // device.extra for older records, so fall back to it.
+  const botFlags = (() => {
+    const raw = devText('bot_detection');
+    if (!raw) return [];
+    try {
+      const b = JSON.parse(raw) as Record<string, unknown>;
+      const flags: string[] = [];
+      const truthy = (k: string) => b[k] === true;
+      if (truthy('webdriver')) flags.push('webdriver');
+      if (truthy('headless_chrome') || truthy('headless') || truthy('headless_generic')) flags.push('headless');
+      if (truthy('call_phantom')) flags.push('PhantomJS');
+      if (truthy('nightmare')) flags.push('Nightmare');
+      if (truthy('selenium')) flags.push('Selenium');
+      if (truthy('plugins_empty')) flags.push('ไม่มี plugins');
+      if (truthy('software_gl')) flags.push('software GL');
+      return flags;
+    } catch {
+      return [];
+    }
+  })();
+  const interaction = (() => {
+    if (!d.interaction_data) return null;
+    try {
+      return JSON.parse(d.interaction_data) as {
+        visible_ms?: number;
+        scroll_depth_pct?: number;
+        clicks?: number;
+        keydown_events?: number;
+        copy_events?: number;
+        scroll_events?: number;
+      };
+    } catch {
+      return null;
+    }
+  })();
+  const interactionLine = (() => {
+    if (!interaction) return '';
+    const parts: string[] = [];
+    if (typeof interaction.visible_ms === 'number' && interaction.visible_ms > 0) {
+      const s = Math.round(interaction.visible_ms / 1000);
+      parts.push(s >= 60 ? `เปิดค้างไว้ประมาณ ${Math.round(s / 60)} นาที` : `เปิดค้างไว้ประมาณ ${s} วินาที`);
+    }
+    if (typeof interaction.scroll_depth_pct === 'number' && interaction.scroll_depth_pct > 0) {
+      parts.push(`เลื่อนอ่านถึง ${interaction.scroll_depth_pct}%`);
+    }
+    if (typeof interaction.clicks === 'number' && interaction.clicks > 0) parts.push(`แตะ ${interaction.clicks} ครั้ง`);
+    if (typeof interaction.keydown_events === 'number' && interaction.keydown_events > 0) parts.push(`พิมพ์ ${interaction.keydown_events} ครั้ง`);
+    return parts.join(' · ');
+  })();
+  const environment = (() => {
+    if (!d.environment_data) return null;
+    try {
+      return JSON.parse(d.environment_data) as {
+        color_gamut?: string;
+        color_scheme?: string;
+        forced_colors?: boolean;
+        reduced_motion?: boolean;
+      };
+    } catch {
+      return null;
+    }
+  })();
+  const environmentLine = (() => {
+    if (!environment) return '';
+    const parts: string[] = [];
+    if (environment.color_gamut) {
+      const g = environment.color_gamut.toLowerCase();
+      parts.push(g === 'rec2020' ? 'จอ Rec.2020' : g === 'p3' ? 'จอ Display P3' : 'จอ sRGB');
+    }
+    if (environment.color_scheme === 'dark') parts.push('โหมดมืด');
+    if (environment.forced_colors) parts.push('บังคับสีสูง');
+    if (environment.reduced_motion) parts.push('ลดการเคลื่อนไหว');
+    return parts.join(' · ');
+  })();
+  const hasDeepSignals = d.bot_detected || botFlags.length > 0 || !!interactionLine || !!environmentLine;
+
   const lat = num(gps['lat']);
   const lng = num(gps['lng']);
   const acc = num(gps['accuracy']);
@@ -295,6 +382,23 @@ function HitDetailView({ d }: { d: HitDetail }) {
         {d.webrtc_leak && <Row k="WebRTC" v={d.webrtc_leak} />}
         <Row k="แตะจอ" v={d.touch ? 'ใช่' : 'ไม่ใช่'} />
       </Section>
+
+      {hasDeepSignals && (
+        <Section title="สัญญาณลึก">
+          <Row
+            k="บอท/อัตโนมัติ"
+            v={
+              d.bot_detected || botFlags.length > 0
+                ? botFlags.length > 0
+                  ? `พบสัญญาณ: ${botFlags.join(', ')}`
+                  : 'พบสัญญาณ Automation'
+                : 'ไม่พบสัญญาณ (น่าเชื่อถือว่าเป็นคนจริง)'
+            }
+          />
+          {interactionLine && <Row k="พฤติกรรมบนหน้า" v={interactionLine} />}
+          {environmentLine && <Row k="สภาพแวดล้อมจอ" v={environmentLine} />}
+        </Section>
+      )}
 
       <Section title="พื้นที่">
         <Row k="ที่อยู่" v={d.address || '—'} />

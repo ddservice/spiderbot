@@ -182,6 +182,11 @@ export function NotificationBell() {
                     </span>
                     <span className="mt-0.5 block truncate text-[11.5px] text-ink-2">
                       {kind.label} · {formatTime(rec.created_at)} · {rec.ip_address}
+                      {rec.bot_detected && (
+                        <span className="ml-1.5 rounded-pill bg-ground px-1.5 py-0.5 align-middle text-[10px] font-bold text-ink-2">
+                          บอท
+                        </span>
+                      )}
                     </span>
                     {summary && (
                       <span className="mt-0.5 block truncate text-[11.5px] text-ink-3">{summary}</span>

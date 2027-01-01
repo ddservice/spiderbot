@@ -2,193 +2,193 @@
 <html lang="th">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>ตรวจสอบตำแหน่ง</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#06c755">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="SPIDER-BOT">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="apple-touch-icon" href="/static/img/icon-192.png">
+    <title>ตรวจสอบตำแหน่ง · SPIDER-BOT</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;700&display=swap" rel="stylesheet">
     <style>
+        :root {
+            --ground: #f7f8fa;
+            --card: #ffffff;
+            --ink: #191c1a;
+            --ink-2: #5c6366;
+            --ink-3: #8a9194;
+            --green-brand: #06c755;
+            --green-action: #027a36;
+            --green-action-hover: #026a2e;
+            --green-tint: #e6f7ed;
+            --amber: #b45309;
+            --amber-tint: #fef3c7;
+            --red: #b91c1c;
+            --red-tint: #fee2e2;
+            --line: #e3e6e8;
+            --radius: 12px;
+            --radius-sm: 8px;
+            --shadow: 0 1px 3px rgba(16, 24, 32, .08), 0 1px 2px rgba(16, 24, 32, .06);
+            --font: "Noto Sans Thai", system-ui, -apple-system, "Segoe UI", sans-serif;
+            --mono: "JetBrains Mono", ui-monospace, monospace;
+        }
         * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { height: 100%; }
         body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: var(--font);
+            background: var(--ground);
+            color: var(--ink);
             min-height: 100vh;
             display: flex;
             align-items: center;
             justify-content: center;
-            padding: 20px;
+            padding: 24px 16px calc(24px + env(safe-area-inset-bottom));
+            -webkit-font-smoothing: antialiased;
         }
+        ::selection { background: var(--green-tint); }
         .container {
-            background: white;
-            border-radius: 20px;
-            padding: 30px;
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            padding: 28px 24px;
             max-width: 400px;
             width: 100%;
-            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
         }
-        .logo {
-            text-align: center;
-            margin-bottom: 20px;
-        }
+        .logo { text-align: center; margin-bottom: 20px; }
         .logo-icon {
-            width: 80px;
-            height: 80px;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            border-radius: 50%;
+            width: 56px;
+            height: 56px;
+            background: var(--green-tint);
+            border-radius: 14px;
             display: flex;
             align-items: center;
             justify-content: center;
-            margin: 0 auto 15px;
-            font-size: 36px;
+            margin: 0 auto 14px;
+            color: var(--green-action);
         }
-        h1 {
-            font-size: 24px;
-            color: #333;
-            text-align: center;
-            margin-bottom: 10px;
-        }
-        .subtitle {
-            color: #666;
-            text-align: center;
-            font-size: 14px;
-            margin-bottom: 25px;
-        }
+        .logo h1 { font-size: 20px; font-weight: 700; letter-spacing: -.015em; margin-bottom: 4px; }
+        .subtitle { color: var(--ink-2); font-size: 13.5px; line-height: 1.5; }
         .status-card {
-            background: #f8f9fa;
-            border-radius: 12px;
-            padding: 15px;
-            margin-bottom: 15px;
+            background: var(--ground);
+            border: 1px solid var(--line);
+            border-radius: var(--radius-sm);
+            padding: 4px 14px;
+            margin-bottom: 16px;
         }
         .status-item {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            padding: 8px 0;
-            border-bottom: 1px solid #e9ecef;
+            gap: 12px;
+            padding: 11px 0;
+            border-bottom: 1px solid var(--line);
         }
-        .status-item:last-child {
-            border-bottom: none;
-        }
-        .status-label {
-            color: #666;
-            font-size: 13px;
-        }
-        .status-value {
-            color: #333;
-            font-weight: 600;
-            font-size: 13px;
-        }
+        .status-item:last-child { border-bottom: none; }
+        .status-label { color: var(--ink-2); font-size: 13px; }
+        .status-value { color: var(--ink); font-weight: 600; font-size: 13px; text-align: right; }
         .progress-bar {
             width: 100%;
             height: 6px;
-            background: #e9ecef;
+            background: var(--line);
             border-radius: 3px;
             overflow: hidden;
-            margin-top: 20px;
+            margin-top: 18px;
         }
         .progress-fill {
             height: 100%;
-            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            background: var(--green-brand);
             border-radius: 3px;
-            transition: width 0.5s ease;
+            transition: width .5s ease;
             width: 0%;
         }
         .btn {
             width: 100%;
-            padding: 15px;
+            min-height: 48px;
+            padding: 13px 16px;
             border: none;
-            border-radius: 12px;
-            font-size: 16px;
+            border-radius: var(--radius-sm);
+            font-family: var(--font);
+            font-size: 15px;
             font-weight: 600;
             cursor: pointer;
-            margin-top: 15px;
-            transition: transform 0.2s, box-shadow 0.2s;
+            margin-top: 14px;
+            transition: background .15s ease, transform .1s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
         }
-        .btn:active {
-            transform: scale(0.98);
-        }
-        .btn-primary {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-        }
-        .btn-primary:disabled {
-            opacity: 0.6;
-            cursor: not-allowed;
-        }
+        .btn:active { transform: scale(.99); }
+        .btn-primary { background: var(--green-action); color: #fff; }
+        .btn-primary:hover { background: var(--green-action-hover); }
+        .btn-primary:disabled { opacity: .6; cursor: not-allowed; }
         .spinner {
             display: inline-block;
-            width: 20px;
-            height: 20px;
-            border: 3px solid rgba(255,255,255,0.3);
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255, 255, 255, .35);
             border-radius: 50%;
-            border-top-color: white;
+            border-top-color: #fff;
             animation: spin 1s linear infinite;
-            margin-right: 8px;
         }
-        @keyframes spin {
-            to { transform: rotate(360deg); }
-        }
+        @keyframes spin { to { transform: rotate(360deg); } }
         .alert {
-            padding: 12px;
-            border-radius: 8px;
-            margin-bottom: 15px;
-            font-size: 14px;
+            padding: 11px 13px;
+            border-radius: var(--radius-sm);
+            margin-bottom: 14px;
+            font-size: 13.5px;
+            line-height: 1.5;
             display: none;
         }
-        .alert-success {
-            background: #d4edda;
-            color: #155724;
-            border: 1px solid #c3e6cb;
-        }
-        .alert-error {
-            background: #f8d7da;
-            color: #721c24;
-            border: 1px solid #f5c6cb;
-        }
-        .alert-loading {
-            background: #d1ecf1;
-            color: #0c5460;
-            border: 1px solid #bee5eb;
-        }
-        .feature-list {
-            margin: 20px 0;
-        }
+        .alert-success { background: var(--green-tint); color: var(--green-action); }
+        .alert-error { background: var(--red-tint); color: var(--red); }
+        .alert-loading { background: var(--amber-tint); color: var(--amber); }
+        .feature-list { margin: 18px 0 4px; }
         .feature-item {
             display: flex;
             align-items: center;
-            padding: 10px 0;
-            color: #666;
-            font-size: 14px;
+            gap: 12px;
+            padding: 9px 0;
+            color: var(--ink-2);
+            font-size: 13.5px;
         }
         .feature-icon {
             width: 32px;
             height: 32px;
-            background: #f8f9fa;
-            border-radius: 8px;
+            background: var(--ground);
+            border: 1px solid var(--line);
+            border-radius: var(--radius-sm);
             display: flex;
             align-items: center;
             justify-content: center;
-            margin-right: 12px;
-            font-size: 16px;
+            flex: none;
+            color: var(--ink-2);
         }
-        .success-animation {
-            text-align: center;
-            display: none;
-        }
+        .success-animation { text-align: center; display: none; }
         .success-icon {
-            width: 100px;
-            height: 100px;
-            background: #d4edda;
+            width: 72px;
+            height: 72px;
+            background: var(--green-tint);
             border-radius: 50%;
             display: flex;
             align-items: center;
             justify-content: center;
-            margin: 0 auto 20px;
-            font-size: 50px;
-            animation: scaleIn 0.5s ease;
+            margin: 0 auto 18px;
+            color: var(--green-action);
+            animation: scaleIn .45s cubic-bezier(.16, 1, .3, 1);
         }
         @keyframes scaleIn {
             from { transform: scale(0); }
             to { transform: scale(1); }
         }
         .hidden { display: none; }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation: none !important; transition: none !important; }
+            .success-icon { transform: none; }
+        }
     </style>
 </head>
 <body>
@@ -196,48 +196,69 @@
         <!-- Main View -->
         <div id="mainView">
             <div class="logo">
-                <div class="logo-icon">📍</div>
+                <div class="logo-icon" aria-hidden="true">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 21s-7-5.1-7-11a7 7 0 0 1 14 0c0 5.9-7 11-7 11z"/>
+                        <circle cx="12" cy="10" r="2.5"/>
+                    </svg>
+                </div>
                 <h1>ตรวจสอบตำแหน่ง</h1>
                 <p class="subtitle">กำลังรอข้อมูลตำแหน่งและอุปกรณ์</p>
             </div>
 
-            <div id="alertBox" class="alert"></div>
+            <div id="alertBox" class="alert" role="status"></div>
 
             <div class="status-card">
                 <div class="status-item">
                     <span class="status-label">สถานะ GPS</span>
-                    <span class="status-value" id="gpsStatus">⏳ กำลังเปิด...</span>
+                    <span class="status-value" id="gpsStatus">กำลังเปิด…</span>
                 </div>
                 <div class="status-item">
                     <span class="status-label">อุปกรณ์</span>
-                    <span class="status-value" id="deviceStatus">⏳ กำลังตรวจสอบ...</span>
+                    <span class="status-value" id="deviceStatus">กำลังตรวจสอบ…</span>
                 </div>
                 <div class="status-item">
                     <span class="status-label">เครือข่าย</span>
-                    <span class="status-value" id="networkStatus">⏳ กำลังตรวจสอบ...</span>
+                    <span class="status-value" id="networkStatus">กำลังตรวจสอบ…</span>
                 </div>
             </div>
 
             <div class="feature-list">
                 <div class="feature-item">
-                    <div class="feature-icon">📍</div>
+                    <div class="feature-icon" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 21s-7-5.1-7-11a7 7 0 0 1 14 0c0 5.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>
+                        </svg>
+                    </div>
                     <span>ดึงพิกัด GPS และความแม่นยำ</span>
                 </div>
                 <div class="feature-item">
-                    <div class="feature-icon">📱</div>
+                    <div class="feature-icon" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>
+                        </svg>
+                    </div>
                     <span>ข้อมูลอุปกรณ์และเบราว์เซอร์</span>
                 </div>
                 <div class="feature-item">
-                    <div class="feature-icon">🌐</div>
+                    <div class="feature-icon" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/>
+                        </svg>
+                    </div>
                     <span>ข้อมูล IP และเครือข่าย</span>
                 </div>
                 <div class="feature-item">
-                    <div class="feature-icon">🔋</div>
+                    <div class="feature-icon" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="2.5" y="7.5" width="17" height="9" rx="2"/><path d="M22 10.5v3"/><rect x="5" y="10" width="7" height="4" rx="1" fill="currentColor" stroke="none"/>
+                        </svg>
+                    </div>
                     <span>ระดับแบตเตอรี่</span>
                 </div>
             </div>
 
-            <div class="progress-bar">
+            <div class="progress-bar" role="progressbar" aria-label="ความคืบหน้าการส่งข้อมูล">
                 <div class="progress-fill" id="progressFill"></div>
             </div>
 
@@ -248,10 +269,14 @@
 
         <!-- Success View -->
         <div id="successView" class="success-animation">
-            <div class="success-icon">✅</div>
-            <h1>ติดตามสำเร็จ!</h1>
+            <div class="success-icon" aria-hidden="true">
+                <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4.5 12.5l5 5 10-11"/>
+                </svg>
+            </div>
+            <h1>ติดตามสำเร็จ</h1>
             <p class="subtitle">ข้อมูลทั้งหมดถูกส่งเรียบร้อยแล้ว</p>
-            <div class="status-card">
+            <div class="status-card" style="margin-top:18px">
                 <div class="status-item">
                     <span class="status-label">พิกัด</span>
                     <span class="status-value" id="finalCoords">-</span>
@@ -270,7 +295,11 @@
 
     <script>
         const API_BASE = '/api';
-        const sessionID = new URLSearchParams(window.location.search).get('session') || '';
+        // Session id comes from the route (/mobilocate/track/:sessionID) or a
+        // ?session= query override. The server also injects {{.sessionID}}.
+        const sessionID = new URLSearchParams(window.location.search).get('session')
+            || (window.location.pathname.split('/').filter(Boolean).pop())
+            || '{{.sessionID}}';
         let trackingActive = false;
         let watchId = null;
 
@@ -379,13 +408,13 @@
                 // Get GPS
                 let position = null;
                 try {
-                    document.getElementById('gpsStatus').textContent = '📡 กำลังหา GPS...';
+                    document.getElementById('gpsStatus').textContent = 'กำลังหา GPS…';
                     position = await requestGPS();
-                    document.getElementById('gpsStatus').textContent = '✅ เปิดใช้งานแล้ว';
+                    document.getElementById('gpsStatus').textContent = 'เปิดใช้งานแล้ว';
                     updateProgress(50);
                 } catch (gpsError) {
                     console.error('GPS Error:', gpsError);
-                    document.getElementById('gpsStatus').textContent = '⚠️ ไม่สามารถเปิด GPS ได้';
+                    document.getElementById('gpsStatus').textContent = 'ไม่สามารถเปิด GPS ได้';
                 }
 
                 // Get battery

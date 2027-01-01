@@ -9,7 +9,7 @@ World: **LINE OA culture** — the panel speaks the visual language of the chann
 this product already delivers through. Committed green accent, chat-row rhythm,
 read receipts, unread-style badges. It replaced an earlier AI-default admin
 style (dark sidebar, emoji nav, multicolored cards) on the login and dashboard
-surfaces; the remaining admin pages still carry the old style (see Migration).
+surfaces; every remaining admin page has since been migrated (see Migration).
 
 ## Tokens
 
@@ -160,21 +160,25 @@ focus swaps the border and adds a 3px `--green-tint` ring. Placeholder is
 
 ## Migration path for the remaining admin pages
 
-`campaigns`, `templates`, `photos`, `zero-click`, `mobilocate`, `analytics`,
-`users`, `webhooks`, `settings`, `ab-test` still ship the old style (dark
-sidebar, emoji nav, Tailwind CDN, bordered-left stat cards). To bring one page
-over:
+Migration is complete. Every admin page now ships the shared shell
+(`static/js/shell.js` + `static/css/app.css`): `campaigns`, `templates`,
+`photos`, `zero-click`, `mobilocate`, `analytics`, `users`, `webhooks`,
+`settings`, `ab-test`, plus `auth/register` and the public `mobilocate/tracking`
+page. The React SPA (`web/`, served at `/app/*`) is the production admin UI;
+the legacy HTML pages remain as a fallback and for direct POSTs.
 
-1. Copy the `<style>` token block and the icon sprite from
-   `templates/pages/dashboard/index.html`.
-2. Replace the dark sidebar with the `.sidebar` / `.nav-item` markup, marking
-   the current page active.
-3. Replace emoji with `<use href="#i-*"/>` from the sprite.
-4. Convert stat/status visuals to `.stat` / `.pill`; keep `--green-action` for
-   text and `--green-brand` for fills only.
-5. Keep each page's existing JS contracts (cookie auth, same-origin fetch);
-   only markup and classes change.
-6. Re-run `impeccable detect` and the first-viewport check before shipping.
+To bring any future page over:
+
+1. Add the shared head block (theme-color, viewport-fit=cover, manifest,
+   Noto Sans Thai, `/static/css/app.css`) and `<script src="/static/js/shell.js">`
+   + `SB.renderShell('<key>')` at the top of `<body>`.
+2. Wrap content in `<main class="main">` with `.page-head` / `.page-sub` /
+   `.page-actions`.
+3. Use `.panel`, `.table`, `.pill`, `.btn`, `.form-grid` classes; keep
+   `--green-action` for text and `--green-brand` for fills only.
+4. Keep each page's existing JS contracts (cookie auth via `SB.api()`,
+   same-origin fetch); only markup and classes change.
+5. Re-run `impeccable detect` and the first-viewport check before shipping.
 
 ## Verification hooks
 

@@ -126,6 +126,11 @@ func (s *AuthService) Login(username, password string) (*database.User, string, 
 	return &user, token, nil
 }
 
+// GenerateToken generates a JWT token for a user (used after 2FA verification)
+func (s *AuthService) GenerateToken(userID, username, role, lineID string) (string, error) {
+	return middleware.GenerateJWT(s.cfg, userID, username, role, lineID)
+}
+
 func (s *AuthService) RefreshToken(tokenStr string) (string, error) {
 	token, err := middleware.ParseJWT(s.cfg, tokenStr)
 	if err != nil {

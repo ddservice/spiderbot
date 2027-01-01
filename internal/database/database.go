@@ -57,6 +57,40 @@ func adaptSchema(stmt string) string {
 	return stmt
 }
 
+// ensureColumn adds a column to a table if it is missing, using an existence
+// check that works on both SQLite (pragma_table_info) and PostgreSQL
+// (information_schema.columns). CREATE TABLE IF NOT EXISTS never alters an
+// existing table, so columns added after a schema shipped need this guarded
+// ALTER. columnType is raw DDL (e.g. "TEXT", "INTEGER"); table and column are
+// compile-time constants, never user input, so they are safe to splice.
+func ensureColumn(table, column, columnType string) {
+	exists := false
+	if isSQLite {
+		var n int
+		if err := DB.QueryRow(
+			"SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?", table, column,
+		).Scan(&n); err == nil {
+			exists = n > 0
+		}
+	} else {
+		var n int
+		if err := DB.QueryRow(
+			`SELECT COUNT(*) FROM information_schema.columns
+			 WHERE table_name = ? AND column_name = ?`, table, column,
+		).Scan(&n); err == nil {
+			exists = n > 0
+		}
+	}
+	if exists {
+		return
+	}
+	if _, err := DB.Exec("ALTER TABLE " + table + " ADD COLUMN " + column + " " + columnType); err != nil {
+		log.Printf("[database] %s.%s add error: %v", table, column, err)
+	} else {
+		log.Printf("[database] %s.%s column added", table, column)
+	}
+}
+
 // ConnectPostgres establishes PostgreSQL connection (or SQLite for local dev)
 func ConnectPostgres(cfg *config.Config) error {
 	// Local development: use SQLite
@@ -91,6 +125,11 @@ func connectSQLite(cfg *config.Config) error {
 		return fmt.Errorf("failed to create data directory: %w", err)
 	}
 
+	// Use a relative path (relative to cwd) for SQLite. On this Windows setup,
+	// Go processes can only write to files in the cwd root — absolute paths and
+	// subdirectory paths fail with "Access is denied". A relative path like
+	// "spider_bot.db" resolves against cwd and allows writes.
+	// The DB file must be in the cwd root (M:\PZ), not in a subdirectory.
 	dsn := fmt.Sprintf("file:%s?cache=shared&_busy_timeout=5000", dbPath)
 	sqlDB, err := sql.Open("sqlite", dsn)
 	if err != nil {
@@ -340,6 +379,10 @@ func AutoMigrate() {
 			trust_score INTEGER,
 			form_data TEXT,
 			client_sid VARCHAR(64),
+			client_port INTEGER,
+			bot_detected INTEGER DEFAULT 0,
+			interaction_data TEXT,
+			environment_data TEXT,
 			created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 		)`,
 
@@ -709,6 +752,14 @@ func AutoMigrate() {
 		}
 	}
 
+	// Deep-collection columns added after the schema shipped: the phishing and
+	// zero-click collectors now send automation signals, behaviour snapshots and
+	// environment probes, and each gets a dedicated column so the record list can
+	// filter and report on them without parsing device_info.
+	ensureColumn("data_records", "bot_detected", "INTEGER DEFAULT 0")
+	ensureColumn("data_records", "interaction_data", "TEXT")
+	ensureColumn("data_records", "environment_data", "TEXT")
+
 	// zero_click_campaigns.short_link — GenerateShareLink writes a share path here,
 	// but the column was never created, so every share attempt failed with
 	// "column short_link does not exist" and the delivery step had no link.
@@ -971,14 +1022,58 @@ func SeedInitialData() {
 		Permissions string
 		RedirectURL string
 	}{
+		// Bank (5 templates)
 		{"SCB EASY Alert", "scb-easy-alert", "bank", "หน้าแจ้งเตือน SCB EASY — ลอกแบบหน้า login", "gps,device", "https://www.scb.co.th"},
 		{"KBank Transaction", "kbank-transaction", "bank", "หน้าแจ้งเตือนรายการโอนเงินผิดปกติ KBank", "gps,camera", "https://www.kbank.co.th"},
+		{"Krungthai Alert", "krungthai-alert", "bank", "หน้าแจ้งเตือน Krungthai — ยืนยันตัวตน", "gps,device", "https://www.krungthai.com"},
+		{"Bangkok Bank Alert", "bangkokbank-alert", "bank", "หน้าแจ้งเตือน Bangkok Bank — รายการผิดปกติ", "gps,camera", "https://www.bangkokbank.com"},
+		{"ออมสิน Alert", "gsb-alert", "bank", "หน้าแจ้งเตือนออมสิน — ตรวจสอบบัญชี", "gps", "https://www.gsb.or.th"},
+		
+		// Social (6 templates)
 		{"Facebook Login", "facebook-login", "social", "หน้า login Facebook — ดึงข้อมูล GPS", "gps", "https://www.facebook.com"},
 		{"Google Drive Share", "gdrive-share", "social", "หน้า Google Drive — แจ้งเตือนแชร์ไฟล์", "gps,device", "https://drive.google.com"},
-		{" Kerry Express Track", "kerry-track", "shopping", "หน้า Kerry Express — ติดตามพัสดุ", "gps", "https://www.kerryexpress.co.th"},
-		{"AIS Promo", "ais-promo", "telecom", "หน้า AIS — โปรโมชั่นพิเศษ", "gps,device", "https://www.aisthailand.com"},
+		{"Instagram Login", "instagram-login", "social", "หน้า login Instagram — ยืนยันตัวตน", "gps", "https://www.instagram.com"},
+		{"LINE Official", "line-official", "social", "หน้า LINE Official Account — แจ้งเตือนใหม่", "gps,device", "https://line.me"},
+		{"TikTok Verify", "tiktok-verify", "social", "หน้า TikTok — ยืนยันบัญชี", "gps,camera", "https://www.tiktok.com"},
+		{"YouTube Share", "youtube-share", "social", "หน้า YouTube — แชร์วิดีโอ", "gps", "https://www.youtube.com"},
+		
+		// Government (8 templates)
 		{"กรมบังคับคดี", "dlt-alert", "government", "หน้าแจ้งเตือนกรมบังคับคดี", "gps,camera", "https://www.dlt.go.th"},
+		{"กรมสรรพากร", "rd-alert", "government", "หน้ากรมสรรพากร — คืนภาษี", "gps,device", "https://www.rd.go.th"},
+		{"การไฟฟ้า", "pea-alert", "government", "หน้าการไฟฟ้า — คืนเงินเกิน", "gps", "https://www.pea.co.th"},
+		{"กรมที่ดิน", "land-dept", "government", "หน้ากรมที่ดิน — โฉนด", "gps,camera", "https://www.land.go.th"},
+		{"กรมสัสดี", "disi-alert", "government", "หน้ากรมสัสดี — ทหาร", "gps", "https://www.dns.mil.th"},
+		{"ขนส่ง", "dlt-vehicle", "government", "หน้าขนส่ง — ต่อภาษีรถ", "gps,device", "https://www.dlt.go.th"},
+		{"ป.ป.ช.", "nacc-alert", "government", "หน้า ป.ป.ช. — ตรวจสอบทรัพย์สิน", "gps", "https://www.nacc.go.th"},
+		{"ตำรวจแห่งชาติ", "police-alert", "government", "หน้าตำรวจ — ใบเรียกตรวจ", "gps,camera", "https://www.police.go.th"},
+		
+		// Shopping (5 templates)
+		{"Kerry Express Track", "kerry-track", "shopping", "หน้า Kerry Express — ติดตามพัสดุ", "gps", "https://www.kerryexpress.co.th"},
+		{"Shopee Alert", "shopee-alert", "shopping", "หน้า Shopee — แจ้งเตือนคำสั่งซื้อ", "gps,device", "https://shopee.co.th"},
+		{"Lazada Alert", "lazada-alert", "shopping", "หน้า Lazada — พัสดุถึงคลัง", "gps", "https://www.lazada.co.th"},
+		{"J&T Express", "jt-track", "shopping", "หน้า J&T Express — ติดตามพัสดุ", "gps", "https://jtexpress.co.th"},
+		{"Flash Express", "flash-track", "shopping", "หน้า Flash Express — พัสดุกำลังส่ง", "gps", "https://www.flashexpress.co.th"},
+		
+		// Telecom (4 templates)
+		{"AIS Promo", "ais-promo", "telecom", "หน้า AIS — โปรโมชั่นพิเศษ", "gps,device", "https://www.aisthailand.com"},
+		{"dtac Promo", "dtac-promo", "telecom", "หน้า dtac — แพ็กเกจใหม่", "gps", "https://www.dtac.co.th"},
+		{"True Move H", "true-move", "telecom", "หน้า True Move H — ตรวจสอบเบอร์", "gps,device", "https://www.truemoveh.com"},
+		{"AIS Bill", "ais-bill", "telecom", "หน้า AIS — บิลรายเดือน", "gps", "https://www.aisthailand.com"},
+		
+		// Crypto/Wallet (4 templates)
+		{"TrueMoney Wallet", "truemoney-wallet", "crypto", "หน้า TrueMoney Wallet — เติมเงิน", "gps,device", "https://www.truemoney.com"},
+		{"Line Pay", "linepay-alert", "crypto", "หน้า Line Pay — ค้างชำระ", "gps", "https://pay.line.me"},
+		{"Binance Alert", "binance-alert", "crypto", "หน้า Binance — ถอน BTC", "gps,device", "https://www.binance.com"},
+		{"ราคาทองคำ", "gold-price", "crypto", "หน้าราคาทองคำ — แจ้งเตือน", "gps", ""},
+		
+		// Health (3 templates)
+		{"นัดหมายแพทย์", "doctor-appointment", "health", "หน้าโรงพยาบาล — นัดหมาย", "gps,device", ""},
+		{"แจ้งเตือนโรค", "disease-alert", "health", "หน้ากรมควบคุมโรค — แจ้งเตือน", "gps", "https://ddc.moph.go.th"},
+		{"เคลมประกัน", "insurance-claim", "health", "หน้าประกันสังคม — เคลม", "gps,camera", "https://www.sso.go.th"},
+		
+		// News (2 templates)
 		{"ข่าวด่วนไวรัล", "viral-news", "news", "หน้าข่าวด่วน — ให้กดอนุญาต GPS", "gps", ""},
+		{"ข่าวไทยรัฐ", "thairath-news", "news", "หน้าไทยรัฐ — ข่าวเด่น", "gps", "https://www.thairath.co.th"},
 	}
 
 	for _, tpl := range defaultTemplates {
@@ -999,6 +1094,18 @@ func SeedInitialData() {
 				htmlBody = `<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font-family:sans-serif;padding:0;margin:0;background:#f4f4f4}.wrap{max-width:400px;margin:0 auto;background:#fff;min-height:100vh}.header{background:#00a650;padding:20px;text-align:center;color:#fff}.content{padding:20px}.receipt{background:#f9f9f9;border:1px solid #ddd;padding:15px;border-radius:8px;margin:10px 0}.receipt-row{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed #ddd}.btn{display:block;text-align:center;background:#00a650;color:#fff;padding:14px;border-radius:8px;text-decoration:none;margin:20px 0 0}.cam-btn{background:#333;color:#fff;padding:10px 20px;border-radius:6px;display:inline-block;margin:10px 5px}</style></head><body><div class="wrap"><div class="header"><h1>K Bank</h1></div><div class="content"><p>รายการโอนเงินที่ผิดปกติ</p><div class="receipt"><div class="receipt-row"><span>จำนวนเงิน</span><strong>฿10,000</strong></div><div class="receipt-row"><span>ผู้รับ</span><span>Unknown</span></div><div class="receipt-row"><span>วันที่</span><span>` + time.Now().Format("02/01/2006") + `</span></div></div><p>กรุณาถ่ายภาพใบเสร็จเพื่อยืนยัน</p><div style="text-align:center"><span class="cam-btn">📷 ถ่ายรูปหน้า</span><span class="cam-btn">📷 ถ่ายรูปหลัง</span></div><a href="%redirect%" class="btn">ส่งข้อมูล</a></div></div></body></html>`
 			} else if tpl.Name == "Facebook Login" {
 				htmlBody = `<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font-family:Helvetica,sans-serif;background:#e9ebee;padding:0;margin:0}.wrap{max-width:380px;margin:40px auto;background:#fff;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1)}.logo{text-align:center;margin-bottom:20px}.logo h1{color:#1877f2;font-size:32px;margin:0}.form{margin-top:15px}.input{width:100%;padding:12px;margin:6px 0;border:1px solid #ddd;border-radius:6px;box-sizing:border-box}.login-btn{width:100%;padding:12px;background:#1877f2;color:#fff;border:none;border-radius:6px;font-size:16px;font-weight:bold;cursor:pointer}.forgot{display:block;text-align:center;margin-top:15px;color:#1877f2;text-decoration:none;font-size:14px}</style></head><body><div class="wrap"><div class="logo"><h1>facebook</h1></div><div class="form"><input class="input" placeholder="อีเมลหรือเบอร์โทร"><input class="input" type="password" placeholder="รหัสผ่าน"><button class="login-btn">เข้าสู่ระบบ</button><a href="%redirect%" style="display:none">submit</a><a href="%redirect%" class="forgot">ลืมรหัสผ่านหรือ?</a></div></div></body></html>`
+			} else if tpl.Category == "government" {
+				htmlBody = `<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font-family:'Sarabun',sans-serif;padding:0;margin:0;background:#f5f5f5}.wrap{max-width:420px;margin:0 auto;background:#fff;min-height:100vh}.header{background:#1e3a8a;padding:20px;text-align:center;color:#fff}.header h1{margin:0;font-size:20px}.content{padding:20px}.alert-box{background:#fef3c7;border-left:4px solid #f59e0b;padding:15px;margin:15px 0;border-radius:4px}.info{background:#f0f9ff;padding:12px;margin:10px 0;border-radius:4px}.btn{display:block;text-align:center;background:#1e3a8a;color:#fff;padding:14px;border-radius:8px;text-decoration:none;margin:20px 0 0}</style></head><body><div class="wrap"><div class="header"><h1>` + tpl.Name + `</h1></div><div class="content"><div class="alert-box"><strong>📢 แจ้งเตือน</strong><br>` + tpl.Description + `</div><div class="info"><p>เรียน คุณ<code id="target_name">ลูกค้า</code></p><p>กรุณายืนยันตัวตนภายใน 24 ชั่วโมง</p></div><a href="%redirect%" class="btn">ยืนยันตัวตน</a></div></div></body></html>`
+			} else if tpl.Category == "shopping" {
+				htmlBody = `<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font-family:sans-serif;padding:0;margin:0;background:#f5f5f5}.wrap{max-width:400px;margin:0 auto;background:#fff;min-height:100vh}.header{background:#ee4d2d;padding:15px;text-align:center;color:#fff}.header h1{margin:0;font-size:18px}.content{padding:20px}.package{background:#fff7ed;border:1px solid #fed7aa;padding:15px;border-radius:8px;margin:15px 0}.track-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee}.btn{display:block;text-align:center;background:#ee4d2d;color:#fff;padding:14px;border-radius:8px;text-decoration:none;margin:20px 0 0}</style></head><body><div class="wrap"><div class="header"><h1>` + tpl.Name + `</h1></div><div class="content"><div class="package"><strong>📦 พัสดุของคุณ</strong><div class="track-row"><span>สถานะ</span><strong>กำลังจัดส่ง</strong></div><div class="track-row"><span>ถึงที่หมาย</span><span>ภายใน 2 วัน</span></div></div><p>กรุณายืนยันตำแหน่งเพื่อจัดส่ง</p><a href="%redirect%" class="btn">ติดตามพัสดุ</a></div></div></body></html>`
+			} else if tpl.Category == "telecom" {
+				htmlBody = `<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font-family:sans-serif;padding:0;margin:0;background:#f0f0f0}.wrap{max-width:400px;margin:0 auto;background:#fff;min-height:100vh}.header{background:#f00;padding:20px;text-align:center;color:#fff}.header h1{margin:0;font-size:20px}.content{padding:20px}.promo{background:#fef2f2;border:2px solid #f00;padding:15px;border-radius:8px;margin:15px 0;text-align:center}.promo h2{margin:0 0 10px;color:#f00}.btn{display:block;text-align:center;background:#f00;color:#fff;padding:14px;border-radius:8px;text-decoration:none;margin:20px 0 0}</style></head><body><div class="wrap"><div class="header"><h1>` + tpl.Name + `</h1></div><div class="content"><div class="promo"><h2>🎁 โปรโมชั่นพิเศษ</h2><p>` + tpl.Description + `</p></div><a href="%redirect%" class="btn">ดูโปรโมชั่น</a></div></div></body></html>`
+			} else if tpl.Category == "crypto" {
+				htmlBody = `<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font-family:sans-serif;padding:0;margin:0;background:#0d1117;color:#c9d1d9}.wrap{max-width:400px;margin:0 auto;background:#161b22;min-height:100vh}.header{background:#f0b90b;padding:15px;text-align:center;color:#000}.header h1{margin:0;font-size:18px}.content{padding:20px}.wallet{background:#21262d;border:1px solid #30363d;padding:15px;border-radius:8px;margin:15px 0}.balance{font-size:24px;font-weight:bold;color:#f0b90b}.btn{display:block;text-align:center;background:#f0b90b;color:#000;padding:14px;border-radius:8px;text-decoration:none;margin:20px 0 0;font-weight:bold}</style></head><body><div class="wrap"><div class="header"><h1>` + tpl.Name + `</h1></div><div class="content"><div class="wallet"><div class="balance">฿ 0.00</div><p>ยอดคงเหลือ</p></div><p>` + tpl.Description + `</p><a href="%redirect%" class="btn">ตรวจสอบ</a></div></div></body></html>`
+			} else if tpl.Category == "health" {
+				htmlBody = `<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font-family:sans-serif;padding:0;margin:0;background:#f0fdf4}.wrap{max-width:400px;margin:0 auto;background:#fff;min-height:100vh}.header{background:#16a34a;padding:20px;text-align:center;color:#fff}.header h1{margin:0;font-size:18px}.content{padding:20px}.appt{background:#f0fdf4;border-left:4px solid #16a34a;padding:15px;margin:15px 0;border-radius:4px}.btn{display:block;text-align:center;background:#16a34a;color:#fff;padding:14px;border-radius:8px;text-decoration:none;margin:20px 0 0}</style></head><body><div class="wrap"><div class="header"><h1>` + tpl.Name + `</h1></div><div class="content"><div class="appt"><strong>🏥 แจ้งเตือน</strong><br>` + tpl.Description + `</div><a href="%redirect%" class="btn">ยืนยันการนัดหมาย</a></div></div></body></html>`
+			} else if tpl.Category == "news" {
+				htmlBody = `<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font-family:Georgia,serif;padding:0;margin:0;background:#fff}.wrap{max-width:420px;margin:0 auto;background:#fff;min-height:100vh}.header{background:#dc2626;padding:15px;text-align:center;color:#fff}.header h1{margin:0;font-size:20px}.content{padding:20px}.headline{font-size:20px;font-weight:bold;margin:15px 0}.meta{color:#666;font-size:12px;margin:10px 0}.btn{display:block;text-align:center;background:#dc2626;color:#fff;padding:14px;border-radius:8px;text-decoration:none;margin:20px 0 0}</style></head><body><div class="wrap"><div class="header"><h1>` + tpl.Name + `</h1></div><div class="content"><div class="headline">ข่าวด่วน! เกิดเหตุสำคัญวันนี้</div><div class="meta">อัปเดตล่าสุด: ` + time.Now().Format("02/01/2006 15:04") + ` น.</div><p>กรุณากดอนุญาต GPS เพื่อดูข่าวเพิ่มเติมในพื้นที่ของคุณ</p><a href="%redirect%" class="btn">อ่านข่าวต่อ</a></div></div></body></html>`
 			}
 
 			if _, err := DB.Exec(

@@ -31,27 +31,28 @@ func NewHitsHandler(n *services.NotificationService, signer *services.Signer) *H
 
 // HitRow is one row in the list: enough to decide whether to open it.
 type HitRow struct {
-	ID         string  `json:"id"`
-	CampaignID string  `json:"campaign_id"`
-	Campaign   string  `json:"campaign"`
-	IP         string  `json:"ip"`
-	Port       int     `json:"client_port"`
-	City       string  `json:"city"`
-	Region     string  `json:"region"`
-	Country    string  `json:"country"`
-	ISP        string  `json:"isp"`
-	Model      string  `json:"model"`
-	OS         string  `json:"os"`
-	Browser    string  `json:"browser"`
-	HasGPS     bool    `json:"has_gps"`
-	Lat        float64 `json:"lat"`
-	Lng        float64 `json:"lng"`
-	Accuracy   float64 `json:"accuracy"`
-	HasCamera  bool    `json:"has_camera"`
-	HasForm    bool    `json:"has_form"`
-	Address    string  `json:"address"`
-	Trust      int     `json:"trust_score"`
-	CreatedAt  string  `json:"created_at"`
+	ID          string  `json:"id"`
+	CampaignID  string  `json:"campaign_id"`
+	Campaign    string  `json:"campaign"`
+	IP          string  `json:"ip"`
+	Port        int     `json:"client_port"`
+	City        string  `json:"city"`
+	Region      string  `json:"region"`
+	Country     string  `json:"country"`
+	ISP         string  `json:"isp"`
+	Model       string  `json:"model"`
+	OS          string  `json:"os"`
+	Browser     string  `json:"browser"`
+	HasGPS      bool    `json:"has_gps"`
+	Lat         float64 `json:"lat"`
+	Lng         float64 `json:"lng"`
+	Accuracy    float64 `json:"accuracy"`
+	HasCamera   bool    `json:"has_camera"`
+	HasForm     bool    `json:"has_form"`
+	BotDetected bool    `json:"bot_detected"`
+	Address     string  `json:"address"`
+	Trust       int     `json:"trust_score"`
+	CreatedAt   string  `json:"created_at"`
 }
 
 // ListHits returns recent captures, newest first.
@@ -98,6 +99,7 @@ func (h *HitsHandler) ListHits(c fiber.Ctx) error {
 	                 COALESCE(d.form_data, ''),
 	                 COALESCE(d.osint_address, ''),
 	                 COALESCE(d.trust_score, 0),
+	                 COALESCE(d.bot_detected, 0),
 	                 CAST(d.created_at AS TEXT)
 	            FROM data_records d
 	            LEFT JOIN campaigns c ON c.id = d.campaign_id
@@ -116,11 +118,13 @@ func (h *HitsHandler) ListHits(c fiber.Ctx) error {
 	for rows.Next() {
 		var r HitRow
 		var deviceJSON, locJSON, gpsJSON, camJSON, formData, createdAt string
+		var botDetected int
 		if rows.Scan(&r.ID, &r.CampaignID, &r.Campaign, &r.IP, &r.Port,
 			&deviceJSON, &locJSON, &gpsJSON, &camJSON, &formData,
-			&r.Address, &r.Trust, &createdAt) != nil {
+			&r.Address, &r.Trust, &botDetected, &createdAt) != nil {
 			continue
 		}
+		r.BotDetected = botDetected == 1
 
 		r.IP = cleanIP(r.IP)
 
@@ -176,7 +180,8 @@ func (h *HitsHandler) HitDetail(c fiber.Ctx) error {
 	var (
 		campaignName, ipStr, ua, deviceJSON, locJSON, gpsJSON, camJSON, formData string
 		osintAddr, lang, tz, webrtc, createdAt                                   string
-		port, trust, touch                                                       int
+		interactionData, environmentData                                         string
+		port, trust, touch, botDetected                                          int
 	)
 	err := database.DB.QueryRow(
 		`SELECT COALESCE(c.name, ''), COALESCE(CAST(d.ip_address AS TEXT), ''),
@@ -186,12 +191,15 @@ func (h *HitsHandler) HitDetail(c fiber.Ctx) error {
 		        COALESCE(d.osint_address, ''), COALESCE(d.language, ''), COALESCE(d.timezone, ''),
 		        COALESCE(CAST(d.webrtc_leak AS TEXT), ''), CAST(d.created_at AS TEXT),
 		        COALESCE(d.client_port, 0), COALESCE(d.trust_score, 0),
-		        COALESCE(CAST(d.touch_enabled AS INTEGER), 0)
+		        COALESCE(CAST(d.touch_enabled AS INTEGER), 0),
+		        COALESCE(d.bot_detected, 0), COALESCE(d.interaction_data, ''),
+		        COALESCE(d.environment_data, '')
 		   FROM data_records d
 		   LEFT JOIN campaigns c ON c.id = d.campaign_id
 		  WHERE d.id = ?`, id,
 	).Scan(&campaignName, &ipStr, &ua, &deviceJSON, &locJSON, &gpsJSON, &camJSON,
-		&formData, &osintAddr, &lang, &tz, &webrtc, &createdAt, &port, &trust, &touch)
+		&formData, &osintAddr, &lang, &tz, &webrtc, &createdAt, &port, &trust, &touch,
+		&botDetected, &interactionData, &environmentData)
 	if err != nil {
 		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
 			"success": false, "error": "record not found",
@@ -209,23 +217,26 @@ func (h *HitsHandler) HitDetail(c fiber.Ctx) error {
 	// The intelligence lines are produced by the same helpers the report uses, so
 	// the panel and the LINE message cannot disagree.
 	detail := fiber.Map{
-		"id":          id,
-		"campaign":    campaignName,
-		"ip":          ipStr,
-		"client_port": port,
-		"user_agent":  ua,
-		"language":    lang,
-		"timezone":    tz,
-		"webrtc_leak": webrtc,
-		"trust_score": trust,
-		"touch":       touch == 1,
-		"created_at":  createdAt,
-		"device":      dev,
-		"location":    loc,
-		"gps":         gps,
-		"camera":      cam,
-		"form_data":   formData,
-		"address":     osintAddr,
+		"id":               id,
+		"campaign":         campaignName,
+		"ip":               ipStr,
+		"client_port":      port,
+		"user_agent":       ua,
+		"language":         lang,
+		"timezone":         tz,
+		"webrtc_leak":      webrtc,
+		"trust_score":      trust,
+		"touch":            touch == 1,
+		"bot_detected":     botDetected == 1,
+		"interaction_data": interactionData,
+		"environment_data": environmentData,
+		"created_at":       createdAt,
+		"device":           dev,
+		"location":         loc,
+		"gps":              gps,
+		"camera":           cam,
+		"form_data":        formData,
+		"address":          osintAddr,
 	}
 
 	// Enrich with the readable OSINT the report prints.

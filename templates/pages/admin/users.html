@@ -2,105 +2,94 @@
 <html lang="th">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#3B82F6">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#06c755">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="SPIDER-BOT">
   <link rel="manifest" href="/manifest.json">
   <link rel="apple-touch-icon" href="/static/img/icon-192.png">
-  <title>Users - SPIDER-BOT v5</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <title>ผู้ใช้ · SPIDER-BOT v5</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/app.css">
 </head>
-<body class="bg-gray-100 text-gray-900">
-  <div class="flex min-h-screen">
-  <aside class="w-64 bg-gray-900 text-white fixed h-full overflow-y-auto">
-    <div class="p-6">
-      <h1 class="text-2xl font-bold text-blue-400">SPIDER-BOT</h1>
-      <p class="text-xs text-gray-400 mt-1">v5.0 Admin Panel</p>
-    </div>
-    <nav class="mt-4">
-      <a href="/admin/dashboard" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📊</span> Dashboard</a>
-      <a href="/admin/campaigns" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🎣</span> Campaigns</a>
-      <a href="/admin/ab-test" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🔬</span> A/B Testing</a>
-      <a href="/admin/zero-click" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">👆</span> Zero Click</a>
-      <a href="/admin/templates" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📄</span> Templates</a>
-      <a href="/admin/photos" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🖼️</span> Photos</a>
-      <a href="/admin/mobilocate" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📍</span> MobiLocate</a>
-      <a href="/admin/analytics" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">📈</span> Analytics</a>
-      <a href="/admin/settings" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">⚙️</span> Settings</a>
-      <a href="/admin/users" class="flex items-center px-6 py-3 bg-blue-600 text-white"><span class="mr-3">👥</span> Users</a>
-      <a href="/admin/webhooks" class="flex items-center px-6 py-3 hover:bg-gray-800 text-gray-300"><span class="mr-3">🔗</span> Webhooks</a>
-    </nav>
-  </aside>
+<body>
+  <script src="/static/js/shell.js"></script>
+  <script>SB.renderShell('users');</script>
 
-    <main class="ml-64 flex-1 p-8">
-      <div class="mb-8 flex justify-between items-center">
-        <div>
-          <h2 class="text-3xl font-bold text-gray-800">Users</h2>
-          <p class="text-gray-600 mt-1">จัดการผู้ใช้งานระบบ — <span id="userCount">0</span> คน</p>
-        </div>
-        <button onclick="openCreate()" class="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium">+ New User</button>
+  <main class="main">
+    <div class="page-head">
+      <div>
+        <h1>ผู้ใช้</h1>
+        <p class="page-sub">บัญชีผู้ดูแลระบบและสมาชิก <span id="userCount"></span></p>
       </div>
+      <div class="page-actions">
+        <button type="button" class="btn btn-primary" onclick="openCreate()">เพิ่มผู้ใช้</button>
+      </div>
+    </div>
 
-      <div id="banner" class="hidden mb-4 px-4 py-3 rounded-lg text-sm"></div>
+    <div id="banner" class="alert alert-info hidden"></div>
 
-      <div class="bg-white rounded-lg shadow overflow-hidden">
-        <table class="min-w-full">
-          <thead class="bg-gray-50">
+    <div class="panel">
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
             <tr>
-              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Name</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Contact</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Role</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
+              <th>ชื่อ</th>
+              <th>ติดต่อ</th>
+              <th>สิทธิ์</th>
+              <th>สถานะ</th>
+              <th></th>
             </tr>
           </thead>
-          <tbody id="usersTable" class="divide-y divide-gray-200">
-            <tr><td colspan="5" class="px-6 py-8 text-center text-gray-500">Loading users…</td></tr>
+          <tbody id="usersTable">
+            <tr><td colspan="5"><div class="skeleton" style="width:70%"></div></td></tr>
           </tbody>
         </table>
       </div>
-    </main>
-  </div>
+    </div>
+  </main>
 
   <!-- Create / Edit modal -->
-  <div id="userModal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-lg p-6 w-full max-w-lg max-h-screen overflow-y-auto">
-      <h3 id="modalTitle" class="text-lg font-semibold text-gray-800 mb-4">New User</h3>
+  <div id="userModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <h3 id="modalTitle">เพิ่มผู้ใช้</h3>
+      <p class="modal-sub" id="modalSub">สร้างบัญชีผู้ดูแลระบบหรือสมาชิกใหม่</p>
       <form onsubmit="return submitUser(event)">
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div class="md:col-span-2">
-            <label class="block text-sm font-medium text-gray-700 mb-1">ชื่อ-สกุล *</label>
-            <input id="uName" required class="w-full px-4 py-2 border rounded-lg">
+        <div class="form-grid">
+          <div class="field full">
+            <label for="uName">ชื่อ-สกุล *</label>
+            <input id="uName" type="text" required autocomplete="name">
           </div>
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">Username *</label>
-            <input id="uUsername" required class="w-full px-4 py-2 border rounded-lg">
+          <div class="field">
+            <label for="uUsername">Username *</label>
+            <input id="uUsername" type="text" required autocomplete="username">
           </div>
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">Password <span id="pwHint" class="text-gray-400">*</span></label>
-            <input id="uPassword" type="password" class="w-full px-4 py-2 border rounded-lg" autocomplete="new-password">
+          <div class="field">
+            <label for="uPassword">รหัสผ่าน <span id="pwHint" class="muted small">*</span></label>
+            <input id="uPassword" type="password" autocomplete="new-password">
           </div>
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
-            <input id="uEmail" type="email" class="w-full px-4 py-2 border rounded-lg">
+          <div class="field">
+            <label for="uEmail">Email</label>
+            <input id="uEmail" type="email" autocomplete="email">
           </div>
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">Phone</label>
-            <input id="uPhone" type="tel" class="w-full px-4 py-2 border rounded-lg">
+          <div class="field">
+            <label for="uPhone">เบอร์โทร</label>
+            <input id="uPhone" type="tel" autocomplete="tel">
           </div>
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">Role</label>
-            <select id="uRole" class="w-full px-4 py-2 border rounded-lg">
+          <div class="field">
+            <label for="uRole">สิทธิ์</label>
+            <select id="uRole">
               <option value="operator">operator</option>
               <option value="viewer">viewer</option>
               <option value="manager">manager</option>
               <option value="admin">admin</option>
             </select>
           </div>
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">Status</label>
-            <select id="uStatus" class="w-full px-4 py-2 border rounded-lg">
+          <div class="field">
+            <label for="uStatus">สถานะ</label>
+            <select id="uStatus">
               <option value="active">active</option>
               <option value="pending">pending</option>
               <option value="suspended">suspended</option>
@@ -109,161 +98,149 @@
             </select>
           </div>
         </div>
-        <p id="modalError" class="hidden mt-4 text-sm text-red-600"></p>
-        <div class="flex gap-3 mt-6">
-          <button type="button" onclick="closeModal()" class="px-4 py-2 bg-gray-200 text-gray-800 rounded-lg hover:bg-gray-300">ยกเลิก</button>
-          <button type="submit" id="submitBtn" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">บันทึก</button>
+        <p id="modalError" class="msg error"></p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" onclick="closeModal()">ยกเลิก</button>
+          <button type="submit" id="submitBtn" class="btn btn-primary">บันทึก</button>
         </div>
       </form>
     </div>
   </div>
 
 <script>
-// The JWT lives in an HttpOnly cookie, so the browser sends it automatically
-// for same-origin requests. We never read it from JavaScript.
-const api = async (path, options = {}) => {
-  const res = await fetch(path, {
-    credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
-    ...options,
-  });
-  let body = {};
-  try { body = await res.json(); } catch (_) {}
-  return { status: res.status, body };
-};
+(function () {
+  'use strict';
 
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  // The JWT lives in an HttpOnly cookie, so the browser sends it automatically
+  // for same-origin requests. We never read it from JavaScript.
+  let editingId = null;
+  let USERS = [];
 
-let editingId = null;
-let USERS = [];
-
-function banner(message, kind = 'ok') {
-  const el = document.getElementById('banner');
-  el.textContent = message;
-  el.className = 'mb-4 px-4 py-3 rounded-lg text-sm ' +
-    (kind === 'ok' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800');
-  el.classList.remove('hidden');
-  setTimeout(() => el.classList.add('hidden'), 4000);
-}
-
-async function loadUsers() {
-  const tbody = document.getElementById('usersTable');
-  const { status, body } = await api('/api/admin/users');
-  if (status !== 200 || !body.success) {
-    tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-8 text-center text-red-600">โหลดไม่สำเร็จ (HTTP ${status})</td></tr>`;
-    return;
+  function banner(message, kind) {
+    const el = document.getElementById('banner');
+    el.textContent = message;
+    el.className = 'alert ' + (kind === 'err' ? 'alert-error' : 'alert-info');
+    clearTimeout(banner._t);
+    banner._t = setTimeout(function () { el.classList.add('hidden'); }, 4000);
   }
-  USERS = body.data || [];
-  document.getElementById('userCount').textContent = USERS.length;
-  if (USERS.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-8 text-center text-gray-500">ยังไม่มีผู้ใช้</td></tr>';
-    return;
+
+  async function loadUsers() {
+    const tbody = document.getElementById('usersTable');
+    const { status, body } = await SB.api('/api/admin/users');
+    if (status !== 200 || !body.success) {
+      tbody.innerHTML = '<tr><td colspan="5"><div class="empty">โหลดไม่สำเร็จ (HTTP ' + status + ') <button class="retry" onclick="loadUsers()">ลองใหม่</button></div></td></tr>';
+      return;
+    }
+    USERS = body.data || [];
+    document.getElementById('userCount').textContent = '· ' + USERS.length + ' คน';
+    if (USERS.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5"><div class="empty">ยังไม่มีผู้ใช้</div></td></tr>';
+      return;
+    }
+    tbody.innerHTML = USERS.map(function (u) {
+      return '<tr>' +
+        '<td><div style="font-weight:500">' + SB.escapeHtml(u.name || u.username) + '</div>' +
+          '<div class="small muted">@' + SB.escapeHtml(u.username) + '</div></td>' +
+        '<td class="small muted">' + SB.escapeHtml(u.email || '—') + (u.phone ? '<br>' + SB.escapeHtml(u.phone) : '') + '</td>' +
+        '<td><span class="pill pill-telegram">' + SB.escapeHtml(u.role) + '</span></td>' +
+        '<td>' + SB.statusPill(u.status) + '</td>' +
+        '<td class="text-right nowrap">' +
+          '<button class="btn btn-secondary btn-sm" onclick="openEdit(\'' + SB.escapeHtml(u.id) + '\')">แก้ไข</button> ' +
+          '<button class="btn btn-danger btn-sm" onclick="deleteUser(\'' + SB.escapeHtml(u.id) + '\',\'' + SB.escapeHtml(u.username) + '\')">ลบ</button>' +
+        '</td>' +
+      '</tr>';
+    }).join('');
   }
-  tbody.innerHTML = USERS.map(u => {
-    const statusClass = u.status === 'active' ? 'bg-green-100 text-green-800'
-      : u.status === 'pending' ? 'bg-yellow-100 text-yellow-800'
-      : 'bg-red-100 text-red-800';
-    return `<tr class="hover:bg-gray-50">
-      <td class="px-6 py-4">
-        <div class="font-medium">${esc(u.name || u.username)}</div>
-        <div class="text-xs text-gray-400">@${esc(u.username)}</div>
-      </td>
-      <td class="px-6 py-4 text-sm text-gray-500">${esc(u.email || '—')}<br><span class="text-xs">${esc(u.phone || '')}</span></td>
-      <td class="px-6 py-4"><span class="px-2 py-1 bg-purple-100 text-purple-800 rounded text-xs">${esc(u.role)}</span></td>
-      <td class="px-6 py-4"><span class="px-2 py-1 rounded-full text-xs ${statusClass}">${esc(u.status)}</span></td>
-      <td class="px-6 py-4 flex gap-2">
-        <button onclick="openEdit('${esc(u.id)}')" class="px-3 py-1 bg-blue-600 text-white rounded text-sm">แก้ไข</button>
-        <button onclick="deleteUser('${esc(u.id)}','${esc(u.username)}')" class="px-3 py-1 bg-red-600 text-white rounded text-sm">ลบ</button>
-      </td>
-    </tr>`;
-  }).join('');
-}
 
-function openCreate() {
-  editingId = null;
-  document.getElementById('modalTitle').textContent = 'New User';
-  document.getElementById('pwHint').textContent = '*';
-  ['uName','uUsername','uPassword','uEmail','uPhone'].forEach(id => document.getElementById(id).value = '');
-  document.getElementById('uRole').value = 'operator';
-  document.getElementById('uStatus').value = 'active';
-  document.getElementById('uUsername').disabled = false;
-  document.getElementById('modalError').classList.add('hidden');
-  document.getElementById('userModal').classList.remove('hidden');
-}
-
-function openEdit(id) {
-  const u = USERS.find(x => x.id === id);
-  if (!u) return;
-  editingId = id;
-  document.getElementById('modalTitle').textContent = 'Edit User — @' + u.username;
-  document.getElementById('pwHint').textContent = '(เว้นว่าง = ไม่เปลี่ยน)';
-  document.getElementById('uName').value = u.name || '';
-  document.getElementById('uUsername').value = u.username || '';
-  document.getElementById('uUsername').disabled = true;
-  document.getElementById('uPassword').value = '';
-  document.getElementById('uEmail').value = u.email || '';
-  document.getElementById('uPhone').value = u.phone || '';
-  document.getElementById('uRole').value = u.role || 'operator';
-  document.getElementById('uStatus').value = u.status || 'active';
-  document.getElementById('modalError').classList.add('hidden');
-  document.getElementById('userModal').classList.remove('hidden');
-}
-
-function closeModal() {
-  document.getElementById('userModal').classList.add('hidden');
-}
-
-async function submitUser(e) {
-  e.preventDefault();
-  const err = document.getElementById('modalError');
-  err.classList.add('hidden');
-
-  const payload = {
-    name: document.getElementById('uName').value.trim(),
-    email: document.getElementById('uEmail').value.trim(),
-    phone: document.getElementById('uPhone').value.trim(),
-    role: document.getElementById('uRole').value,
-    status: document.getElementById('uStatus').value,
+  window.openCreate = function () {
+    editingId = null;
+    document.getElementById('modalTitle').textContent = 'เพิ่มผู้ใช้';
+    document.getElementById('modalSub').textContent = 'สร้างบัญชีผู้ดูแลระบบหรือสมาชิกใหม่';
+    document.getElementById('pwHint').textContent = '*';
+    ['uName', 'uUsername', 'uPassword', 'uEmail', 'uPhone'].forEach(function (id) { document.getElementById(id).value = ''; });
+    document.getElementById('uRole').value = 'operator';
+    document.getElementById('uStatus').value = 'active';
+    document.getElementById('uUsername').disabled = false;
+    document.getElementById('modalError').className = 'msg error';
+    document.getElementById('userModal').classList.add('open');
   };
-  const password = document.getElementById('uPassword').value;
 
-  let result;
-  if (editingId) {
-    if (password) payload.password = password;
-    result = await api('/api/admin/users/' + editingId, { method: 'PUT', body: JSON.stringify(payload) });
-  } else {
-    payload.username = document.getElementById('uUsername').value.trim();
-    payload.password = password;
-    result = await api('/api/admin/users', { method: 'POST', body: JSON.stringify(payload) });
-  }
+  window.openEdit = function (id) {
+    const u = USERS.filter(function (x) { return x.id === id; })[0];
+    if (!u) return;
+    editingId = id;
+    document.getElementById('modalTitle').textContent = 'แก้ไขผู้ใช้';
+    document.getElementById('modalSub').textContent = '@' + u.username;
+    document.getElementById('pwHint').textContent = '(เว้นว่าง = ไม่เปลี่ยน)';
+    document.getElementById('uName').value = u.name || '';
+    document.getElementById('uUsername').value = u.username || '';
+    document.getElementById('uUsername').disabled = true;
+    document.getElementById('uPassword').value = '';
+    document.getElementById('uEmail').value = u.email || '';
+    document.getElementById('uPhone').value = u.phone || '';
+    document.getElementById('uRole').value = u.role || 'operator';
+    document.getElementById('uStatus').value = u.status || 'active';
+    document.getElementById('modalError').className = 'msg error';
+    document.getElementById('userModal').classList.add('open');
+  };
 
-  if (result.status === 200 && result.body.success) {
-    closeModal();
-    banner(editingId ? 'แก้ไขผู้ใช้แล้ว' : 'สร้างผู้ใช้แล้ว');
-    loadUsers();
-  } else {
-    err.textContent = result.body.error || ('บันทึกไม่สำเร็จ (HTTP ' + result.status + ')');
-    err.classList.remove('hidden');
-  }
-  return false;
-}
+  window.closeModal = function () {
+    document.getElementById('userModal').classList.remove('open');
+  };
 
-async function deleteUser(id, username) {
-  if (!confirm('ลบผู้ใช้ @' + username + ' ?')) return;
-  const { status, body } = await api('/api/admin/users/' + id, { method: 'DELETE' });
-  if (status === 200 && body.success) {
-    banner('ลบผู้ใช้แล้ว');
-    loadUsers();
-  } else {
-    banner(body.error || 'ลบไม่สำเร็จ', 'err');
-  }
-}
+  window.submitUser = async function (e) {
+    e.preventDefault();
+    const err = document.getElementById('modalError');
+    err.className = 'msg error';
 
-loadUsers();
-</script>
+    const payload = {
+      name: document.getElementById('uName').value.trim(),
+      email: document.getElementById('uEmail').value.trim(),
+      phone: document.getElementById('uPhone').value.trim(),
+      role: document.getElementById('uRole').value,
+      status: document.getElementById('uStatus').value,
+    };
+    const password = document.getElementById('uPassword').value;
 
-<script>
-if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/static/js/service-worker.js').then(() => console.log('SW registered')).catch(err => console.log('SW failed:', err)); }
+    let result;
+    if (editingId) {
+      if (password) payload.password = password;
+      result = await SB.api('/api/admin/users/' + editingId, { method: 'PUT', body: JSON.stringify(payload) });
+    } else {
+      payload.username = document.getElementById('uUsername').value.trim();
+      payload.password = password;
+      result = await SB.api('/api/admin/users', { method: 'POST', body: JSON.stringify(payload) });
+    }
+
+    if (result.status === 200 && result.body.success) {
+      closeModal();
+      banner(editingId ? 'แก้ไขผู้ใช้แล้ว' : 'สร้างผู้ใช้แล้ว');
+      loadUsers();
+    } else {
+      err.textContent = result.body.error || ('บันทึกไม่สำเร็จ (HTTP ' + result.status + ')');
+      err.className = 'msg error';
+    }
+    return false;
+  };
+
+  window.deleteUser = async function (id, username) {
+    if (!confirm('ลบผู้ใช้ @' + username + ' ?')) return;
+    const { status, body } = await SB.api('/api/admin/users/' + id, { method: 'DELETE' });
+    if (status === 200 && body.success) {
+      banner('ลบผู้ใช้แล้ว');
+      loadUsers();
+    } else {
+      banner(body.error || 'ลบไม่สำเร็จ', 'err');
+    }
+  };
+
+  // Close the modal with Escape, like the SPA does.
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeModal();
+  });
+
+  loadUsers();
+})();
 </script>
 </body>
 </html>

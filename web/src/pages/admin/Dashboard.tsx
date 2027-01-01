@@ -279,6 +279,11 @@ export function DashboardPage() {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">
                     {campaignNames.current[r.campaign_id] ?? r.campaign_name ?? `แคมเปญ #${String(r.campaign_id).slice(0, 8)}`}
+                    {r.bot_detected && (
+                      <span className="ml-1.5 rounded-pill bg-ground px-1.5 py-0.5 align-middle text-[10.5px] font-bold text-ink-2">
+                        บอท
+                      </span>
+                    )}
                   </span>
                   {liveDeviceSummary(r.device) && (
                     <span className="block truncate text-[11.5px] text-ink-3">

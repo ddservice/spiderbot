@@ -18,11 +18,12 @@ import (
 // AuthHandler handles authentication endpoints
 type AuthHandler struct {
 	authService *services.AuthService
+	twoFactorService *services.TwoFactorService
 	cfg         *config.Config
 }
 
-func NewAuthHandler(authService *services.AuthService, cfg *config.Config) *AuthHandler {
-	return &AuthHandler{authService: authService, cfg: cfg}
+func NewAuthHandler(authService *services.AuthService, twoFactorService *services.TwoFactorService, cfg *config.Config) *AuthHandler {
+	return &AuthHandler{authService: authService, twoFactorService: twoFactorService, cfg: cfg}
 }
 
 func (h *AuthHandler) Login(c fiber.Ctx) error {
@@ -39,6 +40,19 @@ func (h *AuthHandler) Login(c fiber.Ctx) error {
 	if err != nil {
 		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"success": false, "error": err.Error()})
 	}
+
+	// Check if 2FA is enabled for this user
+	twoFactorEnabled, _, _ := h.twoFactorService.Is2FAEnabled(user.ID.String())
+
+	// If 2FA is enabled, don't set the JWT cookie yet - require 2FA verification first
+	if twoFactorEnabled {
+		return c.JSON(fiber.Map{
+			"success":            true,
+			"two_factor_required": true,
+			"data":               user,
+		})
+	}
+
 	// HttpOnly cookie so page navigation works without exposing the JWT to JS.
 	c.Cookie(&fiber.Cookie{
 		Name:     "jwt_token",
@@ -110,11 +124,158 @@ func (h *AuthHandler) ResetPassword(c fiber.Ctx) error {
 }
 
 func (h *AuthHandler) Setup2FA(c fiber.Ctx) error {
-	return c.JSON(fiber.Map{"success": true, "data": fiber.Map{"secret": "JBSWY3DPEHPK3PXP"}})
+	userID := middleware.GetUserID(c)
+	if userID == "" {
+		return c.JSON(fiber.Map{"success": false, "error": "Unauthorized"})
+	}
+
+	enabled, _, err := h.twoFactorService.Is2FAEnabled(userID)
+	if err != nil {
+		return c.JSON(fiber.Map{"success": false, "error": err.Error()})
+	}
+	if enabled {
+		return c.JSON(fiber.Map{"success": false, "error": "2FA is already enabled. Disable it first."})
+	}
+
+	secret, err := h.twoFactorService.GenerateSecret(userID)
+	if err != nil {
+		return c.JSON(fiber.Map{"success": false, "error": err.Error()})
+	}
+
+	// Store the secret temporarily (not enabled yet until verified)
+	database.DB.Exec("UPDATE users SET two_factor_secret = ? WHERE id = ?", secret, userID)
+
+	// Use the real username in the provisioning URL so the authenticator app
+	// shows a meaningful label.
+	var username string
+	database.DB.QueryRow("SELECT username FROM users WHERE id = ?", userID).Scan(&username)
+	provisioningURL := h.twoFactorService.GetProvisioningURL(username, secret)
+	return c.JSON(fiber.Map{"success": true, "data": fiber.Map{"secret": secret, "provisioning_url": provisioningURL}})
 }
 
 func (h *AuthHandler) Verify2FA(c fiber.Ctx) error {
-	return c.JSON(fiber.Map{"success": true, "message": "2FA verified"})
+	userID := middleware.GetUserID(c)
+	if userID == "" {
+		return c.JSON(fiber.Map{"success": false, "error": "Unauthorized"})
+	}
+
+	var req struct {
+		Code string `json:"code"`
+	}
+	if err := json.Unmarshal(c.Request().Body(), &req); err != nil {
+		return c.JSON(fiber.Map{"success": false, "error": "Invalid request"})
+	}
+
+	// Get the secret from DB
+	var secret string
+	err := database.DB.QueryRow("SELECT COALESCE(two_factor_secret, '') FROM users WHERE id = ?", userID).Scan(&secret)
+	if err != nil || secret == "" {
+		return c.JSON(fiber.Map{"success": false, "error": "2FA not set up. Call /auth/2fa/setup first."})
+	}
+
+	valid, err := h.twoFactorService.ValidateCode(secret, req.Code)
+	if err != nil {
+		return c.JSON(fiber.Map{"success": false, "error": err.Error()})
+	}
+	if !valid {
+		return c.JSON(fiber.Map{"success": false, "error": "Invalid code"})
+	}
+
+	// Enable 2FA
+	if err := h.twoFactorService.Enable2FA(userID); err != nil {
+		return c.JSON(fiber.Map{"success": false, "error": err.Error()})
+	}
+
+	return c.JSON(fiber.Map{"success": true, "message": "2FA enabled successfully"})
+}
+
+// Disable2FA turns off two-factor authentication for the current user.
+// It also clears any pending (unverified) secret, so a user who ran setup
+// but never verified can still cancel.
+// POST /api/auth/2fa/disable
+func (h *AuthHandler) Disable2FA(c fiber.Ctx) error {
+	userID := middleware.GetUserID(c)
+	if userID == "" {
+		return c.JSON(fiber.Map{"success": false, "error": "Unauthorized"})
+	}
+
+	if err := h.twoFactorService.Disable2FA(userID); err != nil {
+		return c.JSON(fiber.Map{"success": false, "error": err.Error()})
+	}
+
+	return c.JSON(fiber.Map{"success": true, "message": "2FA disabled"})
+}
+
+// Verify2FALogin verifies the 2FA code during login and sets the JWT cookie.
+// The password was already checked by the first /auth/login call, so this
+// endpoint only needs the username + TOTP code. It re-reads the user from the
+// DB (status must still be active) and issues the JWT itself.
+// POST /api/auth/2fa/verify-login
+func (h *AuthHandler) Verify2FALogin(c fiber.Ctx) error {
+	var req struct {
+		Username string `json:"username"`
+		Code     string `json:"code"`
+	}
+	if err := json.Unmarshal(c.Request().Body(), &req); err != nil {
+		return c.JSON(fiber.Map{"success": false, "error": "Invalid request"})
+	}
+	if req.Username == "" || req.Code == "" {
+		return c.JSON(fiber.Map{"success": false, "error": "Username and code are required"})
+	}
+
+	// Re-read the user: the first login already verified the password, but the
+	// account could have been suspended in the meantime.
+	var user database.User
+	err := database.DB.QueryRow(
+		"SELECT id, name, username, role, status, COALESCE(line_id, ''), COALESCE(two_factor_secret, '') FROM users WHERE username = ?",
+		req.Username).Scan(
+		&user.ID, &user.Name, &user.Username, &user.Role, &user.Status, &user.LineID, &user.TwoFactorSecret)
+	if err != nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"success": false, "error": "User not found"})
+	}
+	if user.Status != "active" {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"success": false, "error": "Account is " + user.Status})
+	}
+	if user.TwoFactorSecret == "" {
+		return c.JSON(fiber.Map{"success": false, "error": "2FA not set up for this account"})
+	}
+
+	// Validate the code
+	valid, err := h.twoFactorService.ValidateCode(user.TwoFactorSecret, req.Code)
+	if err != nil {
+		return c.JSON(fiber.Map{"success": false, "error": err.Error()})
+	}
+	if !valid {
+		return c.JSON(fiber.Map{"success": false, "error": "Invalid 2FA code"})
+	}
+
+	// Generate JWT token
+	token, err := h.authService.GenerateToken(user.ID.String(), user.Username, user.Role, user.LineID)
+	if err != nil {
+		return c.JSON(fiber.Map{"success": false, "error": "Failed to generate token"})
+	}
+
+	// Update last login
+	now := time.Now()
+	if _, err := database.DB.Exec(
+		"UPDATE users SET last_login = ? WHERE id = ?",
+		now.Format("2006-01-02 15:04:05-07:00"), user.ID.String(),
+	); err != nil {
+		// Non-fatal: the token is already valid.
+		_ = err
+	}
+
+	// Set JWT cookie
+	c.Cookie(&fiber.Cookie{
+		Name:     "jwt_token",
+		Value:    token,
+		Expires:  time.Now().Add(24 * time.Hour),
+		HTTPOnly: true,
+		SameSite: "Lax",
+		Path:     "/",
+	})
+
+	return c.JSON(fiber.Map{"success": true, "token": token, "data": user})
 }
 
 // CampaignHandler extensions

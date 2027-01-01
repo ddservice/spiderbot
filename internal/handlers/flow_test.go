@@ -66,7 +66,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	analyticsService := services.NewAnalyticsService()
 	renderEngine := templatengine.NewRenderer()
 
-	authHandler := handlers.NewAuthHandler(authService, cfg)
+	authHandler := handlers.NewAuthHandler(authService, services.NewTwoFactorService(), cfg)
 	campaignHandler := handlers.NewCampaignHandler(campaignService, workflowService, notificationService,
 		schedulerService, autoReplyService, webhookService)
 	captureHandler := handlers.NewCaptureHandler(renderEngine)

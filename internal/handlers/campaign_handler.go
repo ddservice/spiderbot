@@ -517,6 +517,21 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 		deviceInfo["os"] = parsed["os"]
 	}
 	versions := utils.ParseVersionDetails(userAgent)
+	// Column-bound copies: the dedicated os_version/browser_version columns are
+	// what the record list and filters read, so they must be filled from the UA
+	// parse even though device_info also carries them.
+	colOSVersion := versions["os_version"]
+	colBrowserVersion := versions["browser_version"]
+	// colTimezone and colNetworkType are filled further down from the timezone and
+	// connection payloads; declared here so the INSERT below can use them.
+	colTimezone := ""
+	colNetworkType := ""
+	// Column-bound copies of the new deep-collection blobs. interaction_data and
+	// environment_data store the raw JSON; bot_detected is derived from the
+	// automation signals so a query can filter without parsing device_info.
+	colBotDetected := 0
+	colInteractionData := ""
+	colEnvironmentData := ""
 	if v := versions["os_version"]; v != "" {
 		deviceInfo["os_version"] = v
 	}
@@ -592,15 +607,20 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 		}
 	}
 
-	// Build GPS data
+	// Build GPS data.
+	//
+	// The collector is trusted for structure but not for values: a malformed client,
+	// a bot, or a hand-crafted request can send lat=999 or a negative accuracy, and
+	// that would poison the record and every map that reads it. Each field is
+	// range-checked here so the stored fix is always physically possible.
 	gpsData := fiber.Map{}
-	if lat, ok := body["lat"].(float64); ok {
+	if lat, ok := body["lat"].(float64); ok && lat >= -90 && lat <= 90 {
 		gpsData["lat"] = lat
 	}
-	if lng, ok := body["lng"].(float64); ok {
+	if lng, ok := body["lng"].(float64); ok && lng >= -180 && lng <= 180 {
 		gpsData["lng"] = lng
 	}
-	if gpsAcc, ok := body["gps_acc"].(float64); ok {
+	if gpsAcc, ok := body["gps_acc"].(float64); ok && gpsAcc >= 0 && gpsAcc <= 100000 {
 		gpsData["accuracy"] = gpsAcc
 	}
 	if gpsAlt, ok := body["gps_alt"].(float64); ok {
@@ -633,6 +653,17 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 		if json.Unmarshal([]byte(timezone), &tzMap) == nil {
 			if tz, ok := tzMap["timezone"].(string); ok {
 				location["timezone"] = tz
+				if tz != "" {
+					colTimezone = tz
+				}
+			}
+			// The zero-click collector names the field "zone"; accept both so a
+			// zero-click read fills the same column a phishing visit does.
+			if colTimezone == "" {
+				if tz, ok := tzMap["zone"].(string); ok && tz != "" {
+					colTimezone = tz
+					location["timezone"] = tz
+				}
 			}
 			if offset, ok := tzMap["offset"].(float64); ok {
 				location["tz_offset"] = int(offset)
@@ -675,6 +706,17 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 	connection := "{}"
 	if cn, ok := body["connection"].(string); ok && cn != "" {
 		connection = cn
+		// The network_type column is what the record list filters on. The browser
+		// never names the carrier, but effectiveType ("4g"/"3g") is the closest
+		// honest value, and a WiFi connection shows up as a LAN WebRTC address.
+		var connMap map[string]interface{}
+		if json.Unmarshal([]byte(cn), &connMap) == nil {
+			if et, ok := connMap["effectiveType"].(string); ok && et != "" {
+				colNetworkType = et
+			} else if t, ok := connMap["type"].(string); ok && t != "" {
+				colNetworkType = t
+			}
+		}
 	}
 	webGL := "{}"
 	if wg, ok := body["webgl"].(string); ok && wg != "" {
@@ -790,6 +832,12 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 				pv = strings.ReplaceAll(pv, "_", ".")
 				deviceInfo["platform_version"] = pv
 				deviceInfo["os_version"] = pv
+				// The high-entropy platform version is the accurate Android release
+				// ("14.0.0"); the reduced UA only says "Android 10; K". Prefer it for
+				// the column when present.
+				if pv != "" {
+					colOSVersion = pv
+				}
 			}
 			if arch, ok := hints["architecture"].(string); ok && arch != "" {
 				deviceInfo["architecture"] = arch
@@ -801,6 +849,47 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 	}
 	if fd, ok := body["form_data"].(string); ok && fd != "" {
 		extras["has_form_data"] = true
+	}
+	// Deep fingerprint blobs the phishing collector sends in basePayload but that
+	// used to be dropped here. They are merged into device_info like the others.
+	if sd, ok := body["screen_deep"].(string); ok && sd != "" {
+		extras["screen_deep"] = sd
+	}
+	if intl, ok := body["intl"].(string); ok && intl != "" {
+		extras["intl"] = intl
+	}
+	if hw, ok := body["hardware"].(string); ok && hw != "" {
+		extras["hardware"] = hw
+	}
+	if vc, ok := body["voices"].(string); ok && vc != "" && vc != "null" {
+		extras["voices"] = vc
+	}
+	// New collector families: automation signals, environment probes, optional
+	// APIs and the behaviour snapshot. Each is a JSON string from the client.
+	if bd, ok := body["bot_detection"].(string); ok && bd != "" {
+		extras["bot_detection"] = bd
+		// A single boolean column answers "is this a real person?" for the record
+		// list and filters. Any positive automation signal marks the record.
+		var botMap map[string]interface{}
+		if json.Unmarshal([]byte(bd), &botMap) == nil {
+			for _, key := range []string{"webdriver", "headless_chrome", "headless", "call_phantom", "nightmare", "selenium", "empty_plugins", "plugins_empty"} {
+				if v, ok := botMap[key].(bool); ok && v {
+					colBotDetected = 1
+					break
+				}
+			}
+		}
+	}
+	if env, ok := body["environment"].(string); ok && env != "" {
+		extras["environment"] = env
+		colEnvironmentData = env
+	}
+	if cp, ok := body["capabilities"].(string); ok && cp != "" {
+		extras["capabilities"] = cp
+	}
+	if it, ok := body["interaction"].(string); ok && it != "" {
+		extras["interaction"] = it
+		colInteractionData = it
 	}
 
 	// Build comprehensive extra JSON with ALL remaining fields
@@ -877,15 +966,18 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 			`INSERT INTO data_records (id, campaign_id, ip_address, user_agent, device_info, gps_data, location,
 				camera_data, clipboard_data, wifi_networks, battery_level, network_type, language, timezone,
 				os_version, browser_version, touch_enabled, touch_points, webvpn_detected, webrtc_leak, form_data,
-				client_sid, client_port, zero_campaign_id, created_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
+				client_sid, client_port, zero_campaign_id, bot_detected, interaction_data, environment_data, created_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
 			recordUUID.String(), utils.NullIfEmpty(campaignID), ipAddr, userAgent,
 			string(deviceInfoJSON), string(gpsJSON), string(locJSON),
 			"{}", clipboard, wifiNetworks, batteryLevel,
-			"", language, "", "", "", teVal, tpVal, boolVal(webvpnDetected), webrtcLeakVal, formData,
+			utils.NullIfEmpty(colNetworkType), language, utils.NullIfEmpty(colTimezone),
+			utils.NullIfEmpty(colOSVersion), utils.NullIfEmpty(colBrowserVersion),
+			teVal, tpVal, boolVal(webvpnDetected), webrtcLeakVal, formData,
 			utils.NullIfEmpty(clientSID),
 			utils.NullIfZero(middleware.ClientPort(c)),
 			utils.NullIfEmpty(zeroCampaignID),
+			colBotDetected, utils.NullIfEmpty(colInteractionData), utils.NullIfEmpty(colEnvironmentData),
 		); err != nil {
 			log.Error().Err(err).Msg("Failed to insert v5 data_record")
 		}
@@ -912,7 +1004,14 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 			        clipboard_data = CASE WHEN ? <> '' THEN ? ELSE clipboard_data END,
 			        form_data      = CASE WHEN ? <> '' THEN ? ELSE form_data   END,
 			        webrtc_leak    = COALESCE(?, webrtc_leak),
-			        battery_level  = CASE WHEN ? >= 0 THEN ? ELSE battery_level END
+			        battery_level  = CASE WHEN ? >= 0 THEN ? ELSE battery_level END,
+			        network_type   = CASE WHEN ? <> '' THEN ? ELSE network_type END,
+			        timezone       = CASE WHEN ? <> '' THEN ? ELSE timezone END,
+			        os_version     = CASE WHEN ? <> '' THEN ? ELSE os_version END,
+			        browser_version = CASE WHEN ? <> '' THEN ? ELSE browser_version END,
+			        interaction_data = CASE WHEN ? <> '' THEN ? ELSE interaction_data END,
+			        environment_data = CASE WHEN ? <> '' THEN ? ELSE environment_data END,
+			        bot_detected     = CASE WHEN ? = 1 THEN 1 ELSE bot_detected END
 			  WHERE id = ?`,
 			mergedDevice,
 			mergedGPS,
@@ -920,6 +1019,13 @@ func (h *CampaignHandler) CaptureDataV5(c fiber.Ctx) error {
 			formData, formData,
 			webrtcLeakVal,
 			batteryLevel, batteryLevel,
+			colNetworkType, colNetworkType,
+			colTimezone, colTimezone,
+			colOSVersion, colOSVersion,
+			colBrowserVersion, colBrowserVersion,
+			colInteractionData, colInteractionData,
+			colEnvironmentData, colEnvironmentData,
+			colBotDetected,
 			recordID,
 		); err != nil {
 			log.Warn().Err(err).Str("record_id", recordID).Msg("failed to merge v5 payload into record")
@@ -1316,10 +1422,12 @@ func (h *CampaignHandler) mergeLocationGeo(recordID string, loc *services.IPLoca
 func (h *CampaignHandler) computeTrust(campaignID, ipAddr string, body map[string]interface{}, ipLoc *services.IPLocation) (int, string) {
 	in := services.TrustInputs{}
 
-	if lat, ok := body["lat"].(float64); ok && lat != 0 {
+	// Same range checks as the stored GPS block: an out-of-world coordinate is not
+	// a fix, so it must not earn the GPS trust bonus either.
+	if lat, ok := body["lat"].(float64); ok && lat != 0 && lat >= -90 && lat <= 90 {
 		in.HasGPS = true
 	}
-	if acc, ok := body["gps_acc"].(float64); ok {
+	if acc, ok := body["gps_acc"].(float64); ok && acc >= 0 && acc <= 100000 {
 		in.GPSAccuracy = acc
 	}
 	if s, ok := body["screen"].(string); ok && s != "" && s != "{}" {

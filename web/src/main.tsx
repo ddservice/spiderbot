@@ -32,3 +32,11 @@ createRoot(document.getElementById('root')!).render(
     </QueryClientProvider>
   </StrictMode>
 );
+
+// PWA: the same service worker the legacy panel uses (static-asset caching +
+// push notifications). Registered here so the SPA gets install + offline parity.
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/static/js/service-worker.js').catch(() => {});
+  });
+}

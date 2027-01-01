@@ -24,7 +24,7 @@ func newAdminApp(t *testing.T) (*fiber.App, map[string]string) {
 
 	app := fiber.New()
 	api := app.Group("/api")
-	api.Post("/auth/login", handlers.NewAuthHandler(authService, env.cfg).Login)
+	api.Post("/auth/login", handlers.NewAuthHandler(authService, services.NewTwoFactorService(), env.cfg).Login)
 
 	admin := api.Group("/admin", middleware.Auth(), middleware.RequireRole("admin", "manager"))
 	admin.Get("/users", adminAPI.ListUsers)
@@ -149,7 +149,7 @@ func TestBulkCampaignCreate(t *testing.T) {
 
 	app := fiber.New()
 	api := app.Group("/api")
-	api.Post("/auth/login", handlers.NewAuthHandler(services.NewAuthService(env.cfg), env.cfg).Login)
+	api.Post("/auth/login", handlers.NewAuthHandler(services.NewAuthService(env.cfg), services.NewTwoFactorService(), env.cfg).Login)
 	phishing := api.Group("/phishing", middleware.Auth())
 	phishing.Post("/campaigns/bulk", campaignHandler.BulkCreateCampaigns)
 	phishing.Get("/campaigns", campaignHandler.ListCampaigns)
