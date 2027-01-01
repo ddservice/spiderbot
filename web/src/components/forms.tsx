@@ -14,6 +14,7 @@ export function Modal({
   onClose,
   children,
   labelledBy,
+  wide,
 }: {
   open: boolean;
   title: string;
@@ -21,6 +22,8 @@ export function Modal({
   onClose: () => void;
   children: ReactNode;
   labelledBy?: string;
+  /** Wider card for content that needs room, e.g. a template preview. */
+  wide?: boolean;
 }) {
   const autoId = useId();
   const titleId = labelledBy ?? `modal-${autoId}`;
@@ -57,7 +60,9 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="max-h-[90vh] w-full max-w-[520px] overflow-y-auto rounded-card bg-card p-6 shadow-lift"
+        className={`max-h-[90vh] w-full overflow-y-auto rounded-card bg-card p-6 shadow-lift ${
+          wide ? 'max-w-[960px]' : 'max-w-[520px]'
+        }`}
       >
         <h3 id={titleId} className="m-0 mb-1 text-lg font-bold tracking-[-0.01em]">
           {title}

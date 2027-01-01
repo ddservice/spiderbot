@@ -15,10 +15,17 @@ export function CampaignsPage() {
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(20);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [q, setQ] = useState('');
+  const [status, setStatus] = useState('');
 
   const campaigns = useQuery({
-    queryKey: ['phishing', 'campaigns', page, perPage],
-    queryFn: () => requestEnvelope<Campaign[]>(`/api/phishing/campaigns?page=${page}&per_page=${perPage}`),
+    queryKey: ['phishing', 'campaigns', page, perPage, q, status],
+    queryFn: () =>
+      requestEnvelope<Campaign[]>(
+        `/api/phishing/campaigns?page=${page}&per_page=${perPage}` +
+          (q.trim() ? `&q=${encodeURIComponent(q.trim())}` : '') +
+          (status ? `&status=${encodeURIComponent(status)}` : ''),
+      ),
   });
   const targets = useQuery({ queryKey: ['targets'], queryFn: () => api.get<Target[]>('/api/phishing/targets') });
   const templates = useQuery({ queryKey: ['templates'], queryFn: () => api.get<Template[]>('/api/phishing/templates') });
@@ -96,10 +103,50 @@ export function CampaignsPage() {
       }
     >
       <Panel>
+        {/* Search + status filter. Changing either resets to page 1. */}
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => { setQ(e.target.value); setPage(1); setSelected(new Set()); }}
+            placeholder="ค้นหาชื่อหรือลิงก์แคมเปญ…"
+            aria-label="ค้นหาแคมเปญ"
+            className="w-full max-w-[280px] rounded-control border border-line bg-card px-3 py-2 text-[13.5px] placeholder:text-[#6b7280] focus:border-action focus:outline-none focus:ring-[3px] focus:ring-tint"
+          />
+          <select
+            value={status}
+            onChange={(e) => { setStatus(e.target.value); setPage(1); setSelected(new Set()); }}
+            aria-label="กรองตามสถานะ"
+            className="cursor-pointer rounded-control border border-line bg-card px-3 py-2 text-[13.5px] text-ink"
+          >
+            <option value="">ทุกสถานะ</option>
+            <option value="active">ใช้งาน</option>
+            <option value="paused">หยุดชั่วคราว</option>
+            <option value="draft">ฉบับร่าง</option>
+            <option value="expired">หมดอายุ</option>
+          </select>
+          {(q || status) && (
+            <button
+              type="button"
+              onClick={() => { setQ(''); setStatus(''); setPage(1); }}
+              className="cursor-pointer rounded-control border border-line bg-card px-3 py-2 text-[13px] font-bold text-ink hover:bg-ground"
+            >
+              ล้างตัวกรอง
+            </button>
+          )}
+        </div>
+
         {campaigns.isLoading && <Skeleton rows={5} />}
         {campaigns.isError && <ErrorState message="โหลดแคมเปญไม่สำเร็จ" onRetry={() => void campaigns.refetch()} />}
         {campaigns.data && list.length === 0 && (
-          <EmptyState title="ยังไม่มีแคมเปญ" hint="กด สร้างแคมเปญ เพื่อเริ่ม" />
+          q || status ? (
+            <EmptyState
+              title="ไม่พบแคมเปญตามเงื่อนไข"
+              hint="ลองเปลี่ยนคำค้นหาหรือสถานะ แล้วกดล้างตัวกรอง"
+            />
+          ) : (
+            <EmptyState title="ยังไม่มีแคมเปญ" hint="กด สร้างแคมเปญ เพื่อเริ่ม" />
+          )
         )}
         {campaigns.data && list.length > 0 && (
           <>

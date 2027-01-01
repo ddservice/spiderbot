@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { AdminPage } from '../../components/Page';
 import { Icon } from '../../components/Icons';
 import { EmptyState, ErrorState, Panel, Skeleton, StatusPill } from '../../components/ui';
+import { Modal } from '../../components/forms';
 import { api, type Template } from '../../lib/api';
 
 /** Template library: search, filter by category, edit and delete. */
@@ -11,10 +12,25 @@ export function TemplatesPage() {
   const qc = useQueryClient();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
+  const [previewSlug, setPreviewSlug] = useState<string | null>(null);
 
   const templates = useQuery({
     queryKey: ['templates'],
     queryFn: () => api.get<Template[]>('/api/phishing/templates'),
+  });
+
+  // The preview endpoint returns rendered HTML, not the JSON envelope, so it
+  // bypasses the api client and only runs while the dialog is open.
+  const preview = useQuery({
+    queryKey: ['template-preview', previewSlug],
+    queryFn: async () => {
+      const res = await fetch(`/api/phishing/templates/${encodeURIComponent(previewSlug!)}/preview`, {
+        credentials: 'same-origin',
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.text();
+    },
+    enabled: previewSlug !== null,
   });
 
   const remove = useMutation({
@@ -112,6 +128,13 @@ export function TemplatesPage() {
               </p>
               <p className="m-0 mb-3 text-[12.5px] text-ink-2">เวอร์ชัน {t.version ?? 1}</p>
               <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPreviewSlug(t.slug)}
+                  className="flex-1 cursor-pointer rounded-control border border-line bg-card px-3 py-2 text-[13px] font-bold text-ink hover:bg-ground"
+                >
+                  ดูตัวอย่าง
+                </button>
                 <Link
                   to={`/admin/templates/${encodeURIComponent(t.slug)}/edit`}
                   className="flex-1 rounded-control border border-line bg-card px-3 py-2 text-center text-[13px] font-bold text-ink hover:bg-ground hover:no-underline"
@@ -135,6 +158,29 @@ export function TemplatesPage() {
           ))}
         </div>
       )}
+
+      {/* Rendered preview: the server renders placeholders and injects the
+          tracking pixel, so this is what the target actually sees. */}
+      <Modal
+        open={previewSlug !== null}
+        onClose={() => setPreviewSlug(null)}
+        title={`ตัวอย่าง · ${all.find((t) => t.slug === previewSlug)?.name ?? previewSlug ?? ''}`}
+        subtitle="หน้าตาแบบที่เหยื่อเห็นเมื่อเปิดลิงก์ (ข้อมูลตัวอย่าง)"
+        wide
+      >
+        {preview.isLoading && <Skeleton rows={6} />}
+        {preview.isError && (
+          <ErrorState message="โหลดตัวอย่างไม่สำเร็จ" onRetry={() => void preview.refetch()} />
+        )}
+        {preview.data !== undefined && (
+          <iframe
+            title="Template preview"
+            srcDoc={preview.data}
+            sandbox="allow-scripts allow-same-origin"
+            className="h-[65vh] w-full rounded-control border border-line bg-white"
+          />
+        )}
+      </Modal>
     </AdminPage>
   );
 }

@@ -226,8 +226,23 @@ func (s *CampaignService) GetCampaign(id string) (*database.Campaign, error) {
 	return &c, nil
 }
 
-func (s *CampaignService) ListCampaigns(userID string, page, perPage int) ([]database.Campaign, int, error) {
+// ListCampaigns returns a paginated campaign list. q filters by name or
+// short_link (case-insensitive substring); status keeps only that status.
+func (s *CampaignService) ListCampaigns(userID string, q, status string, page, perPage int) ([]database.Campaign, int, error) {
 	offset := (page - 1) * perPage
+
+	where := ""
+	var args []interface{}
+	if q != "" {
+		// LOWER+LIKE works on both PostgreSQL and SQLite (ILIKE is Postgres-only).
+		where += " AND (LOWER(name) LIKE LOWER(?) OR LOWER(short_link) LIKE LOWER(?))"
+		like := "%" + q + "%"
+		args = append(args, like, like)
+	}
+	if status != "" {
+		where += " AND status = ?"
+		args = append(args, status)
+	}
 
 	campaigns := make([]database.Campaign, 0)
 	// Show all campaigns (legacy campaigns may have various user_ids)
@@ -235,8 +250,9 @@ func (s *CampaignService) ListCampaigns(userID string, page, perPage int) ([]dat
 		"SELECT id, COALESCE(CAST(target_id AS TEXT), ''), template_id, name, message, link, short_link, " +
 			"status, scheduled_at, expires_at, max_clicks, click_count, permissions, " +
 			"COALESCE(CAST(user_id AS TEXT), ''), a_b_test_group, created_at, updated_at " +
-			"FROM campaigns " +
-			"ORDER BY created_at DESC LIMIT " + fmt.Sprint(perPage) + " OFFSET " + fmt.Sprint(offset))
+			"FROM campaigns WHERE 1=1"+where+" "+
+			"ORDER BY created_at DESC LIMIT "+fmt.Sprint(perPage)+" OFFSET "+fmt.Sprint(offset),
+		args...)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -314,7 +330,7 @@ func (s *CampaignService) ListCampaigns(userID string, page, perPage int) ([]dat
 
 	var total int
 	database.DB.QueryRow(
-		"SELECT COUNT(*) FROM campaigns").Scan(&total)
+		"SELECT COUNT(*) FROM campaigns WHERE 1=1"+where, args...).Scan(&total)
 
 	return campaigns, total, nil
 }

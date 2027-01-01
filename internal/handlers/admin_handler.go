@@ -611,46 +611,83 @@ func (h *AnalyticsHandler) GetTimeline(c fiber.Ctx) error {
 	return c.JSON(fiber.Map{"success": true, "data": points})
 }
 
+// ExportData streams CSV exports. type=campaigns exports the campaign table,
+// type=records (default) exports data_records, type=all exports both sections
+// in one file. Unknown types fall back to records so old links keep working.
 func (h *AnalyticsHandler) ExportData(c fiber.Ctx) error {
-	format := c.Query("format", "csv")
+	exportType := c.Query("type", "records")
 
-	// Get all data records
+	var csv strings.Builder
+	switch exportType {
+	case "campaigns":
+		writeCampaignsCSV(&csv)
+	case "all":
+		csv.WriteString("# Campaigns\n")
+		writeCampaignsCSV(&csv)
+		csv.WriteString("\n# Data Records\n")
+		writeRecordsCSV(&csv)
+	default:
+		writeRecordsCSV(&csv)
+	}
+
+	c.Set("Content-Type", "text/csv; charset=utf-8")
+	c.Set("Content-Disposition", "attachment; filename=spider-bot-export-"+exportType+".csv")
+	return c.SendString(csv.String())
+}
+
+func writeCampaignsCSV(csv *strings.Builder) {
 	rows, err := database.DB.Query(
-		`SELECT id, campaign_id, ip_address, user_agent, gps_data, created_at
-		FROM data_records ORDER BY created_at DESC`,
+		`SELECT id, name, status, COALESCE(link, ''), COALESCE(short_link, ''), click_count,
+		        COALESCE(CAST(created_at AS TEXT), '')
+		 FROM campaigns ORDER BY created_at DESC`,
 	)
 	if err != nil {
-		return c.JSON(fiber.Map{"success": false, "error": "Database error: " + err.Error()})
+		csv.WriteString("ID,Name,Status,Link,Short Link,Clicks,Created At\n")
+		return
 	}
 	defer rows.Close()
 
-	var csvContent strings.Builder
-	csvContent.WriteString("ID,Campaign ID,IP Address,User Agent,GPS Data,Created At\n")
-
+	csv.WriteString("ID,Name,Status,Link,Short Link,Clicks,Created At\n")
 	for rows.Next() {
-		var id, campaignID, ipAddr, userAgent, createdAt string
-		var gpsData json.RawMessage
+		var id, name, status, link, shortLink, createdAt string
+		var clickCount int
+		if err := rows.Scan(&id, &name, &status, &link, &shortLink, &clickCount, &createdAt); err != nil {
+			continue
+		}
+		csv.WriteString(fmt.Sprintf("%s,%s,%s,%s,%s,%d,%s\n",
+			id, csvEscape(name), status, csvEscape(link), shortLink, clickCount, createdAt))
+	}
+}
+
+func writeRecordsCSV(csv *strings.Builder) {
+	rows, err := database.DB.Query(
+		`SELECT id, COALESCE(CAST(campaign_id AS TEXT), ''), ip_address, COALESCE(user_agent, ''),
+		        COALESCE(CAST(gps_data AS TEXT), ''), COALESCE(CAST(created_at AS TEXT), '')
+		 FROM data_records ORDER BY created_at DESC`,
+	)
+	if err != nil {
+		csv.WriteString("ID,Campaign ID,IP Address,User Agent,GPS Data,Created At\n")
+		return
+	}
+	defer rows.Close()
+
+	csv.WriteString("ID,Campaign ID,IP Address,User Agent,GPS Data,Created At\n")
+	for rows.Next() {
+		var id, campaignID, ipAddr, userAgent, gpsData, createdAt string
 		if err := rows.Scan(&id, &campaignID, &ipAddr, &userAgent, &gpsData, &createdAt); err != nil {
 			continue
 		}
-
-		gpsStr := ""
-		if len(gpsData) > 0 {
-			gpsStr = string(gpsData)
-		}
-
-		csvContent.WriteString(fmt.Sprintf("%s,%s,%s,%s,%s,%s\n",
-			id, campaignID, ipAddr, userAgent, gpsStr, createdAt,
-		))
+		csv.WriteString(fmt.Sprintf("%s,%s,%s,%s,%s,%s\n",
+			id, campaignID, ipAddr, csvEscape(userAgent), csvEscape(gpsData), createdAt))
 	}
+}
 
-	if format == "csv" {
-		c.Set("Content-Type", "text/csv")
-		c.Set("Content-Disposition", "attachment; filename=spider-bot-export.csv")
-		return c.SendString(csvContent.String())
+// csvEscape quotes a field when it contains a comma, quote or newline.
+func csvEscape(s string) string {
+	if strings.ContainsAny(s, ",\"\n\r") {
+		return "\"" + strings.ReplaceAll(s, "\"", "\"\"") + "\""
 	}
-
-	return c.JSON(fiber.Map{"success": false, "error": "Unsupported format"})
+	return s
 }
 
 // AdminAPIHandler handles admin API endpoints

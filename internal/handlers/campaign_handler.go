@@ -120,13 +120,15 @@ func (h *CampaignHandler) ListCampaigns(c fiber.Ctx) error {
 	userID := middleware.GetUserID(c)
 	pageStr := c.Query("page", "1")
 	pagePerStr := c.Query("per_page", "20")
+	q := strings.TrimSpace(c.Query("q", ""))
+	status := strings.TrimSpace(c.Query("status", ""))
 	page, pagePer := 1, 20
 	if p, err := fmt.Sscanf(pageStr, "%d", &page); err == nil && p > 0 {
 	}
 	if pp, err := fmt.Sscanf(pagePerStr, "%d", &pagePer); err == nil && pp > 0 {
 	}
 
-	campaigns, total, err := h.campaignService.ListCampaigns(userID, page, pagePer)
+	campaigns, total, err := h.campaignService.ListCampaigns(userID, q, status, page, pagePer)
 	if err != nil {
 		return c.JSON(fiber.Map{"success": false, "error": err.Error()})
 	}

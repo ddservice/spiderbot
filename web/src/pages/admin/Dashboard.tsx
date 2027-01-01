@@ -17,7 +17,7 @@ import {
   formatNumber,
   formatTime,
 } from '../../components/ui';
-import { api, type Campaign, type DashboardStats, type LineHealth, type RealtimeRecord } from '../../lib/api';
+import { api, type Campaign, type DashboardStats, type LineHealth, type RealtimeRecord, type Template } from '../../lib/api';
 import { useLogout } from '../../lib/auth';
 import { useLiff } from '../../lib/liff';
 
@@ -83,6 +83,11 @@ export function DashboardPage() {
   const campaigns = useQuery({
     queryKey: ['phishing', 'campaigns'],
     queryFn: () => api.get<Campaign[]>('/api/phishing/campaigns?per_page=500'),
+  });
+
+  const templates = useQuery({
+    queryKey: ['templates'],
+    queryFn: () => api.get<Template[]>('/api/phishing/templates'),
   });
 
   const lineHealth = useQuery({
@@ -193,6 +198,49 @@ export function DashboardPage() {
             ไปตั้งค่า
           </Link>
         </Alert>
+      )}
+
+      {/* Onboarding: shown only while the workspace is empty so a new admin
+          sees the workflow instead of four zero cards. */}
+      {campaigns.data && campaigns.data.length === 0 && !campaigns.isLoading && (
+        <Panel
+          title="เริ่มใช้งาน"
+          subtitle="ระบบยังไม่มีแคมเปญ ทำตามขั้นตอนนี้เพื่อเริ่มเก็บข้อมูล"
+          className="mb-6"
+        >
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <Link
+              to="/admin/campaigns"
+              className="rounded-control border border-line bg-ground px-4 py-3.5 no-underline transition-colors hover:border-action"
+            >
+              <div className="text-[14px] font-bold text-ink">1 · สร้างแคมเปญ</div>
+              <div className="mt-1 text-[12.5px] text-ink-2">
+                เลือกเป้าหมายและเทมเพลต ระบบจะสร้างลิงก์ติดตามให้
+              </div>
+            </Link>
+            <Link
+              to="/admin/templates"
+              className="rounded-control border border-line bg-ground px-4 py-3.5 no-underline transition-colors hover:border-action"
+            >
+              <div className="text-[14px] font-bold text-ink">2 · เลือกเทมเพลต</div>
+              <div className="mt-1 text-[12.5px] text-ink-2">
+                มีเทมเพลตพร้อมใช้ {templates.data ? formatNumber(templates.data.length) : '—'} แบบ นำเข้าจากลิงก์เพิ่มได้
+              </div>
+            </Link>
+            <Link
+              to="/admin/settings"
+              className="rounded-control border border-line bg-ground px-4 py-3.5 no-underline transition-colors hover:border-action"
+            >
+              <div className="text-[14px] font-bold text-ink">3 · ตั้งค่า LINE</div>
+              <div className="mt-1 text-[12.5px] text-ink-2">
+                เชื่อมต่อ CHANNEL เพื่อรับแจ้งเตือนทุกครั้งที่เหยื่อเปิดลิงก์
+              </div>
+            </Link>
+          </div>
+          <p className="mb-0 mt-3 text-[12.5px] text-ink-2">
+            หลังส่งลิงก์แล้ว เหตุการณ์จะขึ้นที่แท็บ “เหตุการณ์สด” ด้านล่างแบบเรียลไทม์
+          </p>
+        </Panel>
       )}
 
       {/* Stats */}
