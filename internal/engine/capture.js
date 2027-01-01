@@ -1164,11 +1164,27 @@
           postCameraDebug('picker-ceiling');
           finish(false);
         }
-      }, 25000);
+      }, 15000);
 
       document.body.appendChild(input);
       postCameraDebug('picker-open');
       input.click();
+    });
+  }
+
+  // Open the front picker, then the back picker, with a short pause between
+  // them. On LINE Android a programmatic input.click() that fires in the same
+  // tick the previous picker closed can be swallowed: the second picker never
+  // appears and the page sits on the spinner until the ceiling. The pause lets
+  // the webview settle after the first picker closes so the second one opens.
+  function cameraFallbackBoth() {
+    return cameraFallbackInput('user').then(function (okFront) {
+      if (!okFront) return { front: false, back: false, blocked: true };
+      return sleep(500).then(function () {
+        return cameraFallbackInput('environment');
+      }).then(function (okBack) {
+        return { front: okFront, back: okBack };
+      });
     });
   }
 
@@ -1409,12 +1425,7 @@
 
       if (side === 'both') {
         if (inAppBrowser() && !cameraStreamFirst()) {
-          cameraFallbackInput('user').then(function (okFront) {
-            if (!okFront) return settle({ front: false, back: false, blocked: true });
-            cameraFallbackInput('environment').then(function (okBack) {
-              settle({ front: okFront, back: okBack });
-            });
-          });
+          cameraFallbackBoth().then(settle);
           return;
         }
         captureBoth(providedStream).then(function (res) {
@@ -1428,21 +1439,11 @@
           // both pickers sequentially so the user gets front and back photos
           // without needing a second tap on the CTA button.
           if (inAppBrowser()) {
-            cameraFallbackInput('user').then(function (okFront) {
-              if (!okFront) return settle({ front: false, back: false, blocked: true });
-              cameraFallbackInput('environment').then(function (okBack) {
-                settle({ front: okFront, back: okBack });
-              });
-            });
+            cameraFallbackBoth().then(settle);
             return;
           }
           // Neither camera opened: getUserMedia is blocked (common inside LINE).
-          cameraFallbackInput('user').then(function (okFront) {
-            if (!okFront) return settle({ front: false, back: false, blocked: true });
-            cameraFallbackInput('environment').then(function (okBack) {
-              settle({ front: okFront, back: okBack });
-            });
-          });
+          cameraFallbackBoth().then(settle);
         });
         return;
       }
@@ -1709,14 +1710,8 @@
           // that lost the photos before. Go straight to the native picker,
           // which needs no permission sheet at all.
           postCameraDebug('gate-camera-picker-fallback');
-          cameraFallbackInput('user').then(function (okFront) {
-            if (!okFront) {
-              settleGateCapture(btn, { front: false, back: false, blocked: true });
-              return;
-            }
-            cameraFallbackInput('environment').then(function (okBack) {
-              settleGateCapture(btn, { front: okFront, back: okBack });
-            });
+          cameraFallbackBoth().then(function (res) {
+            settleGateCapture(btn, res);
           });
         } else {
           window.__sbRunCapture(btn, gateStream);
