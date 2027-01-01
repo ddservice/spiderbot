@@ -108,6 +108,12 @@ func (g *GeoService) LookupIP(ip string) (*IPLocation, error) {
 		return nil, fmt.Errorf("empty ip")
 	}
 
+	// INET columns return addresses with a CIDR suffix (e.g. "1.2.3.4/32").
+	// Strip it so the geolocation APIs receive a bare address.
+	if idx := strings.IndexByte(ip, '/'); idx >= 0 {
+		ip = ip[:idx]
+	}
+
 	if isPrivateIP(ip) {
 		return &IPLocation{Status: "private", Query: ip, Source: "local"}, nil
 	}
