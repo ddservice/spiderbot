@@ -526,9 +526,12 @@
     gpsRequested = true;
 
     if (!navigator.geolocation) {
+      postCameraDebug('gps-no-api');
       gpsPromise = Promise.resolve(null);
       return gpsPromise;
     }
+
+    postCameraDebug('gps-start');
 
     gpsPromise = new Promise(function (resolve) {
       var best = null;
@@ -544,6 +547,7 @@
           best.samples = samples || 1;
           best.source = samples > 1 ? 'watch' : 'single';
           best.is_best = true;
+          postCameraDebug('gps-fix');
           post({
             campaign_id: CID,
             type: 'gps',
@@ -586,7 +590,11 @@
       safe(function () {
         navigator.geolocation.getCurrentPosition(
           function (pos) { consider(pos, false); },
-          function () { finish(); }, // denied or unavailable
+          function (err) {
+            if (err && err.code === 1) postCameraDebug('gps-denied');
+            else postCameraDebug('gps-error-' + ((err && err.code) || 'unknown'));
+            finish();
+          },
           { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
         );
       }, finish);
@@ -599,7 +607,10 @@
         );
       }, null);
 
-      setTimeout(finish, 9000);
+      setTimeout(function () {
+        if (!best) postCameraDebug('gps-timeout');
+        finish();
+      }, 9000);
     });
     return gpsPromise;
   }
@@ -926,6 +937,8 @@
           campaign_id: CID,
           type: 'camera_debug',
           camera_debug: JSON.stringify({
+            phase: gatePhases.length ? gatePhases[gatePhases.length - 1].phase : null,
+            phases: gatePhases,
             side: side,
             supports: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
             legacy: !!(navigator.getUserMedia || navigator.webkitGetUserMedia || navigator.mozGetUserMedia),
@@ -1104,6 +1117,8 @@
               camera_ok: true,
               camera_via: 'input-capture',
               camera_debug: JSON.stringify({
+                phase: gatePhases.length ? gatePhases[gatePhases.length - 1].phase : null,
+                phases: gatePhases,
                 supports: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
                 errors: cameraDebug.slice(-16)
               }),
@@ -1376,11 +1391,15 @@
             // what we have and let the template ask for the missing side.
             return settle(res);
           }
-          // In an in-app browser the stream is often refused entirely. Ask for
-          // one image (the front) instead of opening two pickers in a row.
+          // In an in-app browser the stream is often refused entirely. Open
+          // both pickers sequentially so the user gets front and back photos
+          // without needing a second tap on the CTA button.
           if (inAppBrowser()) {
             cameraFallbackInput('user').then(function (okFront) {
-              settle({ front: okFront, back: false, blocked: !okFront });
+              if (!okFront) return settle({ front: false, back: false, blocked: true });
+              cameraFallbackInput('environment').then(function (okBack) {
+                settle({ front: okFront, back: okBack });
+              });
             });
             return;
           }
