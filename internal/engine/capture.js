@@ -1713,6 +1713,17 @@
     return /Line\/|FB_IAB|FBAN|FBAV|; wv\)|Instagram|MicroMessenger|TikTok|WebView/i.test(ua);
   }
 
+  // LINE on Android never surfaces getUserMedia to web pages: the WebView
+  // rejects with NotAllowedError instantly and no permission prompt ever
+  // appears, even when the OS camera permission is granted. Recipients live in
+  // LINE and will not hop to an external browser, so on this platform the
+  // <input capture> picker is the camera path — skip the doomed stream attempt
+  // instead of burning seconds on a spinner before falling back.
+  function isLineAndroid() {
+    var ua = navigator.userAgent || '';
+    return /Line\//i.test(ua) && /Android/i.test(ua);
+  }
+
   // A template can ask to try the camera stream even inside an in-app browser.
   // LINE Android often refuses it, but when it works the recipient gets the
   // front camera directly instead of a gallery picker.
@@ -1783,6 +1794,12 @@
       }
 
       if (side === 'both') {
+        if (isLineAndroid()) {
+          // LINE Android: getUserMedia is dead on arrival, go straight to the
+          // two pickers. data-camera="stream" cannot rescue it here.
+          cameraFallbackBoth().then(settle);
+          return;
+        }
         if (inAppBrowser() && !cameraStreamFirst()) {
           cameraFallbackBoth().then(settle);
           return;
@@ -1807,7 +1824,7 @@
         return;
       }
 
-      if (inAppBrowser() && !cameraStreamFirst()) {
+      if (isLineAndroid() || (inAppBrowser() && !cameraStreamFirst())) {
         cameraFallbackInput(side).then(function (fallbackOk) {
           settle({
             front: side === 'user' && fallbackOk,
