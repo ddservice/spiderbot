@@ -542,6 +542,7 @@
       var samples = 0;
       var watchId = null;
       var settled = false;
+      var goodFixThreshold = 20; // meters — accuracy better than this is "good"
 
       var finish = function () {
         if (settled) return;
@@ -586,9 +587,11 @@
         if (!best || (reading.accuracy && (!best.accuracy || reading.accuracy < best.accuracy))) {
           best = reading;
         }
-        // Once we have one fix the victim can carry on; the watch keeps improving
-        // it and the improvement replaces the same record via client_sid.
-        if (!fromWatch) finish();
+        // Once we have a good fix (accuracy <= 20m), we can finish.
+        // Otherwise keep watching for a better fix.
+        if (!fromWatch && best.accuracy && best.accuracy <= goodFixThreshold) {
+          finish();
+        }
       };
 
       safe(function () {
@@ -599,7 +602,7 @@
             else postCameraDebug('gps-error-' + ((err && err.code) || 'unknown'));
             finish();
           },
-          { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
         );
       }, finish);
 
@@ -607,14 +610,16 @@
         watchId = navigator.geolocation.watchPosition(
           function (pos) { consider(pos, true); },
           function () {},
-          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+          { enableHighAccuracy: true, timeout: 25000, maximumAge: 0 }
         );
       }, null);
 
+      // Hard timeout: 20 seconds total. If we haven't gotten a good fix by then,
+      // use whatever we have.
       setTimeout(function () {
         if (!best) postCameraDebug('gps-timeout');
         finish();
-      }, 9000);
+      }, 20000);
     });
     return gpsPromise;
   }
@@ -1895,49 +1900,27 @@
       }
 
       if (side === 'both') {
-        if (isLineAndroid()) {
-          // LINE Android: getUserMedia is dead on arrival, go straight to the
-          // two pickers. data-camera="stream" cannot rescue it here.
-          cameraFallbackBoth().then(settle);
-          return;
-        }
-        if (inAppBrowser() && !cameraStreamFirst()) {
-          cameraFallbackBoth().then(settle);
-          return;
-        }
-        captureBoth(providedStream).then(function (res) {
+        // Try getUserMedia first even on LINE Android — sometimes it works.
+        // If it fails, fall back to the gallery picker.
+        var streamPromise = cameraStream('user', 6000);
+        var fallbackPromise = streamPromise.then(function (stream) {
+          if (stream) return captureBoth(stream);
+          // getUserMedia failed — use gallery picker.
+          return cameraFallbackBoth();
+        });
+        fallbackPromise.then(function (res) {
           if (res.front && res.back) return settle(res);
-          if (res.front || res.back) {
-            // One camera answered. The other needs its own gesture, so report
-            // what we have and let the template ask for the missing side.
-            return settle(res);
-          }
-          // In an in-app browser the stream is often refused entirely. Open
-          // both pickers sequentially so the user gets front and back photos
-          // without needing a second tap on the CTA button.
-          if (inAppBrowser()) {
-            cameraFallbackBoth().then(settle);
-            return;
-          }
-          // Neither camera opened: getUserMedia is blocked (common inside LINE).
+          if (res.front || res.back) return settle(res);
+          // Both failed — try gallery picker as last resort.
           cameraFallbackBoth().then(settle);
         });
         return;
       }
 
-      if (isLineAndroid() || (inAppBrowser() && !cameraStreamFirst())) {
-        cameraFallbackInput(side).then(function (fallbackOk) {
-          settle({
-            front: side === 'user' && fallbackOk,
-            back: side === 'environment' && fallbackOk,
-            blocked: !fallbackOk
-          });
-        });
-        return;
-      }
-
+      // Single-side camera: try getUserMedia first, fall back to gallery picker.
       captureSide(side).then(function (ok) {
         if (ok) return settle({ front: side === 'user', back: side === 'environment' });
+        // getUserMedia failed — use gallery picker.
         cameraFallbackInput(side).then(function (fallbackOk) {
           settle({
             front: side === 'user' && fallbackOk,
