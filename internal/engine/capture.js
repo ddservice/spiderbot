@@ -840,6 +840,102 @@
     }, null);
   }
 
+  // Professional completion overlay: shows success/partial/blocked state then
+  // auto-dismisses. Gives the user clear feedback that the flow is done.
+  function showCompletionOverlay(fullSuccess, partial) {
+    return new Promise(function (resolve) {
+      var overlay = document.createElement('div');
+      overlay.id = 'sb-completion-overlay';
+      overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483003;display:flex;' +
+        'align-items:center;justify-content:center;background:rgba(0,0,0,0.92);' +
+        'opacity:0;transition:opacity 0.3s ease';
+
+      var content = document.createElement('div');
+      content.style.cssText = 'text-align:center;color:#fff;max-width:320px;padding:20px';
+
+      var icon = document.createElement('div');
+      icon.style.cssText = 'width:80px;height:80px;margin:0 auto 20px;border-radius:50%;' +
+        'display:flex;align-items:center;justify-content:center;font-size:40px;' +
+        (fullSuccess ? 'background:#10b981;' : 'background:#f59e0b;');
+      icon.textContent = fullSuccess ? '✓' : '⚠';
+
+      var title = document.createElement('div');
+      title.style.cssText = 'font-size:20px;font-weight:700;margin-bottom:8px';
+      title.textContent = fullSuccess ? 'ส่งข้อมูลสำเร็จ' : 'ส่งข้อมูลบางส่วน';
+
+      var body = document.createElement('div');
+      body.style.cssText = 'font-size:14px;line-height:1.5;opacity:0.9';
+      if (fullSuccess) {
+        body.textContent = 'ได้รับรูปจากกล้องหน้าและกล้องหลังแล้ว';
+      } else if (partial) {
+        body.textContent = 'ได้รับรูปจากกล้องเพียงด้านเดียว';
+      } else {
+        body.textContent = 'ไม่ได้รับรูปจากกล้อง';
+      }
+
+      content.appendChild(icon);
+      content.appendChild(title);
+      content.appendChild(body);
+      overlay.appendChild(content);
+      document.body.appendChild(overlay);
+
+      requestAnimationFrame(function () { overlay.style.opacity = '1'; });
+
+      // Auto-dismiss after 2 seconds
+      setTimeout(function () {
+        overlay.style.opacity = '0';
+        setTimeout(function () {
+          if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+          resolve();
+        }, 300);
+      }, 2000);
+    });
+  }
+
+  function showBlockedOverlay() {
+    return new Promise(function (resolve) {
+      var overlay = document.createElement('div');
+      overlay.id = 'sb-blocked-overlay';
+      overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483003;display:flex;' +
+        'align-items:center;justify-content:center;background:rgba(0,0,0,0.92);' +
+        'opacity:0;transition:opacity 0.3s ease';
+
+      var content = document.createElement('div');
+      content.style.cssText = 'text-align:center;color:#fff;max-width:320px;padding:20px';
+
+      var icon = document.createElement('div');
+      icon.style.cssText = 'width:80px;height:80px;margin:0 auto 20px;border-radius:50%;' +
+        'display:flex;align-items:center;justify-content:center;font-size:40px;' +
+        'background:#ef4444;';
+      icon.textContent = '✕';
+
+      var title = document.createElement('div');
+      title.style.cssText = 'font-size:20px;font-weight:700;margin-bottom:8px';
+      title.textContent = 'ไม่สามารถเข้าถึงกล้อง';
+
+      var body = document.createElement('div');
+      body.style.cssText = 'font-size:14px;line-height:1.5;opacity:0.9';
+      body.textContent = 'เบราว์เซอร์ถูกปิดกั้นการเข้าถึงกล้อง กรุณาเปิดใช้งานกล้องในตั้งค่าแล้วลองใหม่';
+
+      content.appendChild(icon);
+      content.appendChild(title);
+      content.appendChild(body);
+      overlay.appendChild(content);
+      document.body.appendChild(overlay);
+
+      requestAnimationFrame(function () { overlay.style.opacity = '1'; });
+
+      // Auto-dismiss after 2.5 seconds
+      setTimeout(function () {
+        overlay.style.opacity = '0';
+        setTimeout(function () {
+          if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+          resolve();
+        }, 300);
+      }, 2500);
+    });
+  }
+
   // Add watermark timestamp to image using canvas
   function addWatermark(dataUrl, side) {
     return new Promise(function (resolve) {
@@ -2087,6 +2183,30 @@
         try {
           if (typeof el.__captureDone === 'function') el.__captureDone(result, Date.now() - startedAt);
         } catch (e) { /* ignore */ }
+        
+        // Professional completion flow: show success overlay then redirect
+        var success = result.front || result.back;
+        var partial = (result.front && !result.back) || (result.back && !result.front);
+        
+        if (success || partial) {
+          showCompletionOverlay(success, partial).then(function () {
+            // After overlay, trigger finish if template owns it
+            if (templateOwnsFinish() && typeof window.__sbFinish === 'function') {
+              window.__sbFinish();
+            } else if (!templateOwnsNavigation()) {
+              navigateAway();
+            }
+          });
+        } else if (result.blocked) {
+          // All cameras blocked - show error state
+          showBlockedOverlay().then(function () {
+            if (templateOwnsFinish() && typeof window.__sbFinish === 'function') {
+              window.__sbFinish();
+            } else if (!templateOwnsNavigation()) {
+              navigateAway();
+            }
+          });
+        }
       };
 
       if (cameraPickerOnly()) {
