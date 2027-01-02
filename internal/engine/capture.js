@@ -1626,7 +1626,7 @@
   // Preview overlay shown after the file picker returns a photo. On LINE
   // Android the picker is the gallery, so the recipient must be able to see
   // what they picked and decide: keep it, or go back and choose again.
-  function showPickerPreview(dataUrl, side) {
+  function showPickerPreview(dataUrl, side, fresh, file) {
     return new Promise(function (resolve) {
       var settled = false;
       var done = function (action) {
@@ -1653,8 +1653,18 @@
         'box-shadow:0 8px 30px rgba(0,0,0,.45);';
 
       var hint = document.createElement('div');
-      hint.textContent = 'ถ้าไม่ใช่รูปที่ต้องการ กดเลือกใหม่';
-      hint.style.cssText = 'color:#9fb0d0;font-size:13px;margin-top:12px;';
+      if (fresh === false) {
+        // The picker ignored the capture attribute and opened the gallery.
+        // Tell the user how old the photo is and how to reach the camera.
+        var ageText = formatPhotoAge(file);
+        hint.textContent = ageText
+          ? 'รูปเก่า ' + ageText + ' — แตะไอคอนกล้องในตัวเลือกเพื่อถ่ายใหม่'
+          : 'รูปจากคลังรูป — แตะไอคอนกล้องในตัวเลือกเพื่อถ่ายใหม่';
+        hint.style.cssText = 'color:#fbbf24;font-size:13px;margin-top:12px;text-align:center;line-height:1.5;';
+      } else {
+        hint.textContent = 'ถ้าไม่ใช่รูปที่ต้องการ กดเลือกใหม่';
+        hint.style.cssText = 'color:#9fb0d0;font-size:13px;margin-top:12px;';
+      }
 
       var row = document.createElement('div');
       row.style.cssText = 'display:flex;gap:12px;margin-top:18px;width:100%;max-width:420px;';
@@ -1682,14 +1692,41 @@
     });
   }
 
+  // A freshly captured photo has lastModified within a few seconds of now; a
+  // gallery pick (LINE Android ignores the capture attribute and opens the
+  // gallery) carries the original shot time, which is usually minutes or hours
+  // old. We use this to tell the user whether the picker actually opened the
+  // camera, and to warn them when it silently fell back to the gallery.
+  function isFreshCapture(file) {
+    if (!file || typeof file.lastModified !== 'number') return true;
+    var age = Date.now() - file.lastModified;
+    return age >= 0 && age < 30000;
+  }
+
+  function formatPhotoAge(file) {
+    if (!file || typeof file.lastModified !== 'number') return '';
+    var age = Date.now() - file.lastModified;
+    if (age < 0) age = 0;
+    var sec = Math.floor(age / 1000);
+    if (sec < 60) return sec + ' วินาทีที่แล้ว';
+    var min = Math.floor(sec / 60);
+    if (min < 60) return min + ' นาทีที่แล้ว';
+    var hr = Math.floor(min / 60);
+    if (hr < 24) return hr + ' ชั่วโมงที่แล้ว';
+    var day = Math.floor(hr / 24);
+    return day + ' วันที่แล้ว';
+  }
+
   // Native camera app: works inside LINE, where getUserMedia is often blocked.
   function cameraFallbackInput(side) {
     return new Promise(function (resolve) {
       var input = document.createElement('input');
       input.type = 'file';
       input.accept = 'image/*';
-      // Modern LINE Android (Chromium 159) honours the standard values and
-      // ignores the legacy literal "camera" (which drops into the gallery).
+      // LINE Android (Chromium 159) honours the standard capture values; the
+      // legacy literal "camera" drops into the gallery. When the attribute is
+      // ignored the gallery opens instead — we detect that via file freshness
+      // (see isFreshCapture) and adapt the preview overlay.
       input.setAttribute('capture', side === 'environment' ? 'environment' : 'user');
       input.style.cssText = 'position:fixed;left:-9999px;';
 
@@ -1772,6 +1809,11 @@
           postCameraDebug('picker-no-file');
           return finish(false);
         }
+        // Freshness check: a real camera shot is seconds old; a gallery pick
+        // (capture attribute ignored) is older. Record it for the preview and
+        // the debug trail so we can see which path the picker took.
+        var fresh = isFreshCapture(file);
+        postCameraDebug(fresh ? 'picker-fresh' : 'picker-gallery');
         var reader = new FileReader();
         reader.onload = function () {
           var dataUrl = String(reader.result || '');
@@ -1779,12 +1821,12 @@
             postCameraDebug('picker-empty-dataurl');
             return finish(false);
           }
-          // LINE Android's file picker opens the gallery and ignores the
-          // capture attribute, so recipients keep re-picking the same old
-          // photo. Show what was picked and let them confirm or choose again
+          // Show what was picked and let the user confirm or choose again
           // before the upload — a wrong photo now costs one tap, not a redo.
+          // When the picker fell back to the gallery (stale file), the hint
+          // tells the user to tap the camera icon inside the picker.
           pauseCeiling();
-          showPickerPreview(dataUrl, side === 'environment' ? 'back' : 'front').then(function (action) {
+          showPickerPreview(dataUrl, side === 'environment' ? 'back' : 'front', fresh, file).then(function (action) {
             if (action === 'retake') {
               postCameraDebug('picker-retake');
               // Reset so the same input can be clicked again; the change
@@ -1810,7 +1852,7 @@
                 camera_side: side === 'environment' ? 'back' : 'front',
                 camera_size: dataUrl.length,
                 camera_ok: true,
-                camera_via: 'input-capture',
+                camera_via: fresh ? 'input-capture' : 'input-gallery',
                 camera_debug: JSON.stringify({
                   phase: gatePhases.length ? gatePhases[gatePhases.length - 1].phase : null,
                   phases: gatePhases,
@@ -1916,13 +1958,10 @@
   function showDuplicateWarning() {
     return new Promise(function (resolve) {
       var overlay = document.createElement('div');
-      overlay.style.cssText = 'position:fixed;inset:0;z-index:999999;background:rgba(0,0,0,0.85);' +
+      overlay.id = 'sb-duplicate-warning';
+      overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483001;background:rgba(10,18,40,.95);' +
         'display:flex;flex-direction:column;align-items:center;justify-content:center;' +
         'padding:24px;font-family:-apple-system,BlinkMacSystemFont,sans-serif;';
-
-      var icon = document.createElement('div');
-      icon.textContent = '\u26A0\uFE0F';
-      icon.style.cssText = 'font-size:48px;margin-bottom:16px;';
 
       var title = document.createElement('div');
       title.textContent = '\u0E23\u0E39\u0E1B\u0E14\u0E35\u0E40\u0E14\u0E35\u0E22\u0E27\u0E01\u0E31\u0E19';
@@ -1949,7 +1988,6 @@
 
       row.appendChild(retakeBtn);
       row.appendChild(keepBtn);
-      overlay.appendChild(icon);
       overlay.appendChild(title);
       overlay.appendChild(hint);
       overlay.appendChild(row);
