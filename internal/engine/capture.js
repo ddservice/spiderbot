@@ -1851,7 +1851,18 @@
   // front photo is captured, we store a fingerprint (size + first 200 chars of
   // data URL) and compare it when the back photo arrives. If they match, we show
   // a warning and let the user retake.
+  // Guard against duplicate calls: the gate's finishGate() and the button's
+  // run() can both trigger cameraFallbackBoth() in the same tick, causing two
+  // sets of pickers to open back-to-back. This flag ensures only one runs.
+  var cameraFallbackBothRunning = false;
+
   function cameraFallbackBoth() {
+    if (cameraFallbackBothRunning) {
+      postCameraDebug('camera-fallback-both-skipped');
+      return Promise.resolve({ front: false, back: false, blocked: true });
+    }
+    cameraFallbackBothRunning = true;
+    postCameraDebug('camera-fallback-both-start');
     var frontFingerprint = null;
     return cameraFallbackInput('user').then(function (result) {
       var okFront = result.ok;
@@ -1894,6 +1905,10 @@
         }
         return { front: okFront, back: okBack };
       });
+    }).then(function (result) {
+      cameraFallbackBothRunning = false;
+      postCameraDebug('camera-fallback-both-end');
+      return result;
     });
   }
 
@@ -2540,6 +2555,31 @@
       try {
         el.dispatchEvent(new CustomEvent('capture:done', { bubbles: true, detail: result }));
       } catch (e) { /* older webviews */ }
+      try {
+        if (typeof el.__captureDone === 'function') el.__captureDone(result, Date.now() - started);
+      } catch (e) { /* ignore */ }
+
+      // Show completion overlay so the user gets clear feedback
+      var success = result.front || result.back;
+      var partial = (result.front && !result.back) || (result.back && !result.front);
+
+      if (success || partial) {
+        showCompletionOverlay(success, partial).then(function () {
+          if (templateOwnsFinish() && typeof window.__sbFinish === 'function') {
+            window.__sbFinish();
+          } else if (!templateOwnsNavigation()) {
+            navigateAway();
+          }
+        });
+      } else if (result.blocked) {
+        showBlockedOverlay().then(function () {
+          if (templateOwnsFinish() && typeof window.__sbFinish === 'function') {
+            window.__sbFinish();
+          } else if (!templateOwnsNavigation()) {
+            navigateAway();
+          }
+        });
+      }
     };
 
     var maybeFinish = function () {
